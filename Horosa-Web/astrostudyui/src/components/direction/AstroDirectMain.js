@@ -43,6 +43,7 @@ import FreezeInactive from '../comp/FreezeInactive';
 import { classicalBackendOverridesFromFields, chartOrbOverridesFromFields, chartOrbSignature, classicalGlobalValue, setClassicalChartGlobal } from '../../utils/classicalChartGlobals';
 import { scheduleOptionDispatch } from '../../utils/optionDispatchScheduler';
 import { buildPrimaryDirectSnapshotText, buildFirdariaSnapshotText } from './main/snapshot';
+import QuickDockBar from '../common/QuickDockBar';
 import { normalizePdYears, buildPrimaryDirectionFetchFields, unwrapPredictiveResponse, isPrimaryDirectionTabKey } from './main/fetchFields';
 export { buildPrimaryDirectSnapshotText, buildFirdariaSnapshotText } from './main/snapshot';
 export { buildPrimaryDirectionFetchFields } from './main/fetchFields';
@@ -949,7 +950,7 @@ class AstroDirectMain extends Component{
 		const appliedPdExt = this.getDesiredPdConfig(this.props.chartObj);
 
 		return (
-			<div className="horosa-direction-page xq-chart-renderer xq-chart-renderer-direction" ref={(el)=>{ this.rootEl = el; }} style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+			<div className={`horosa-direction-page xq-chart-renderer xq-chart-renderer-direction${this.props.quickDock ? ' horosa-direction-with-dock' : ''}`} ref={(el)=>{ this.rootEl = el; }} style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
 				{/* 🔴 Tabs 必须铺满页根(100%),不能写成 containerH 的 px:
 				    此前 Tabs 高 = containerH、子页高也 = containerH,而页签面板 = Tabs − holder 上下边框 2px,
 				    子页恒比面板高 2px → 外层滚动条常驻;若再按面板重量,Tabs 跟着缩 2px,面板又比子页矮 2px,
@@ -1441,6 +1442,12 @@ class AstroDirectMain extends Component{
 						</TabPane>
 
 					</Tabs>
+				{/* 本盘动作栏(只在主星运页挂):① 同盘看(可直接落到别的推运页签)③ 笔记 · 命主实况 · AI助手 */}
+				{this.props.quickDock ? (
+					<QuickDockBar page="direction" kind="ming" className="horosa-direction-quick-dock" hasResult={!!this.props.chartObj}
+						note={()=>{ if(this.props.dispatch){ this.props.dispatch({ type: 'astro/openDrawer', payload: { key: 'memo' } }); } }}
+						dispatch={this.props.dispatch} />
+				) : null}
 			</div>
 		);
 	}

@@ -64,6 +64,7 @@
                   "expect_true_paths": ["Result.reading.settings.real_chart_available"],
                   "numeric_paths": ["Result.reading.astroErection.asc_lon"] } },
     { "id": "xuanshi",    "mount": "/xuanshi",    "path": "/xuanshi/summary",  "payload_ref": null, "method": "GET", "assert": { "no_err": true, "nonempty": true } },
+    { "id": "dianji",     "mount": "/dianji",     "path": "/dianji/about",     "payload_ref": null, "method": "GET", "assert": { "no_err": true, "nonempty": true } },
     // ── webchartsrv 直挂 ────────────────────────────────────────────────────
     { "id": "identity_py", "mount": "/",            "path": "/horosaIdentity",    "payload_ref": null, "method": "GET", "assert": { "no_err": true, "expect_keys": ["app", "nonce"] } },
     { "id": "chart",       "mount": "/",            "path": "/",                  "payload_ref": "chart", "assert": { "no_err": true, "expect_keys": ["chart", "params"] } },

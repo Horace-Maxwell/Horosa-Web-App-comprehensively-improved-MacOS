@@ -635,10 +635,11 @@ fi
 }
 
 seg_297() {
-# [${PF_NO}] 年柱按立春本身判定 + 换算后跨出节气窗时重取窗口:一、二月出生与节气窗里的立春(ord == 0 的节)比较,不按固定下标
-#       (节气窗会在生辰前补项以包住生辰,二月立春前出生时立春不在 [2]);不再「换算跨立春另进一年」(年柱已按换算后时刻判定);
-#       真太阳时 / 平太阳时换算后跨回交节前、落出按钟表时刻取的节气窗时,按换算后时刻重取窗口,不再报错。锚住防回潮(2026-09-27)。
-echo "[${PF_NO}] 年柱按立春本身判定 + 换算后跨出节气窗重取窗口"
+# [${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻:一、二月出生与节气窗里的立春(ord == 0 的节)比较,不按固定下标
+#       (节气窗会在生辰前补项以包住生辰,二月立春前出生时立春不在 [2]);不再「换算跨立春另进一年」;
+#       月令 / 交节距离(起运)拿出生的钟表时刻(oldBirthJdn)比交节 —— 交节是天文瞬间,真太阳时 / 平太阳时只改日柱、时柱,
+#       远离时区中央经线处交节前后年柱、月柱、起运不随时间算法变。锚住防回潮。
+echo "[${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻"
 S297_BAD=0
 S297_H="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudy/src/main/java/spacex/astrostudy/helper/BaZiHelper.java"
 S297_B="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/BaZi.java"
@@ -648,13 +649,21 @@ grep -q "static Map<String, Object> findLichun(Map<String, Object>\[\] jieqi, do
   && grep -q "if(m == Calendar.JANUARY || m == Calendar.FEBRUARY) {" "${S297_H}" 2>/dev/null \
   && grep -q "Map<String, Object> lichun = findLichun(jieqi, jdn);" "${S297_H}" 2>/dev/null || { bad "[${PF_NO}] 🔴 年柱未按窗口里的立春本身判定(一、二月)"; S297_BAD=1; }
 grep -q "Map<String, Object> map = jieqi\[2\];" "${S297_H}" 2>/dev/null && { bad "[${PF_NO}] 🔴 年柱又按固定下标 jieqi[2] 取立春"; S297_BAD=1; }
-grep -q "nextYear" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 BaZi 又出现跨立春另进一年(年柱已按换算后时刻判定,再进 = 多算一年)"; S297_BAD=1; }
+grep -q "nextYear" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 BaZi 又出现跨立春另进一年(年柱已按出生的绝对时刻对立春判定,再进 = 多算一年)"; S297_BAD=1; }
+# 同一口径的另两处:八字直推(BaZiDirect,两个构造路径)与只排四柱(OnlyFourColumns)的交运时刻同样从出生的绝对时刻起算,起运年按钟表上的出生年
+S297_D="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/BaZiDirect.java"
+S297_O="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/OnlyFourColumns.java"
+[ "$(grep -c "this.directTimeJdn = this.oldBirthJdn;" "${S297_D}" 2>/dev/null)" -ge 2 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 BaZiDirect 交运时刻没从出生的绝对时刻(oldBirthJdn)起算(两个构造路径都要)"; S297_BAD=1; }
+grep -q "this.directTimeJdn = this.oldBirthJdn;" "${S297_O}" 2>/dev/null \
+  && grep -q "int birthYear = this.oldBirthParts\[0\];" "${S297_O}" 2>/dev/null || { bad "[${PF_NO}] 🔴 OnlyFourColumns 交运时刻 / 起运出生年没按出生的绝对时刻(钟表时刻)取"; S297_BAD=1; }
 grep -q "private int locateBirthJie() {" "${S297_B}" 2>/dev/null \
-  && grep -q "BaZiHelper.getJieQiInfo(this.ad, this.birth, this.zone, this.lon, this.lat, useLocalMao, byLon).get(\"jieqi\")" "${S297_B}" 2>/dev/null \
-  && [ "$(grep -c "jieidx = this.locateBirthJie();" "${S297_B}" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 换算后跨出节气窗未按换算后时刻重取窗口"; S297_BAD=1; }
+  && grep -q "int jieidx = this.locateBirthJie();" "${S297_B}" 2>/dev/null \
+  && grep -q "if(jdn <= this.oldBirthJdn) {" "${S297_B}" 2>/dev/null \
+  && grep -q "if(this.oldBirthJdn < jiejdn) {" "${S297_B}" 2>/dev/null || { bad "[${PF_NO}] 🔴 交节定位 / 交节距离没按出生的绝对时刻(钟表时刻 oldBirthJdn)比"; S297_BAD=1; }
+grep -q "if(jdn <= this.birthJdn) {" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 交节定位又拿换算后的视时比(真太阳时 / 平太阳时会挪动月柱、年柱、起运)"; S297_BAD=1; }
 s297_rev="$(grep -oE 'JieQiYearCacheRev = "jieqi_year_bazi_v[0-9]+"' "${S297_J}" 2>/dev/null | grep -oE '[0-9]+"$' | tr -d '"')"
 [ "${s297_rev:-0}" -ge 6 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 节气年表缓存代次低于 v6(旧年缓存 180 天返旧四柱)"; S297_BAD=1; }
-for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeCrossingLichunAddsNoExtraYear shiftedBirthOutsideClockWindowRefetches; do
+for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeDoesNotMoveLichun farWestSolarTimeKeepsAbsoluteJie; do
   grep -q "${s297_m}" "${S297_T}" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺 ${s297_m}"; S297_BAD=1; }
 done
 S297_FAT="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
@@ -669,7 +678,7 @@ if [ -f "${S297_FAT}" ]; then
   fi
   rm -rf "${s297_tmp}"
 fi
-[ "${S297_BAD}" = "0" ] && ok "[${PF_NO}] 年柱按立春本身判定 / 不另进一年 / 跨出节气窗重取 / 年表缓存代次 / 测试 / 运行时 jar 在位"
+[ "${S297_BAD}" = "0" ] && ok "[${PF_NO}] 年柱按立春本身判定 / 不另进一年 / 交节按出生的绝对时刻 / 年表缓存代次 / 测试 / 运行时 jar 在位"
 }
 
 seg_298() {
@@ -718,8 +727,8 @@ grep -q '<div className="horosa-field-label">南半球月令</div>' "${S300_UI}/
   && grep -q "(prev.southMonth || 'none') !== (opt.southMonth || 'none')" "${S300_UI}/components/cntradition/BaZi.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 八字页缺「南半球月令」控件 / 请求参数 / 改后重排"; S300_BAD=1; }
 grep -q "{ name: 'southMonth', label: '南半球月令'" "$(pf_src_set "${S300_UI}/utils/techniqueMountSettings.js")" 2>/dev/null \
   && grep -q "southMonth: baziOptFromRecord(record, 'southMonth', 'none')," "$(pf_src_set "${S300_UI}/utils/aiAnalysisContext.js")" 2>/dev/null || { bad "[${PF_NO}] 🔴 AI 挂载缺南半球月令 / 取盘参数未转发"; S300_BAD=1; }
-grep -q "function flipMonthPillar(hybrid, base){" "${S300_UI}/utils/baziLunarLocal.js" 2>/dev/null \
-  && grep -q "export function isSouthLatitude(params){" "${S300_UI}/utils/baziLunarLocal.js" 2>/dev/null \
+grep -q "function flipMonthPillar(hybrid, base){" "$(pf_src_set "${S300_UI}/utils/baziLunarLocal.js")" 2>/dev/null \
+  && grep -q "export function isSouthLatitude(params){" "$(pf_src_set "${S300_UI}/utils/baziLunarLocal.js")" 2>/dev/null \
   && grep -q "'gender', 'southMonth'\];" "${S300_UI}/utils/baziLunarLocal.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 本地引擎缺对冲实现 / 南纬判定 / 核心缓存键未含 southMonth"; S300_BAD=1; }
 grep -q "transient protected boolean southMonthFlip = false;" "${S300_CN}/model/BaZi.java" 2>/dev/null \
   && grep -q 'if(this.southMonthFlip && lat.toLowerCase().contains("s")) {' "${S300_CN}/model/BaZi.java" 2>/dev/null || { bad "[${PF_NO}] 🔴 Java 南纬月柱又成无条件对冲(或缺开关)"; S300_BAD=1; }
@@ -825,13 +834,18 @@ echo "[${PF_NO}] 八字本地引擎按绝对时刻换月(非东八区)"
 S299_BAD=0
 S299_L="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/baziLunarLocal.js"
 S299_T="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/__tests__/baziAbsoluteTimeJie.test.js"
-grep -q "function absoluteTimeLunar(localLunar, localSolar, zone" "${S299_L}" 2>/dev/null \
+grep -q "function absoluteTimeLunar(localLunar, localSolar, zone" "$(pf_src_set "${S299_L}")" 2>/dev/null \
+  && grep -q "function clockFrameLunar(rawSolar, zone, southFlip){" "$(pf_src_set "${S299_L}")" 2>/dev/null \
   && grep -qF "export function shiftSolarMinutes(solar, minutes){" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/beijingTimeShift.js" 2>/dev/null \
+  && grep -qF "export function shiftSolarSeconds(solar, seconds){" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/beijingTimeShift.js" 2>/dev/null \
   && pf_imports "${S299_L}" "import { parseZoneHours, bjShiftMinutes, shiftSolarMinutes } from './beijingTimeShift';" \
   && pf_imports "${S299_L}" "import { Solar, LunarUtil, Lunar, LunarMonth, EightChar } from 'lunar-javascript';" || { bad "[${PF_NO}] 🔴 本地引擎缺按绝对时刻的农历(absoluteTimeLunar / shiftSolarMinutes / EightChar)"; S299_BAD=1; }
+# 年 / 月柱走绝对时刻(完整版 + 奇门轻量版);起运、「某节后第 N 天」、月律分野节后天数走当地钟表坐标视图(不随时间算法变)
 [ "$(grep -c "const baziLunar = absoluteTimeLunar(lunar, solar, params && params.zone" "${S299_L}" 2>/dev/null)" -ge 2 ] \
-  && [ "$(grep -c "buildNongli(lunar, solar, solar, ziweiLunar, baziLunar)" "${S299_L}" 2>/dev/null)" -ge 2 ] \
-  && grep -q "const prevJie = baziLunar.getPrevJie();" "${S299_L}" 2>/dev/null || { bad "[${PF_NO}] 🔴 完整版 / 奇门轻量版 / 节后天数 / 月律分野 未全部改走绝对时刻"; S299_BAD=1; }
+  && grep -qF "const yun = EightChar.fromLunar(clockLunar).getYun(gender);" "${S299_L}" 2>/dev/null \
+  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, core.clockLunar, core.rawSolar)" "${S299_L}" 2>/dev/null \
+  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, clockFrameLunar(rawSolarLite, params && params.zone, southFlip), rawSolarLite)" "${S299_L}" 2>/dev/null \
+  && grep -qF "const prevJie = core.clockLunar.getPrevJie();" "${S299_L}" 2>/dev/null || { bad "[${PF_NO}] 🔴 完整版 / 奇门轻量版 / 起运 / 节后天数 / 月律分野 未全部改走绝对时刻与钟表坐标"; S299_BAD=1; }
 grep -q "东八区不变(对照)" "${S299_T}" 2>/dev/null && grep -q "巴黎 / 纽约芒种后 2 时 14 分出生" "${S299_T}" 2>/dev/null \
   && grep -q "奇门扫描用轻量版同口径" "${S299_T}" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺海外换月 / 东八区对照 / 轻量版同口径"; S299_BAD=1; }
 [ "${S299_BAD}" = "0" ] && ok "[${PF_NO}] 八字本地引擎按绝对时刻换月(完整版 + 轻量版 + 节后天数 + 分野)+ 测试在位"

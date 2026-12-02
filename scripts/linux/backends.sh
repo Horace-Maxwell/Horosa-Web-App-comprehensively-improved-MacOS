@@ -2,7 +2,7 @@
 # 星阙本机计算服务(Python 排盘服务 + Java 后端)的极简起停:给批量验证(./horosa batch)和无图形界面的机器用。
 # 只用 bash / curl(没有就用 python3 探测)/ kill,进程命令行读 /proc(没有 /proc 的系统用 ps);Linux(x86_64 / arm64)与 macOS 都能跑;不碰端口以外的任何进程。
 #
-#   bash scripts/linux/backends.sh start [--pairs N] [--python-only]   起服务(已在跑的复用;--python-only 只起 Python,只算不需要 Java 的技法)
+#   bash scripts/linux/backends.sh start [--pairs N] [--python-only]   起服务(已在跑的复用;端口上是别的程序 = 报错不复用;--python-only 只起 Python,只算不需要 Java 的技法)
 #   bash scripts/linux/backends.sh stop [--pairs N]                    停本脚本起的服务(按 pid 文件,且命令行核对是星阙的服务)
 #   bash scripts/linux/backends.sh status [--pairs N]                  看端口在不在
 # --pairs N:起 N 套(第 i 套端口 = 基准端口 + i)。Python 排盘服务一个进程只吃满一个核,批量要提速就多起几套,
@@ -51,28 +51,40 @@ find_jar(){
   return 1
 }
 
-# 任何 HTTP 回应(含 4xx)= 在听;连不上 / 超时 = 不在。回环探测一律不走代理
-http_up(){
+# 探测一个地址:打印响应头 + 正文(任何 HTTP 回应含 4xx / 5xx 都算有回应);连不上 / 超时 = 非 0。回环探测一律不走代理
+http_fetch(){
   local url="$1"
   if command -v curl >/dev/null 2>&1; then
-    local code
-    code="$(curl -s --noproxy '*' -o /dev/null -m 3 --connect-timeout 1 -w '%{http_code}' -H 'ClientChannel: 1' -H 'ClientApp: 1' -H 'ClientVer: 1.0' "${url}" || true)"
-    [ -n "${code}" ] && [ "${code}" != "000" ]
+    curl -s --noproxy '*' -i -m 3 --connect-timeout 1 -H 'ClientChannel: 1' -H 'ClientApp: 1' -H 'ClientVer: 1.0' "${url}" 2>/dev/null
     return
   fi
-  "${PY_BIN}" - "${url}" <<'PY' >/dev/null 2>&1
+  "${PY_BIN}" - "${url}" <<'PY' 2>/dev/null
 import sys, urllib.request, urllib.error
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
-    opener.open(urllib.request.Request(sys.argv[1], headers={'ClientChannel': '1', 'ClientApp': '1', 'ClientVer': '1.0'}), timeout=2)
-except urllib.error.HTTPError:
-    pass
+    r = opener.open(urllib.request.Request(sys.argv[1], headers={'ClientChannel': '1', 'ClientApp': '1', 'ClientVer': '1.0'}), timeout=2)
+except urllib.error.HTTPError as e:
+    r = e
 except Exception:
     raise SystemExit(1)
+sys.stdout.write(''.join('%s: %s\n' % kv for kv in r.headers.items()))
+sys.stdout.write('\n' + r.read(2000).decode('utf-8', 'replace'))
 PY
 }
-py_up(){ http_up "http://127.0.0.1:${CHART_PORT}/"; }
-java_up(){ http_up "http://127.0.0.1:${SERVER_PORT}/"; }
+# 端口上是谁:0 = 星阙的这个服务(回应里有它的记号)· 1 = 没人在听 · 2 = 有别的程序在听。
+# 只凭「有 HTTP 回应」认不出来:端口被别的网页服务占着时会把它当成已起好的计算服务,批量跑出来全是错。
+port_kind(){
+  local url="$1" sig="$2" out
+  out="$(http_fetch "${url}")" || return 1
+  [ -n "${out}" ] || return 1
+  if grep -Eqi -e "${sig}" <<< "${out}"; then return 0; fi
+  return 2
+}
+# Python 排盘服务:根路径回 {"ok": true, "service": "chart", …};Java 后端:每个回应都带 ResultCode 响应头
+py_kind(){ port_kind "http://127.0.0.1:${CHART_PORT}/" '"service": *"chart"'; }
+java_kind(){ port_kind "http://127.0.0.1:${SERVER_PORT}/" '^ResultCode:'; }
+py_up(){ py_kind; }
+java_up(){ java_kind; }
 
 pid_of(){ local f="$1" p; [ -s "${f}" ] || return 1; p="$(head -n1 "${f}" 2>/dev/null || true)"; case "${p}" in ''|*[!0-9]*) return 1 ;; esac; printf '%s\n' "${p}"; }
 # 某个 pid 的命令行:先读 /proc(Linux 上必有 —— 精简镜像 / 最小化安装常常没装 ps,只靠 ps 会把活着的服务判成「启动后退出了」),
@@ -115,12 +127,22 @@ wait_up(){
 }
 
 start_python(){
-  if py_up; then echo "Python 排盘服务已在 :${CHART_PORT}(复用)"; return 0; fi
+  local k=0 p
+  py_kind || k=$?
+  if [ "${k}" = "0" ]; then echo "Python 排盘服务已在 :${CHART_PORT}(复用)"; return 0; fi
+  # 上次 start 起的进程还活着(等待就绪时被 Ctrl-C 打断的那种):接着等它,不再起第二个 ——
+  # 再起一个会把 pid 文件改成新进程,新进程抢不到端口退出,留下的那个就成了 stop 停不掉的
+  p="$(pid_of "${PY_PID}" || true)"
+  if [ -n "${p}" ] && pid_is "${p}" 'webchartsrv'; then
+    echo "Python 排盘服务上次起的进程还在(pid ${p}),等它就绪"
+    wait_up "Python 排盘服务" py_up "${PY_PID}" 'webchartsrv' "${PY_LOG}" || return 1
+    echo "Python 排盘服务已起在 :${CHART_PORT}(pid ${p})"; return 0
+  fi
+  if [ "${k}" = "2" ]; then echo "端口 :${CHART_PORT} 上有别的程序在听(不是星阙的 Python 排盘服务):停掉它,或换端口(HOROSA_CHART_PORT)" >&2; return 1; fi
   [ -f "${WEB}/astropy/websrv/webchartsrv.py" ] || { echo "找不到 ${WEB}/astropy/websrv/webchartsrv.py" >&2; return 1; }
   command -v "${PY_BIN}" >/dev/null 2>&1 || { echo "找不到 Python:${PY_BIN}(设 HOROSA_PYTHON)" >&2; return 1; }
   "${PY_BIN}" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' \
     || { echo "Python 要 3.11+(现在是 $("${PY_BIN}" -V 2>&1))" >&2; return 1; }
-  local p
   p="$(cd "${WEB}" && spawn_bg "${PY_LOG}" env PYTHONPATH="${WEB}/flatlib-ctrad2:${WEB}/astropy:${WEB}/vendor" HOROSA_CHART_PORT="${CHART_PORT}" "${PY_BIN}" "${WEB}/astropy/websrv/webchartsrv.py")"
   printf '%s\n' "${p}" >"${PY_PID}"
   wait_up "Python 排盘服务" py_up "${PY_PID}" 'webchartsrv' "${PY_LOG}" || return 1
@@ -128,8 +150,16 @@ start_python(){
 }
 
 start_java(){
-  if java_up; then echo "Java 后端已在 :${SERVER_PORT}(复用)"; return 0; fi
-  local jar p
+  local jar p k=0
+  java_kind || k=$?
+  if [ "${k}" = "0" ]; then echo "Java 后端已在 :${SERVER_PORT}(复用)"; return 0; fi
+  p="$(pid_of "${JAVA_PID}" || true)"
+  if [ -n "${p}" ] && pid_is "${p}" "$(java_pat)"; then
+    echo "Java 后端上次起的进程还在(pid ${p}),等它就绪"
+    wait_up "Java 后端" java_up "${JAVA_PID}" "$(java_pat)" "${JAVA_LOG}" || return 1
+    echo "Java 后端已起在 :${SERVER_PORT}(pid ${p})"; return 0
+  fi
+  if [ "${k}" = "2" ]; then echo "端口 :${SERVER_PORT} 上有别的程序在听(不是星阙的 Java 后端):停掉它,或换端口(HOROSA_SERVER_PORT)" >&2; return 1; fi
   jar="$(find_jar)" || { echo "找不到后端 jar:先 mvn -f Horosa-Web/astrostudysrv/pom.xml clean install -DskipTests,或设 HOROSA_JAR" >&2; return 1; }
   command -v "${JAVA_BIN}" >/dev/null 2>&1 || { echo "找不到 Java:${JAVA_BIN}(设 HOROSA_JAVA_BIN,要 JDK 17+)" >&2; return 1; }
   mkdir -p "${STATE_DIR}/mongo-fallback"
@@ -194,8 +224,10 @@ while [ "${i}" -lt "${PAIRS}" ]; do
       stop_one "Python 排盘服务 :${CHART_PORT}" "${PY_PID}" 'webchartsrv'
       ;;
     status)
-      if py_up; then echo "Python 排盘服务 :${CHART_PORT} 在"; else echo "Python 排盘服务 :${CHART_PORT} 不在"; fi
-      if java_up; then echo "Java 后端 :${SERVER_PORT} 在"; else echo "Java 后端 :${SERVER_PORT} 不在"; fi
+      k=0; py_kind || k=$?
+      case "${k}" in 0) echo "Python 排盘服务 :${CHART_PORT} 在" ;; 2) echo "Python 排盘服务 :${CHART_PORT} 不在(端口被别的程序占着)" ;; *) echo "Python 排盘服务 :${CHART_PORT} 不在" ;; esac
+      k=0; java_kind || k=$?
+      case "${k}" in 0) echo "Java 后端 :${SERVER_PORT} 在" ;; 2) echo "Java 后端 :${SERVER_PORT} 不在(端口被别的程序占着)" ;; *) echo "Java 后端 :${SERVER_PORT} 不在" ;; esac
       ;;
     *) echo "用法: bash scripts/linux/backends.sh start|stop|status [--pairs N] [--python-only]" >&2; exit 2 ;;
   esac

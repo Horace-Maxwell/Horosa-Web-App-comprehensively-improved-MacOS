@@ -1488,7 +1488,7 @@ grep -aq "AGENT_TOOL_LEVELS = \['read', 'additive'\]" "${S238_T}/catalog.js" || 
 S238_NAMES="$(grep -ahoE "name: '[a-z_]+'" "${S238_T}"/tools/*.js | sed -E "s/name: '([a-z_]+)'/\1/" | sort -u)"
 S238_DENY="$(echo "${S238_NAMES}" | grep -ciE "delete|remove|purge|clear|reset|overwrite|update|rename|import|export|restore|backup|undo" || true)"
 [ "${S238_DENY}" = "0" ] || { bad "[${PF_NO}] 工具目录出现删改类工具名 ×${S238_DENY}"; S238_BAD=1; }
-S238_NTOOLS=80
+S238_NTOOLS=88
 [ "$(echo "${S238_NAMES}" | grep -c .)" = "${S238_NTOOLS}" ] || { bad "[${PF_NO}] 工具目录应恰 ${S238_NTOOLS} 件,现 $(echo "${S238_NAMES}" | grep -c .)"; S238_BAD=1; }
 S238_L_G="$(grep -an "const guard = guardAdditive(def.name, args, def.referenceKeys);" "${S238_T}/registry.js" | head -1 | cut -d: -f1)"
 S238_L_V="$(grep -an "const validated = validateArgs(def, args);" "${S238_T}/registry.js" | head -1 | cut -d: -f1)"
@@ -2039,7 +2039,7 @@ S265_HELP="${S265_UI}/src/components/help/AIAnalysisHelpDoc.js"
 [ "$(grep -acF 'export const UNDO_EXEMPT' "${S265_UI}/src/utils/aiTools/catalog.js")" = "1" ] && [ "$(grep -acF 'agentAbilityCopyText()' "${S265_UI}/src/components/aianalysis/AgentAbilityPanel.js")" != "0" ] && [ "$(grep -acF 'AGENT_ABILITY_COPY' "${S265_UI}/src/components/aianalysis/AgentAbilityPanel.js")" = "0" ] || { bad "[${PF_NO}]⑦ 能力卡文案未由目录生成 / 撤销豁免表缺"; S265_BAD=1; }
 [ "$(grep -acF '${MAX_CHAIN_DEPTH}' "${S265_UI}/src/components/aianalysis/AutomationRulesPanel.js")" = "1" ] && [ "$(grep -acF '${WEB_FETCH_MAX_CHARS} 字' "${S265_UI}/src/components/aianalysis/WebSearchPanel.js")" = "1" ] || { bad "[${PF_NO}]⑦ 规则链深 / 网页读取上限 文案未与常量同源"; S265_BAD=1; }
 [ "$(grep -acE '\*\*只读\*\*|\*\*你的检索词\*\*' "${S265_UI}/src/components/aianalysis/ExternalServersPanel.js" "${S265_UI}/src/components/aianalysis/WebSearchPanel.js" | awk -F: '{s+=$2} END{print s+0}')" = "0" ] || { bad "[${PF_NO}]⑦ 面板 JSX 文本 markdown 加粗回潮"; S265_BAD=1; }
-S265_NTOOLS=80
+S265_NTOOLS=88
 [ "$(grep -acE '六类 records|\*\*三个动作\*\*' "${REPO_ROOT}/docs/AI_AGENT_RUNTIME.md")" = "0" ] && [ "$(grep -acF "共 **${S265_NTOOLS} 件**" "${REPO_ROOT}/docs/AI_AGENT_RUNTIME.md")" = "1" ] || { bad "[${PF_NO}]⑦ 手册旧口径回潮或总数句缺"; S265_BAD=1; }
 for S265_T in aiAgentRuntimeDoc.contract aiAdvancedHelpCards.contract aiPanelCopyNoMarkdown aiToolsUndoContract agentAbilityCopy.contract; do
   [ -f "${S265_UI}/src/utils/__tests__/${S265_T}.test.js" ] || { bad "[${PF_NO}]⑦ 缺 ${S265_T}.test.js"; S265_BAD=1; }
@@ -2065,7 +2065,7 @@ S266_AWK_LG='/^const LEGEND_BY_TECHNIQUE/,/^};/'
 [ "$(awk "${S266_AWK_LG}" "${S266_LG}" | grep -acE "^\s+'.+',?$")" -ge 15 ] || { bad "[${PF_NO}] 图例条目总数 <15"; S266_BAD=1; }
 [ "$(pf_code "${S266_UI}/src/utils/aiExport.js" | grep -acF "legend: src.legend === true")" = "1" ] || { bad "[${PF_NO}] 图例偏好缺省未翻为关(填表即改缺省导出字节)"; S266_BAD=1; }
 [ "$(pf_code "${S266_UI}/src/utils/aiExport.js" | grep -acF "prefs.legend === true")" != "0" ] || { bad "[${PF_NO}] isAIExportLegendEnabled 未按显式 true 判"; S266_BAD=1; }
-[ "$(grep -acF 'data-ai-export-legend="1"' "${S266_UI}/src/components/homepage/PageHeader.js")" = "1" ] || { bad "[${PF_NO}] 设置面缺图例勾选"; S266_BAD=1; }
+[ "$(grep -acF 'data-ai-export-legend="1"' "${S266_UI}/src/components/homepage/AIExportSettingsModal.js")" = "1" ] || { bad "[${PF_NO}] 设置面缺图例勾选"; S266_BAD=1; }
 [ -f "${S266_UI}/src/utils/__tests__/aiExportLegend.test.js" ] || { bad "[${PF_NO}] 缺 aiExportLegend.test.js(缺省关 + 首批判据)"; S266_BAD=1; }
 S266_DE="${REPO_ROOT}/Horosa_Desktop_Installer/scripts/check_dead_exports.js"
 [ "$(grep -acF "SCAN_FILE_RES" "${S266_DE}")" -ge 2 ] || { bad "[${PF_NO}] 死导出扫描面未扩到 report*/aiExport*/aiAnalysis*/services"; S266_BAD=1; }

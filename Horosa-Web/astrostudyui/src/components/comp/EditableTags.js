@@ -1,7 +1,7 @@
 import { Component } from 'react';
-import { Tag, Popconfirm, } from 'antd';
+import { Tag } from 'antd';
 import {randomStr} from '../../utils/helper';
-import { XQInput } from '../xq-ui';
+import { XQInput, XQPopconfirm } from '../xq-ui';
 import XQIcon from '../xq-icons';
 
 
@@ -65,7 +65,7 @@ class EditableTags extends Component{
 		if(this.props.needConfirm){
 			if(editable){
 				tagdom = (
-					<Popconfirm
+					<XQPopconfirm
 						key={randomStr(8)} 
 						title={`确定删除 ${txt} 吗？`}
 						onConfirm={(e)=>this.closeTag(tag)}
@@ -73,7 +73,7 @@ class EditableTags extends Component{
 						<Tag key={randomStr(8)} closable={false}>
 							{txt}
 						</Tag>
-					</Popconfirm>
+					</XQPopconfirm>
 	
 				);				
 			}else{

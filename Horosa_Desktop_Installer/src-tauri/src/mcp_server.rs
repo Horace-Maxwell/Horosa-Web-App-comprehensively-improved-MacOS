@@ -6631,9 +6631,22 @@ mod tests {
         s
     }
 
+    /// 给「服务端可能已经关掉」的连接设读超时。macOS 上对端已重置、套接字两个方向都关了时,
+    /// setsockopt 回 EINVAL(man 2 setsockopt:The socket has been shut down)—— 那时读会立刻返回、不会挂住,
+    /// 所以设不上就照常往下读;别的错误照旧判红。
+    fn set_read_timeout_unless_shut(s: &TcpStream, within: Duration) {
+        if let Err(e) = s.set_read_timeout(Some(within)) {
+            assert_eq!(
+                e.kind(),
+                std::io::ErrorKind::InvalidInput,
+                "设读超时失败: {e}"
+            );
+        }
+    }
+
     /// 读完一个回应之后,服务端应在 `within` 内关掉连接(读到 EOF / 连接被重置),而不是让客户端读超时
     fn closed_by_server(reader: &mut BufReader<TcpStream>, within: Duration) -> bool {
-        reader.get_ref().set_read_timeout(Some(within)).unwrap();
+        set_read_timeout_unless_shut(reader.get_ref(), within);
         let mut rest = Vec::new();
         match reader.read_to_end(&mut rest) {
             Ok(_) => true,
@@ -6806,9 +6819,7 @@ mod tests {
         let t0 = Instant::now();
         // 连接可能已经关了:写失败不算错,要的是客户端立刻看到连接结束
         let _ = s.write_all(req.as_bytes());
-        r.get_ref()
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
+        set_read_timeout_unless_shut(r.get_ref(), Duration::from_secs(3));
         let mut rest = Vec::new();
         let ended = match r.read_to_end(&mut rest) {
             Ok(_) => true,

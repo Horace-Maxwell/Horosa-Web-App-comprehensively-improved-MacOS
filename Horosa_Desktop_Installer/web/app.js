@@ -124,7 +124,7 @@
   let showFullLog = false;
   let retryActionKind = 'repair_runtime';
   let progressIsIndeterminate = false;
-  const APP_VERSION = '3.15.0';
+  const APP_VERSION = '3.16.0';
   let currentTone = 'launch';
 
   const invoke = window.HorosaShellBridge.invoke;

@@ -4,7 +4,7 @@
 import { sideSectionIcon } from '../../../constants/sideSectionIcons';
 import { XQButton as Button, XQSelect as Select, XQSideSection, XQInputNumber } from '../../xq-ui';
 import * as LRConst from '../../liureng/LRConst';
-import { ZSList, ZhangSheng } from '../../liureng/LRZhangSheng';
+import { ZSList, zhangShengBranchOf, ZHANGSHENG_GANS, zhangShengKeyShort } from '../../liureng/LRZhangSheng';
 import { ZHANDUAN_CATEGORIES } from '../../liureng/LRZhanDuanDoc';
 import LiuRengInput from '../LiuRengInput';
 import LiuRengBirthInput from '../LiuRengBirthInput';
@@ -15,15 +15,25 @@ import { getAppliedBirth } from './panData';
 import { zeriLockProps } from '../../../divination/zeri/zeriPageCalibre';
 const {Option} = Select;
 
+// 十二长生下拉显示值:手选过 = 那一行五行 / 天干;没手选(随日干)= 「自动」档(五行或十干两种)
+const wuxingSelectValue = (wuxing, userSet, autoGan)=>(userSet ? wuxing : (autoGan ? 'auto_gan' : 'auto'));
+
 export const inputPanelMethods = {
 	genWuXingDoms(){
-		let res = LRConst.WuXing.map((item, idx)=>{
-			return (
-				<Option key={idx} value={item.elem} label={`${item.elem}（${item.ganzi}）`}>十二长生：{item.elem}--{item.ganzi}</Option>
-			);
-		});
-		return res;
-
+		// 首项「自动」= 页面真实缺省(随日干五行);档名与写法同金口诀页「十二长生五行」(同一组五行,同一个「自动」档):
+		// 此前下拉里没有「自动」,手选过就回不去,AI 按起课时间建的「自动」档载回后只能显示成一个像手选的五行。
+		// 收起时不带当下取到的五行(还没起课时根本没有日干;当下用哪一行看右栏十二长生表),免得窄栏里把要紧的字截掉
+		return [
+			// 收起时只显示「自动」(label;窄栏 / 放大档里「自动（随日干…」被截成两行半),下拉项里照写全称
+			<Option key="wx_auto" value="auto" label="自动" title="自动（随日干五行）">自动（随日干五行）</Option>,
+		].concat(LRConst.WuXing.map((item, idx)=>(
+			<Option key={idx} value={item.elem} label={`${item.elem}·${item.ganzi}`}>{item.elem}·{item.ganzi}</Option>
+		)), [
+			// 十干长生(《三命通会》阳干顺行、阴干逆行;戊随丙生寅、己随丁生酉):随日干一档 + 十干逐一
+			<Option key="wx_auto_gan" value="auto_gan" label="自动·十干" title="自动（随日干·十干长生）">自动（随日干·十干长生）</Option>,
+		], ZHANGSHENG_GANS.map((g, i)=>(
+			<Option key={`wx_gan_${g}`} value={g} label={`十干·${g}`}>{`十干·${g}（${i % 2 === 0 ? '阳顺' : '阴逆'}）`}</Option>
+		)));
 	},
 
 	renderInputPanel(wxdoms){
@@ -58,7 +68,7 @@ export const inputPanelMethods = {
 					<div className="horosa-liureng-select-grid">
 							<label className="horosa-liureng-select-field">
 								<span>十二长生</span>
-								<Select value={this.state.wuxing} optionLabelProp="label" onChange={this.onWuXingChange} dropdownMatchSelectWidth={false}>
+								<Select value={wuxingSelectValue(this.state.wuxing, this.state.wuxingUserSet, this.state.wuxingAutoGan)} onChange={this.onWuXingChange} dropdownMatchSelectWidth={false} optionLabelProp="label">
 									{wxdoms}
 								</Select>
 							</label>
@@ -209,7 +219,7 @@ export const inputPanelMethods = {
 		}
 		const zhangsheng = ZSList.map((item)=>({
 			key: item,
-			value: ZhangSheng.wxphase[`${this.state.wuxing}_${item}`],
+			value: zhangShengBranchOf(this.state.wuxing, item),
 		}));
 		return [{
 			title: '行年',
@@ -257,7 +267,7 @@ export const inputPanelMethods = {
 			title: '年煞',
 			rows: yearGods,
 		}, {
-			title: `${this.state.wuxing}十二长生`,
+			title: `${zhangShengKeyShort(this.state.wuxing)}十二长生`,
 			rows: zhangsheng,
 		}];
 	},

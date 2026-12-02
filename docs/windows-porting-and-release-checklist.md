@@ -791,6 +791,39 @@ Windows 版完成的定义不是“能打开”，而是：
 ### macOS 独有(Windows 无对应动作)
 - 安装 / 更新后原生库首次加载预检(`config/native_prewarm_priority.json`、`installer-scripts/postinstall.template`、壳子命令 `--horosa-native-prewarm`)、增量更新暂存槽硬链接搭 + 换完即预检(Windows 的差分更新按文件树下载、不走整棵克隆)、签名缓存自动种子与稳定部件对拍(`prepare_sign_seed.py` / `verify_stable_parts_headers.py`)。
 
+## v3.16.0 同步要点(Mac 已落地,Windows 按此对齐)
+
+### 版本 lockstep
+- 同 v3.11.0 的清单,版本 `3.16.0` / `runtimeVersion` = `3.16.0-runtime1`;`RuntimeWire.RUNTIME_VERSION` 同步(改后重建后端 jar)。
+
+### 共享 Python(重打 Python 运行时)
+- 新模块 `astrostudy/dianji/`(典籍书库):只读库 `data/dianji.sqlite`(约 21 MB,`immutable=1` 只读打开,每个线程各开一条连接)、`queries.py`(书目 / 卷 / 检索 / 出处)、`scans.py`(影印页按需从维基共享资源取、本机缓存)、`figures.py`(原书图版装卸与取图,装在本机数据目录下 `dianji_figures`)、`build_db.py` / `build_figures.py`(重建库与生成图版包的开发期工具);接口 `websrv/webdianjisrv.py` 挂在排盘服务上。
+- 计算口径改动(结果会变,详见发布说明):八字年柱 / 月柱 / 起运按出生的绝对时刻比交节(农历公共入口同改,结果缓存换代);金口诀月将按含中气的当令节气;太乙阴遁 72 局「太乙」落宫由太乙数派生、立成表四格依原书订正;月空六种口径前后端同一定义;卜卦命主与事项主同一星;择日用事规则包拆开;黄道释放解结只做一次;七政罗计南北按字面;策天飞星节气取当时所处的那一气;返照时刻补残差;天象查询月亮高度按站心。
+- 新测试:`test_dianji.py` · `test_dianji_figures.py` · `test_taiyi_lichengbiao_classic.py` · `test_voc_modes_definitions.py` / `test_voc_modes_geometry.py` · `test_zreleasing_loosing_once.py` 等。
+
+### 共享 Java(重建 jar)
+- `JieQiController`(分至节气卡交节那一刻年 / 月柱按钟表时刻,节气年缓存代次升)、`NongliHelper` / `FourColumns` / `OnlyFourColumns` / `BaZi` / `BaZiDirect`(年月柱按绝对时刻比交节;小运流年取该年年干支)、`ZiWeiChart`(命主 / 天马缺省按《紫微斗数全书》、闰月十五分界)、`ZiWeiPattern` + `ziweige.json`(格局对齐原注、「马落空亡」两支都查)、`gua.json`(卦释配卦)、`RuntimeWire` 3.16.0。
+
+### 共享前端
+- 新页「典籍」`components/dianji/`(书架 / 阅读器 / 检索 / 批注 / 引文核对 / 图版包安装)与「验证」`components/verify/` + `utils/verify/`(断语库、命题、精确检验、凭据导入导出);新存储键在数据管理登记表里,备份恢复已接。
+- 本盘动作栏:`components/common/QuickDockBar.js`、`utils/dockKeepInView`(底栏钉在可见范围)、`utils/headerDensity`(页头按可用宽收紧);全站底栏三组同序。
+- 通用件:`components/xq-ui/` 的页签列单停点(`XQTabRailBar`)与键盘可达浮层(`XQPopover`);全站提示进常驻播报区。
+- 年份单源 `utils/ganzhiYearBase`(公元前流年不再错位);六爻状态判据 `gua/liuyaoStatusTags`;塔罗实体牌 `tarot/engine/manualDraw.js`;事盘「断语与结果」字段。
+- 外部智能体接口:工具目录 80 → 88(典籍三件只读、开新对话、读助手配置、存择日方案 / 择日事盘、存自定义口径),见 `docs/AI_AGENT_RUNTIME.md`。
+
+### 发布页附件
+- 典籍图版包 `horosa-dianji-figures-v1.zip`(1222 幅、约 139 MB,逐字节可复现)随发布页附带,不进安装包与增量部件;Windows 版若接典籍页,用同一个包。
+
+### macOS 独有(Windows 无对应动作)
+- 壳的「存成文件」导出后缀白名单放开 `.csv` / `.json` / `.ndjson`(档案 / 对话导出数据文件);Electron 壳若有同类白名单要对齐。
+
+### 真机验收
+- 典籍:打开一本有文字的书,竖排 / 横排切换、检索一段、划线批注、⌘Z 撤回;装一次图版包,图画在原处。
+- 验证:从名人库建一条断语、锁定、运行,结论与命令行 `./horosa verify` 对同一命题文件一致。
+- 八字:乌鲁木齐等远离东经 120° 的地方,交节前后出生的月柱与起运与按钟表时刻比交节一致。
+- 金口诀:纽约(西五区)雨水当天傍晚起课,月将为亥。
+- 底栏:放大到 1.8 档,各页底栏都在可见范围内。
+
 ## v3.15.0 同步要点(Mac 已落地,Windows 按此对齐)
 
 ### 版本 lockstep

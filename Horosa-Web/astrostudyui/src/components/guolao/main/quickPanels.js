@@ -541,7 +541,7 @@ export const quickPanelMethods = {
 					page="guolao"
 					className="horosa-guolao-quick-dock horosa-qizheng-kin-quick-dock"
 					hasResult={!!this.shownQizhengKinPan()}
-					dispatch={this.props.dispatch}
+					note={()=>{ if(this.props.dispatch){ this.props.dispatch({ type: 'astro/openDrawer', payload: { key: 'memo' } }); } }} dispatch={this.props.dispatch}
 				/>
 			);
 		}
@@ -550,7 +550,7 @@ export const quickPanelMethods = {
 				page="guolao"
 				className="horosa-guolao-quick-dock"
 				hasResult={!!this.state.chartObj}
-				dispatch={this.props.dispatch}
+				note={()=>{ if(this.props.dispatch){ this.props.dispatch({ type: 'astro/openDrawer', payload: { key: 'memo' } }); } }} dispatch={this.props.dispatch}
 			/>
 		);
 	},

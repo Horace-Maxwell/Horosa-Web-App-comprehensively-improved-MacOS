@@ -260,6 +260,7 @@ class CnYiBuMain extends Component{
 		return (
 			<QuickDockBar
 				page={`cnyibu-${tab}`}
+				kind="bu"
 				className="horosa-cnyibu-quick-dock"
 				hasResult={config.hasResult !== undefined ? !!config.hasResult : false}
 				primary={primary}
@@ -306,6 +307,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="金口诀" key="jinkou">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<JinKouMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('jinkou')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -331,6 +333,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="皇极经世" key="huangji">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<HuangJiMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('huangji')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -344,6 +347,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="五兆" key="wuzhao">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<WuZhaoMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('wuzhao')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -357,6 +361,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="太玄" key="taixuan">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<TaiXuanMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('taixuan')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -426,6 +431,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="荆诀" key="jingjue">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<JingJueMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('jingjue')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -439,6 +445,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="神易数" key="shenyishu">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<ShenYiShuMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('shenyishu')}
 								value={this.props.chart}
 								height={contentHeight}
@@ -453,6 +460,7 @@ class CnYiBuMain extends Component{
 					<TabPane tab="地占" key="geomancy">
 						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
 							<GeomancyMain
+								onResultChange={this.refreshDock}
 								ref={this.attachChildRef('geomancy')}
 								value={this.props.chart}
 								height={contentHeight}

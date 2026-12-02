@@ -105,10 +105,12 @@ README_BAD=0
 for rf in README.md README_EN.md README_ZH.md; do
   rp="${REPO_ROOT}/${rf}"
   if [ ! -f "${rp}" ]; then warn "[28] 缺 ${rf}"; continue; fi
-  if ! grep -q "version-${VERSION}-" "${rp}"; then bad "[28] ${rf} 版本徽章不是 ${VERSION}(README 漏跟随 app 版本)"; README_BAD=1; fi
+  # 版本徽章两种写法都认:写死版本号的静态徽章(须是本版)、或随最新发布自动显示的动态徽章(img.shields.io/github/v/release/…,
+  # 发布即跟上,无需改字);都没有 = 首屏看不到版本。下载链接的版本一致性下一行照查
+  if ! grep -q "version-${VERSION}-" "${rp}" && ! grep -q "img.shields.io/github/v/release/" "${rp}"; then bad "[28] ${rf} 版本徽章不是 ${VERSION}(README 漏跟随 app 版本)"; README_BAD=1; fi
   if grep -oE "releases/download/v[0-9]+\.[0-9]+\.[0-9]+/" "${rp}" 2>/dev/null | pipe_has -v "releases/download/v${VERSION}/"; then bad "[28] ${rf} 有指向非 v${VERSION} 的下载链接(陈旧,用户会下到旧包)"; README_BAD=1; fi
 done
-[ "${README_BAD}" = "0" ] && ok "[28] 三主 README 版本徽章 + 下载链接均为 v${VERSION}"
+[ "${README_BAD}" = "0" ] && ok "[28] 三主 README 版本徽章(本版静态徽章或随发布的动态徽章)+ 下载链接均为 v${VERSION}"
 }
 
 seg_42() {

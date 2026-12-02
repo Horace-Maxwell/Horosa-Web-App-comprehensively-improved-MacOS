@@ -788,8 +788,8 @@ class GuoLaoInput extends Component{
 						<label className="horosa-guolao-select-field">
 							<span>罗计</span>
 							<Select value={nodeMode} onChange={this.onNodeModeChange} size='small' dropdownMatchSelectWidth={false}>
-								<Option value={GUOLAO_NODE_MODE_NORTH_RAHU}>北罗南计</Option>
 								<Option value={GUOLAO_NODE_MODE_NORTH_KETU}>北计南罗</Option>
+								<Option value={GUOLAO_NODE_MODE_NORTH_RAHU}>北罗南计</Option>
 							</Select>
 						</label>
 						{Number(fields.doubingSu28.value) === 4 ? (
@@ -1012,6 +1012,7 @@ class GuoLaoInput extends Component{
 										type="button"
 										key={asp}
 										onClick={()=>this.toggleAspect(asp)}
+										aria-pressed={on}
 										style={{
 											padding: '2px 9px',
 											borderRadius: 999,
@@ -1019,8 +1020,9 @@ class GuoLaoInput extends Component{
 											fontSize: 12,
 											lineHeight: '18px',
 											border: on ? '1px solid var(--horosa-astro-gold, #e7bd75)' : '1px solid var(--horosa-border-soft, rgba(231,189,117,0.2))',
-											background: on ? 'var(--horosa-astro-gold, #e7bd75)' : 'transparent',
-											color: on ? '#1a1712' : 'var(--horosa-text-soft, #c8c0b2)',
+											// 选中 = 浅金底 + 金字(全站选中态同一套;此前实心金底配深字,亮色下对比度只有 3.8:1,低于 WCAG 1.4.3 的 4.5:1)
+											background: on ? 'var(--horosa-accent-soft)' : 'transparent',
+											color: on ? 'var(--horosa-accent-strong)' : 'var(--horosa-text-soft, #c8c0b2)',
 										}}
 									>{asp}</button>
 								);
@@ -1035,6 +1037,7 @@ class GuoLaoInput extends Component{
 										type="button"
 										key={`pl-${def.label}`}
 										onClick={()=>this.togglePlanetHidden(def.label)}
+										aria-pressed={!hidden}
 										title={hidden ? `显示${def.label}` : `隐藏${def.label}(连带不参与相位连线)`}
 										style={{
 											padding: '2px 9px',
@@ -1043,8 +1046,8 @@ class GuoLaoInput extends Component{
 											fontSize: 12,
 											lineHeight: '18px',
 											border: !hidden ? '1px solid var(--horosa-astro-gold, #e7bd75)' : '1px solid var(--horosa-border-soft, rgba(231,189,117,0.2))',
-											background: !hidden ? 'var(--horosa-astro-gold, #e7bd75)' : 'transparent',
-											color: !hidden ? '#1a1712' : 'var(--horosa-text-soft, #c8c0b2)',
+											background: !hidden ? 'var(--horosa-accent-soft)' : 'transparent',
+											color: !hidden ? 'var(--horosa-accent-strong)' : 'var(--horosa-text-soft, #c8c0b2)',
 										}}
 									>{def.label}</button>
 								);

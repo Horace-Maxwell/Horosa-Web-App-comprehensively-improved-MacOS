@@ -364,3 +364,84 @@ for S278_A in "horary/HoraryMain.js:save({ horaryOverrides: next })" "election/E
 done
 [ "${S278_BAD}" = "0" ] && ok "[${PF_NO}] 单源件 / 登记表 / 合同测试五要害 / 盘壳回调与写全局 / 七政读回四项 / 多技法组件入口 / 相交处五条要害写法 均在位"
 }
+
+# 典籍书库:随包只读库在位且完整、接口与页面接线在位、来源署名在位、古籍原文不随界面简繁转换、三件工具只读、判据测试在位
+seg_338() {
+S338_BAD=0
+S338_PY="${REPO_ROOT}/Horosa-Web/astropy"
+S338_UI="${REPO_ROOT}/Horosa-Web/astrostudyui/src"
+S338_DB="${S338_PY}/astrostudy/dianji/data/dianji.sqlite"
+S338_TESTS="${S338_PY}/tests/test_dianji.py ${S338_UI}/utils/__tests__/dianjiCore.test.js ${S338_UI}/components/dianji/__tests__/dianjiMain.test.js ${S338_UI}/utils/__tests__/aiToolsClassics.test.js"
+for S338_F in "${S338_DB}" "${S338_PY}/astrostudy/dianji/db.py" "${S338_PY}/astrostudy/dianji/queries.py" "${S338_PY}/websrv/webdianjisrv.py" \
+  "${S338_PY}/astrostudy/dianji/scans.py" "${S338_PY}/astrostudy/dianji/prep/kanripo.py" "${S338_PY}/astrostudy/dianji/prep/flow.py" \
+  "${S338_UI}/components/dianji/reader/blocks.js" "${S338_UI}/components/dianji/reader/DianJiScan.js" \
+  "${S338_UI}/components/dianji/DianJiMain.js" "${S338_UI}/components/dianji/DianJiReader.js" "${S338_UI}/components/dianji/DianJiMine.js" \
+  "${S338_UI}/services/dianji.js" "${S338_UI}/utils/aiTools/tools/classics.js" "${S338_UI}/components/help/DianjiHelpDoc.js" ${S338_TESTS}; do
+  [ -s "${S338_F}" ] || { bad "[${PF_NO}] 🔴 缺 ${S338_F#${REPO_ROOT}/}"; S338_BAD=1; }
+done
+if [ "${S338_BAD}" = "0" ]; then
+  # ① 库是完整的库(不是占位 / 截断件):册数与卷数过底线、每本书都有来源地址与许可、每卷两层正文都在
+  S338_STAT="$(python3 - "${S338_DB}" <<'PY' 2>/dev/null || true
+import sqlite3, sys
+c = sqlite3.connect('file:' + sys.argv[1] + '?mode=ro&immutable=1', uri=True)
+books = c.execute('select count(*) from book').fetchone()[0]
+chapters = c.execute('select count(*) from chapter').fetchone()[0]
+nosrc = c.execute("select count(*) from book where coalesce(source_url,'')='' or coalesce(license,'')='' or coalesce(provider,'')=''").fetchone()[0]
+cols = [r[1] for r in c.execute('pragma table_info(chapter)')]
+blobs = [k for k in ('reading', 'base') if k in cols]
+empty = sum(c.execute('select count(*) from chapter where %s is null or length(%s)=0' % (k, k)).fetchone()[0] for k in blobs)
+ver = (c.execute("select value from meta where key='schema_version'").fetchone() or ['0'])[0]
+scans_bad = 0
+import json as _j
+for (sc,) in c.execute("select scans from book where layout='scan'"):
+    lst = _j.loads(sc or '[]')
+    scans_bad += 0 if lst and all(x.get('file') and int(x.get('pages') or 0) >= 1 for x in lst) else 1
+print(books, chapters, nosrc, len(blobs), empty, ver, scans_bad)
+PY
+)"
+  set -- ${S338_STAT:-0 0 1 0 1 0 1}
+  [ "${1:-0}" -ge 80 ] && [ "${2:-0}" -ge 1000 ] || { bad "[${PF_NO}] 🔴 典籍库不完整:${1:-0} 种 / ${2:-0} 卷(底线 80 种 / 1000 卷;库文件被截断或换成了占位件?)"; S338_BAD=1; }
+  [ "${3:-1}" = "0" ] || { bad "[${PF_NO}] 🔴 典籍库里有 ${3:-?} 本书缺来源地址 / 许可 / 来源名(署名是许可条件)"; S338_BAD=1; }
+  [ "${4:-0}" -ge 2 ] && [ "${5:-1}" = "0" ] || { bad "[${PF_NO}] 🔴 典籍库分卷正文不齐:正文列 ${4:-0} 个(应有阅读层与底本层)、空正文 ${5:-?} 处"; S338_BAD=1; }
+  [ "${6:-0}" = "2" ] || { bad "[${PF_NO}] 🔴 典籍库结构版本是 ${6:-?}(应为 2:阅读层块结构 + 底本层逐页 + 卷内篇目;前端与工具按 2 读)"; S338_BAD=1; }
+  [ "${7:-1}" = "0" ] || { bad "[${PF_NO}] 🔴 典籍库里有 ${7:-?} 本影印本没登记影印文件或页数(翻不了页)"; S338_BAD=1; }
+  # ② 接口接线:计算服务登记表、路由冒烟探针、前端直连表
+  grep -qF '"dianji"' "${S338_PY}/websrv/kentang/registry.py" || grep -qF "'dianji'" "${S338_PY}/websrv/kentang/registry.py" \
+    || { bad "[${PF_NO}] 🔴 计算服务登记表里没有典籍接口(websrv/kentang/registry.py)"; S338_BAD=1; }
+  grep -qF '/dianji/about' "${REPO_ROOT}/Horosa_Desktop_Installer/config/route_smoke_probes.jsonc" \
+    || { bad "[${PF_NO}] 🔴 路由冒烟探针缺 /dianji/about(装好的包里接口通不通没人查)"; S338_BAD=1; }
+  grep -qF "path: 'dianji'" "${S338_UI}/integrations/kentang/serviceRoot.js" \
+    || { bad "[${PF_NO}] 🔴 前端直连表缺典籍(integrations/kentang/serviceRoot.js)"; S338_BAD=1; }
+  # ③ 页面接线:导航、帮助手册、三把本机状态键
+  grep -qF "key: 'dianji'" "${S338_UI}/pages/index.js" || { bad "[${PF_NO}] 🔴 主导航里没有典籍页"; S338_BAD=1; }
+  grep -qF 'dianji: DianjiHelpDoc' "${S338_UI}/components/help/techniqueHelpRegistry.js" || { bad "[${PF_NO}] 🔴 典籍页没有登记帮助手册"; S338_BAD=1; }
+  for S338_K in horosa.dianji.state.v1 horosa.dianji.recent.v1 horosa.dianji.marks.v1; do
+    grep -qF "key: '${S338_K}'" "${S338_UI}/utils/storageKeyRegistry.js" || { bad "[${PF_NO}] 🔴 存储键注册表缺 ${S338_K}(不进备份 / 恢复)"; S338_BAD=1; }
+  done
+  # ④ 来源署名(数字文本的许可条件):第三方声明、页面「出处与许可」、接口 about
+  for S338_A in 'Kanseki Repository' 'Wikisource' 'CC BY-SA 4.0' 'Wikimedia Commons'; do
+    grep -qF "${S338_A}" "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" || { bad "[${PF_NO}] 🔴 第三方声明缺典籍数字文本的署名:${S338_A}"; S338_BAD=1; }
+  done
+  grep -qF '出处与许可' "${S338_UI}/components/dianji/DianJiMain.js" && grep -qF 'fetchDianjiAbout' "${S338_UI}/components/dianji/DianJiMain.js" \
+    || { bad "[${PF_NO}] 🔴 典籍页的「出处与许可」入口丢了"; S338_BAD=1; }
+  grep -qF 'def about(' "${S338_PY}/astrostudy/dianji/queries.py" || { bad "[${PF_NO}] 🔴 典籍接口的出处说明(about)丢了"; S338_BAD=1; }
+  # 影印页只认登记过的文件(不做任意网址转发)、走证书包(桌面运行时没有系统证书目录)
+  grep -qF 'dianji.scan.unknown_file' "${S338_PY}/astrostudy/dianji/scans.py" && grep -qF 'certifi' "${S338_PY}/astrostudy/dianji/scans.py" \
+    || { bad "[${PF_NO}] 🔴 影印页取图丢了登记白名单或证书包(会变成任意转发 / 正式包里取不到图)"; S338_BAD=1; }
+  # ⑤ 古籍原文不随界面简繁转换:正文区、检索摘录、书封题签都带保留标记
+  for S338_A in 'dianji-reader-text horosa-script-keep' ; do
+    grep -qF "${S338_A}" "${S338_UI}/components/dianji/DianJiReader.js" || { bad "[${PF_NO}] 🔴 阅读器正文区不再带原文保留标记(界面切繁体会改古籍原文)"; S338_BAD=1; }
+  done
+  for S338_A in 'dianji-result-text horosa-script-keep' 'dianji-cover horosa-script-keep' ; do
+    grep -qF "${S338_A}" "${S338_UI}/components/dianji/DianJiMain.js" || { bad "[${PF_NO}] 🔴 典籍页缺写法:${S338_A}"; S338_BAD=1; }
+  done
+  # ⑥ 三件工具只读:级别都是 read、文件里没有写入级
+  [ "$(grep -cF "level: 'read'" "${S338_UI}/utils/aiTools/tools/classics.js" || true)" = "3" ] && [ "$(grep -cF "level: 'additive'" "${S338_UI}/utils/aiTools/tools/classics.js" || true)" = "0" ] \
+    || { bad "[${PF_NO}] 🔴 典籍工具应恰三件且全部只读"; S338_BAD=1; }
+  # ⑦ 判据测试没被关掉
+  for S338_F in ${S338_TESTS}; do
+    pf_test_disabled "${S338_F}" && { bad "[${PF_NO}] 🔴 典籍测试被 skip / only 旁路:$(basename "${S338_F}")"; S338_BAD=1; }
+  done
+fi
+[ "${S338_BAD}" = "0" ] && ok "[${PF_NO}] 典籍书库:库完整(册 / 卷 / 两层正文 / 结构版本 2 / 逐书来源与许可 / 影印登记)、接口与页面接线、来源署名、原文保留标记、影印页白名单与证书、三件只读工具、判据测试 均在位"
+}

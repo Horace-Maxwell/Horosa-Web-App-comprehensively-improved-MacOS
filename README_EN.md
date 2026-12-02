@@ -1,25 +1,27 @@
 <div align="center">
 
-[简体中文](README.md) · English
+[简体中文](README.md) · **English**
 
-<img src="Horosa_Desktop_Installer/assets/icon-source.png" alt="Horosa" width="128" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-en-dark.png">
+  <img alt="Horosa (星阙): every kind of metaphysics, in one native Mac app" src="docs/assets/banner-en-light.png" width="100%">
+</picture>
 
-# Horosa 星阙
+### An all-in-one desktop workstation for Chinese and Western divination arts
 
-**Every kind of metaphysics, in one native macOS app**<br />
-*把所有玄学放进一个原生 macOS 软件里*
+26 techniques, offline charts, timing and AI analysis. *地表最强全能玄学术数 Mac 工作站*
 
-Three workspaces — **Fate (命) · Divination (卜) · Tools (工具)** — **26 primary disciplines, 60+ sub-techniques and schools** (full catalog in [What's Inside](#3-whats-inside))
+[![License](https://img.shields.io/github/license/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS?style=for-the-badge&color=9a7536)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS?style=for-the-badge&label=release&color=15130f)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest)
+[![Platform](https://img.shields.io/badge/macOS%2012%2B-Apple%20Silicon-15130f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest)
+[![Installer downloads](https://img.shields.io/badge/installer%20downloads-5.5k-9a7536?style=for-the-badge)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases)
 
-[![Version](https://img.shields.io/badge/version-3.15.0-2ea043?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/tag/v3.15.0)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-dc2626?style=flat-square)](LICENSE)
-[![macOS](https://img.shields.io/badge/macOS%2012+-Apple%20Silicon-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/tag/v3.15.0)
-[![Signed & Notarized](https://img.shields.io/badge/Developer%20ID-signed%20%26%20notarized-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/tag/v3.15.0)
+[![Signed & Notarized](https://img.shields.io/badge/Developer%20ID-signed%20%26%20notarized-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest)
+[![Discussions](https://img.shields.io/github/discussions/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS?style=flat-square&label=discussions)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/discussions)
+[![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
+[![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/stargazers)
 
-[Download the installer](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.15.0/Horosa-Installer-macos-arm64-offline.pkg) ·
-[Chinese portal](README.md) ·
-[中文详版](README_ZH.md) ·
-[All releases](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases)
+**[⬇️ Download](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.0/Horosa-Installer-macos-arm64-offline.pkg)** · **[🖼 Screenshots](#screenshots)** · **[📚 Features](#features)** · [🤖 Use with AI](#mcp) · [📜 All releases](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases)
 
 </div>
 
@@ -48,11 +50,13 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 
 This repository is the macOS delivery of that app: the application source, the shared runtime, the Tauri desktop shell, and the release pipeline that turns all of it into a single `.pkg`.
 
-- **Current version**: 3.15.0 (runtime `3.15.0-runtime1`)
+- **Current version**: 3.16.0 (runtime `3.16.0-runtime1`)
 - **Platform**: macOS 12+ on Apple Silicon (`arm64`) only
 - **License**: AGPL-3.0-only
 
 ### Screenshots
+
+<p align="center"><img src="docs/assets/tour.gif" alt="A tour of six Horosa workspaces: Western astrology, Bazi, Zi Wei, Qimen, Liu Ren and the Three Arts (sample charts)" width="900" /></p>
 
 <table>
 <tr>
@@ -100,6 +104,8 @@ This repository is the macOS delivery of that app: the application source, the s
 **Port conventions**: frontend ↔ Java `:9999` (RSA-encrypted envelope); Java ↔ Python `:8899`; the frontend's static port is allocated dynamically (multiple instances never collide).
 
 ---
+
+<a id="features"></a>
 
 ## 3. What's Inside
 
@@ -245,7 +251,7 @@ The Yi and the Three Formulae are more than independent tabs: Sanshi United is a
 
 Regular users should go straight to the offline installer and open Horosa like any other macOS app.
 
-**[⬇︎ Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.15.0/Horosa-Installer-macos-arm64-offline.pkg)**
+**[⬇︎ Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.0/Horosa-Installer-macos-arm64-offline.pkg)**
 
 Best for:
 
@@ -269,6 +275,8 @@ Prefer running from source instead of the `.pkg`? One double-click:
 - All tunables (ports, skip-build flags, download mirrors, …) are documented in [docs/WEB_LOCAL_LAUNCH.md](docs/WEB_LOCAL_LAUNCH.md); mainland-China mirror fallbacks (TUNA / npmmirror) are built in.
 
 ---
+
+<a id="mcp"></a>
 
 ## 5b. Headless mode · terminal · MCP · REST (no app needed; ready for AI agents)
 
@@ -329,3 +337,24 @@ Special thanks to [kentang2017](https://github.com/kentang2017) for the long-run
 - Third-party licensing: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - Application source: `Horosa-Web/` — frontend in `astrostudyui`, backends in `astrostudysrv` and `astropy`, vendored engines in `vendor`
 - Language editions: [README.md](README.md) (Chinese portal) · [README_ZH.md](README_ZH.md) (Chinese guide)
+
+---
+
+## 10. Other projects by the author
+
+- **[FactPack](https://github.com/Horace-Maxwell/factpack)**: a personal daily news briefing agent
+- **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**: the Horosa engines as an agent skill your AI can call
+- **[Horosa for Windows](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows)**: the same workstation for Windows
+- **[Horosa mobile app for Mac](https://github.com/Horace-Maxwell/Horosa-PhoneAPP-Mac)**: a Mac port of the Horosa phone app released by Xun Shuang; credit to him and the original team
+- **[UI-Evaluator](https://github.com/Horace-Maxwell/UI-Evaluator)**: an agent skill that reviews web UIs
+
+---
+
+## Star History
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=horace-maxwell/horosa-web-app-comprehensively-improved-macos&type=Date&theme=dark" />
+  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=horace-maxwell/horosa-web-app-comprehensively-improved-macos&type=Date" width="100%" />
+</picture>
+
+<sub>[star-history.com](https://star-history.com/#Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS&Date)</sub>
