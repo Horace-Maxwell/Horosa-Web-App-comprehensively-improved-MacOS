@@ -99,8 +99,13 @@ pub(crate) struct AppPreferences {
     pub(crate) auto_check_updates: bool,
     pub(crate) show_status_notifications: bool,
     compact_launcher_layout: bool,
+    // 「启用实验功能」(壳从不读)与「替换前总是显示安装审查」(有待替换项就一定出审查,开关被吸收)两个死开关:
+    // 界面已删、本版不再读。键仍原样读进来再写回去 —— 旧版的这两个字段**没有缺省值**,偏好文件里少了它们,
+    // 退回旧版(看门狗回滚 / 手动装回)时整份偏好会读不出来、缩放与 AI 开关全被冲回缺省。
+    #[serde(default)]
     enable_experimental_features: bool,
-    pub(crate) always_review_before_replace: bool,
+    #[serde(default = "default_true")]
+    always_review_before_replace: bool,
     #[serde(default = "default_zoom")]
     pub(crate) zoom_level: f64,
     // AI 助手·行动能力总开关的壳侧镜像(页面开关同步写入;默认关)与外部智能体服务子开关(默认关)。
@@ -128,6 +133,10 @@ pub(crate) struct AppPreferences {
 
 fn default_zoom() -> f64 {
     DEFAULT_ZOOM
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for AppPreferences {
@@ -190,6 +199,14 @@ pub(crate) struct PreferencesPayload {
     primary_download: String,
     /// 共享运行环境权限提示(早先安装包留下所有账户可写的旧树;None = 没问题)
     shared_runtime_warning: Option<String>,
+    /// 本版配套的本机组件版本(release_config 的 runtimeVersion);设置页据此写「版本配套」
+    expected_runtime_version: String,
+    /// 上次检查更新的时刻(毫秒;没查过 = None)
+    last_update_check_ms: Option<u64>,
+    /// 更新台账尾部(最近 30 行 JSONL,已脱敏;设置页写「最近一次更新」)
+    update_history_lines: Vec<String>,
+    /// 暂存好、还没装的新版本(没有 = None;见 staged_update_version_hint)
+    staged_update_version: Option<String>,
     /// 提示里那几处归本账户所有:设置页给「收紧共享权限」按钮(用户点了才在后台收紧;读本页不改任何权限)
     shared_runtime_fixable: bool,
 }
@@ -306,6 +323,11 @@ fn build_preferences_payload(app: &AppHandle) -> Result<PreferencesPayload> {
         primary_download: config.primary_download,
         shared_runtime_warning: shared_warning,
         shared_runtime_fixable: shared_fixable,
+        expected_runtime_version: config.runtime_version.clone(),
+        last_update_check_ms: update_check_stamp_path(app)
+            .and_then(|p| load_update_check_stamp(&p)),
+        update_history_lines: update_history_tail(app, 30),
+        staged_update_version: staged_update_version_hint(app),
     })
 }
 
@@ -321,9 +343,19 @@ pub(crate) fn save_preferences_command(
     app: AppHandle,
     preferences: AppPreferences,
 ) -> std::result::Result<(), String> {
-    // 偏好窗的载荷不含助手/外部智能体两键(serde 缺省=false 会把已开的开关静默关掉)→ 保留现值
     let current = load_preferences(&app);
-    let mut next = preferences;
+    let next = merge_window_preferences(&current, preferences);
+    save_preferences(&app, &next).map_err(|err| format!("{err:#}"))
+}
+
+/// 偏好窗只管自己那几个开关:它的载荷不含的键一律保留现值,不让 serde 缺省值把它们冲掉 ——
+/// 助手 / 外部智能体 / 定时任务 / 通知钩 / 调用上限 / REST(缺省 = 关,会把已开的开关静默关掉),
+/// 以及缩放档(由「显示 › 缩放」与快捷键管;此前偏好窗一保存就把用户调过的缩放冲回默认)。
+pub(crate) fn merge_window_preferences(
+    current: &AppPreferences,
+    incoming: AppPreferences,
+) -> AppPreferences {
+    let mut next = incoming;
     next.agent_enabled = current.agent_enabled;
     next.mcp_server_enabled = current.mcp_server_enabled;
     next.scheduler_enabled = current.scheduler_enabled;
@@ -331,7 +363,10 @@ pub(crate) fn save_preferences_command(
     next.notify_hook_path = current.notify_hook_path.clone();
     next.mcp_calls_per_minute = current.mcp_calls_per_minute;
     next.mcp_rest_enabled = current.mcp_rest_enabled;
-    save_preferences(&app, &next).map_err(|err| format!("{err:#}"))
+    next.zoom_level = current.zoom_level;
+    next.enable_experimental_features = current.enable_experimental_features;
+    next.always_review_before_replace = current.always_review_before_replace;
+    next
 }
 
 pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {

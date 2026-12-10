@@ -124,21 +124,22 @@ for (const [html, js] of PAGES) {
   const src = fs.readFileSync(path.join(webDir, js), 'utf8');
   const code = codeOnly(src);
   const ids = new Set();
-  for (const re of [/getElementById\('([A-Za-z0-9_-]+)'\)/g, /\bbind\('([A-Za-z0-9_-]+)'/g, /\bset\('([A-Za-z0-9_-]+)'/g]) {
+  // 偏好 / 诊断两页用 `const $ = (id) => document.getElementById(id)` 简写:$('x') 同样收进来核
+  for (const re of [/getElementById\('([A-Za-z0-9_-]+)'\)/g, /\bbind\('([A-Za-z0-9_-]+)'/g, /\bset\('([A-Za-z0-9_-]+)'/g, /\$\('([A-Za-z0-9_-]+)'\)/g]) {
     let m;
     while ((m = re.exec(code))) ids.add(m[1]);
   }
   const missing = [...ids].filter((id) => h.indexOf(`id="${id}"`) < 0);
   ok(`${js} 用到的 ${ids.size} 个元素 id 都在 ${html} 里`, ids.size > 0 && missing.length === 0, missing.join(', '));
   const bound = new Set();
-  const bre = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*document\.getElementById\(/g;
+  const bre = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:document\.getElementById|\$)\(/g;
   let bm;
   while ((bm = bre.exec(code))) bound.add(bm[1]);
   const guarded = [...bound].filter((n) => new RegExp(`if \\(!?${n}\\)|if \\(!${n} \\|\\||\\|\\| !${n}\\)|\\b${n}\\?\\.`).test(code));
   ok(`${js} 不对 html 里写死的元素判空`, guarded.length === 0, guarded.join(', '));
 }
 ok('启动器 bindAction 不判空按钮', /function bindAction\(button, handler\) \{\n\s*button\.addEventListener/.test(app));
-ok('设置页 bind 不判空按钮', /function bind\(id, fn\) \{\n\s*document\.getElementById\(id\)\.addEventListener/.test(settings));
+ok('设置页 bind 不判空按钮', /function bind\(id, fn\) \{\n\s*(?:document\.getElementById|\$)\(id\)\.addEventListener/.test(settings));
 ok('诊断页读数 set 不判空', /var set = function \(id, txt\) \{\n\s*document\.getElementById\(id\)\.textContent = txt;/.test(diag));
 ok('诊断页读缩放不包 try(读 style.zoom 与 parseFloat 不会抛)', !/try \{ var z = parseFloat/.test(diag) && /var z = parseFloat\(d\.style\.zoom\);/.test(diag));
 ok('启动器进度条外框直接取 #progressFill 的父元素', /const progressTrack = progressFill\.parentElement;/.test(app));

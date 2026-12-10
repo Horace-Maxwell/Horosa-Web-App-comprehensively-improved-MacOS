@@ -119,13 +119,16 @@ AUDIT_JS = r"""
   const WRAP = /workspaceOuter|workspaceInner/;
   const isWrap = (el) => !el || el === host || el === document.body
                       || el === document.documentElement || WRAP.test(String(el.className || ''));
+  // 只看 #mainContent 里面最上层的那个元素:容器外的覆盖层(启动遮罩、浮动坞、弹层)既不能冒充「画了内容」,
+  // 也不能把下面真的画了的内容挡成「空白」。遮罩还在时先等露出来是另一道(wait_main_exposed),两道各管一头。
+  const topIn = (els) => els.find((e) => host.contains(e));
   let contentBottom = hostBox.top;
   const xs = [0.2, 0.35, 0.5, 0.65, 0.8].map((f) => hostBox.left + hostBox.width * f);
   for (let y = Math.floor(hostBox.bottom) - 2; y > hostBox.top; y -= 3) {
     let hit = false;
     for (const x of xs) {
-      const els = document.elementsFromPoint(x, y);
-      if (els.length && !isWrap(els[0])) { hit = true; break; }
+      const t = topIn(document.elementsFromPoint(x, y));
+      if (t && !isWrap(t)) { hit = true; break; }
     }
     if (hit) { contentBottom = y; break; }
   }
@@ -153,8 +156,8 @@ AUDIT_JS = r"""
   for (let x = Math.floor(hostBox.right) - 2; x > hostBox.left; x -= 4) {
     let hit = false;
     for (const y of ys) {
-      const els = document.elementsFromPoint(x, y);
-      if (els.length && !isWrap(els[0])) { hit = true; break; }
+      const t = topIn(document.elementsFromPoint(x, y));
+      if (t && !isWrap(t)) { hit = true; break; }
     }
     if (hit) { contentRight = x; break; }
   }
@@ -169,6 +172,42 @@ AUDIT_JS = r"""
   return bad;
 })()
 """
+
+# 量之前主内容区必须「露出来」:#mainContent 的中心与两个对角点上,最上层的元素都在它里面。
+# 启动遮罩(「正在连接本地服务」,首个心跳回来前一直盖着全屏)这类覆盖层还在时,elementsFromPoint 命中的是遮罩:
+# 内容被压到三成也照样「铺满」—— 判据自证 FILL / WIDTH-FILL 假红,正式体检则假绿。全量预检里后端忙、
+# 首个心跳回来晚,固定等 900 ms 正好撞上(单跑恒绿;心跳拒连几秒即可稳定复现)。所以先等露出来,再等版面稳定。
+MAIN_EXPOSED_JS = r"""
+() => {
+  const host = document.getElementById('mainContent');
+  if (!host) { return false; }
+  const GB = window.__REAL_GBCR || Element.prototype.getBoundingClientRect;
+  const b = GB.call(host);
+  if (b.width < 50 || b.height < 50) { return false; }
+  return [[0.5, 0.5], [0.25, 0.75], [0.75, 0.25]].every(([fx, fy]) => {
+    const el = document.elementFromPoint(b.left + b.width * fx, b.top + b.height * fy);
+    return !!el && host.contains(el);
+  });
+}
+"""
+EXPOSED_WAIT_MS = 20000
+
+# 遮罩判别自证:露出来的判据自己也得能判红 —— 盖一层全屏固定定位的块,必须判「没露出来」;拿掉必须判「露出来」。
+COVER_JS = r"""
+() => { const d = document.createElement('div'); d.id = '__audit_cover';
+  d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000';
+  document.body.appendChild(d); }
+"""
+UNCOVER_JS = "() => { const d = document.getElementById('__audit_cover'); if (d) { d.remove(); } }"
+
+
+def wait_main_exposed(page):
+    try:
+        page.wait_for_function(MAIN_EXPOSED_JS, timeout=EXPOSED_WAIT_MS)
+        return True
+    except Exception:  # noqa: BLE001 - 超时 = 一直被盖着,由调用方如实记失败
+        return False
+
 
 # 判别向量:人为制造每类缺陷,确认判据都能判红。判据改动后必须先跑这个。
 SELF_TEST_JS = r"""
@@ -188,7 +227,16 @@ SELF_TEST_JS = r"""
     const o = victim.getAttribute('style') || '';
     victim.style.cssText = o + ';height:30%;max-height:30%;overflow:hidden';
     out['FILL'] = audit().some(v => v.startsWith('FILL')) ? 'PASS' : 'FAIL';
+    // 盖一层全屏块再量:覆盖层不许冒充内容(压缩照样判红),也不许把干净版面挡成空白(拿掉压缩必须照样干净)
+    const cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000';
+    document.body.appendChild(cover);
+    const coveredRed = audit().some(v => v.startsWith('FILL'));
     victim.setAttribute('style', o);
+    const coveredClean = audit().length === 0;
+    cover.remove();
+    out['FILL-UNDER-COVER'] = (coveredRed && coveredClean) ? 'PASS'
+      : ('FAIL:压缩判红=' + coveredRed + ' 干净判绿=' + coveredClean);
   }
 
   // HOST-SHORT:让容器自己短一截。
@@ -225,8 +273,10 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def serve():
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(("127.0.0.1", PORT), _Quiet)
+    # 首选固定口;被占(另一条预检 / 发版基线同时在跑)就经 port_claim 在退路区间挑一个占住,本模块 PORT 随之改成实际口
+    global PORT
+    import port_claim
+    httpd, PORT = port_claim.bind_http(_Quiet, PORT)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
 
@@ -281,6 +331,7 @@ def main():
 
     httpd = serve()
     failures, checked = [], 0
+    env_blocked = False   # 主内容区一直被覆盖层盖着 = 环境不满足(不是判据或版面的毛病)
     sizes = SIZES[:1] if quick else SIZES
     zooms = [0.8, 1.0, 1.5] if quick else ZOOMS
     try:
@@ -298,10 +349,23 @@ def main():
                     except Exception:
                         failures.append(f"{code} {w}x{h}: #mainContent 始终未渲染")
                         continue
+                    if not wait_main_exposed(page):
+                        failures.append(f"{code} {w}x{h}: 主内容区 {EXPOSED_WAIT_MS // 1000} 秒内一直被全屏覆盖层盖着"
+                                        "(多半是本机后端没答心跳、启动遮罩没撤),版面无从量")
+                        env_blocked = True
+                        break   # 环境不满足:别的尺寸也一样被盖着,不再逐个各等 20 秒
                     page.wait_for_timeout(900)   # 等版面稳定(dva 首次 syncWorkspaceHeight)
                     page.evaluate(apply_define_js)   # 挂上壳抽取版 __HOROSA_APPLY_SHELL_ZOOM
 
                     if self_test:
+                        exposed_clean = page.evaluate(MAIN_EXPOSED_JS)
+                        page.evaluate(COVER_JS)
+                        exposed_covered = page.evaluate(MAIN_EXPOSED_JS)
+                        page.evaluate(UNCOVER_JS)
+                        cover_verdict = "PASS" if (exposed_clean and not exposed_covered) else "FAIL"
+                        print(f"  {code}  遮罩判别(盖上必判没露出来、拿掉必判露出来): {cover_verdict}")
+                        if cover_verdict != "PASS":
+                            failures.append(f"{code} 遮罩判别自证失败: 未盖={exposed_clean} 盖上={exposed_covered}")
                         page.evaluate("(src) => { window.__AUDIT_SRC = src; }", AUDIT_JS)
                         res = page.evaluate(SELF_TEST_JS)
                         bad = {k: v for k, v in res.items() if v != "PASS"}
@@ -312,6 +376,10 @@ def main():
                         # (SELF_TEST_JS 已污染页面 → 先 reload 回干净态再演练)。
                         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="load")
                         page.wait_for_selector("#mainContent", timeout=15000)
+                        if not wait_main_exposed(page):
+                            failures.append(f"{code} {w}x{h}: 重载后主内容区一直被全屏覆盖层盖着,FOLLOW-STUCK 自证无从做")
+                            env_blocked = True
+                            break
                         page.wait_for_timeout(900)
                         page.evaluate(
                             "() => { const m = document.getElementById('mainContent');"
@@ -369,13 +437,19 @@ def main():
                                 f"{', '.join(follow_defects[:4])}")
                     page.evaluate(APPLY_CALL_JS, 1)
                 ctx.close()
-                if self_test:
+                if self_test or env_blocked:
                     break
             browser.close()
     finally:
         httpd.shutdown()
 
     print()
+    if env_blocked:
+        # 退出码 2 = 环境不满足(与「后端没起 / 没有产物」同一档),不报成判据漏检或版面缺陷
+        for f in failures:
+            print("  ❌ " + f)
+        print("\n环境不满足:主内容区一直被覆盖层盖着 —— 先确认本机后端在答心跳(:9999 /heartbeat),再跑。")
+        return 2
     if self_test:
         if failures:
             for f in failures:

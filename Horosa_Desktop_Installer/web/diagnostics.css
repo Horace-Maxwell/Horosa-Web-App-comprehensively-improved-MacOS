@@ -1,15 +1,55 @@
+/* 诊断中心 · 状态看板:上次启动 / 已检测资产 / 更新历史一排,路径与版面一排,最近日志垫底。黑金两套,随系统明暗(与偏好设置同一套色)。 */
 :root {
-  color-scheme: light;
-  --bg: #f3f6fa;
-  --panel: rgba(255, 255, 255, 0.9);
-  --line: rgba(21, 31, 44, 0.08);
-  --text: #182330;
-  --text-soft: #586577;
-  --accent: #1970f2;
-  /* 次要按钮底色:必须走变量,写死浅色会在深色模式下变成浅字配浅底(实测 1.21:1) */
-  --surface-btn: rgba(247, 249, 252, 0.96);
-  --shadow: 0 24px 60px rgba(20, 32, 48, 0.12);
-  --font-ui: "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  color-scheme: light dark;
+  --bg: #f6f2e9;
+  --surface: #fbf8f2;
+  --well: rgba(31, 26, 20, 0.06);
+  --fg: #1f1a14;
+  --fg2: #3b3329;
+  --mut: #6b6257;
+  --line: rgba(31, 26, 20, 0.14);
+  --line-strong: rgba(31, 26, 20, 0.26);
+  --acc: #94631f;
+  --acc-text: #7a541c;
+  --acc-soft: rgba(148, 99, 31, 0.1);
+  --on-acc: #fffaf0;
+  --good: #3f7a3a;
+  --good-soft: rgba(63, 122, 58, 0.1);
+  --warn: #8f5310;
+  --warn-soft: rgba(143, 83, 16, 0.08);
+  --warn-line: rgba(143, 83, 16, 0.45);
+  --bad: #b8352f;
+  --bad-soft: rgba(184, 53, 47, 0.08);
+  --focus: #94631f;
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-title: "Songti SC", "STSong", serif;
+  --font-num: "New York", "Songti SC", serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e0c;
+    --surface: #171512;
+    --well: rgba(239, 228, 210, 0.06);
+    --fg: #efe4d2;
+    --fg2: #d9cdb9;
+    --mut: #a39a8e;
+    --line: rgba(239, 228, 210, 0.14);
+    --line-strong: rgba(239, 228, 210, 0.26);
+    --acc: #e7bd75;
+    --acc-text: #f2cf91;
+    --acc-soft: rgba(231, 189, 117, 0.12);
+    --on-acc: #1a140c;
+    --good: #9fcf9a;
+    --good-soft: rgba(159, 207, 154, 0.12);
+    --warn: #e8a35c;
+    --warn-soft: rgba(232, 163, 92, 0.1);
+    --warn-line: rgba(232, 163, 92, 0.5);
+    --bad: #ec644e;
+    --bad-soft: rgba(236, 100, 78, 0.12);
+    --focus: #e7bd75;
+  }
 }
 
 * {
@@ -20,199 +60,17 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  font-family: var(--font-ui);
-  background: linear-gradient(180deg, #f9fbfd 0%, var(--bg) 100%);
-  color: var(--text);
-}
-
-.diag-shell {
-  min-height: 100vh;
-  padding: 24px;
-}
-
-.diag-header,
-.diag-card {
-  border: 1px solid var(--line);
-  border-radius: 28px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
-}
-
-.diag-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 24px;
-}
-
-.diag-eyebrow,
-.card-title,
-.path-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-soft);
-}
-
-.diag-header h1 {
-  margin: 10px 0 0;
-  font-size: 32px;
-  letter-spacing: -0.04em;
-}
-
-.diag-header p,
-.path-value {
-  margin: 10px 0 0;
-  color: var(--text-soft);
-  line-height: 1.65;
-}
-
-.diag-actions {
-  display: flex;
-  gap: 10px;
-  /* 🔴 空间不足时必须整组换行,绝不能让按钮里的中文逐字竖排 ——
-     实测 840×720 窗口 ×1.8 缩放时,「导出诊断包」被拆成竖着的五个字,非常难看。 */
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.diag-actions button {
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-/* 头部在窄空间下改上下排布,给标题和按钮各自完整宽度 */
-@media (max-width: 640px) {
-  .diag-header { flex-direction: column; align-items: stretch; }
-  .diag-actions { justify-content: flex-start; }
-}
-
-.primary-button,
-.secondary-button {
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-}
-
-.primary-button {
-  padding: 12px 18px;
-  border-radius: 999px;
-  /* 渐变浅端原为 #4e98ff：白字对它仅 2.89:1，连大字粗体的 3.0 都不到。
-     收到 #3275d0(4.57:1)后整条渐变都过 AA，观感仍是同一支蓝。 */
-  background: linear-gradient(135deg, #1560d8, #3275d0);
-  color: white;
-  font-weight: 700;
-}
-
-.secondary-button {
-  padding: 12px 16px;
-  border-radius: 999px;
-  background: var(--surface-btn);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.diag-grid {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: minmax(280px, 0.45fr) minmax(0, 1fr);
-  gap: 18px;
-}
-
-.diag-card {
-  padding: 22px;
-}
-
-.path-block {
-  margin-top: 16px;
-  display: grid;
-  gap: 16px;
-}
-
-.asset-list {
-  margin-top: 16px;
-  display: grid;
-  gap: 12px;
-}
-
-.asset-row {
-  padding: 14px;
-  border-radius: 18px;
-  background: rgba(248, 250, 253, 0.96);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.asset-row-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.asset-row-title {
-  font-weight: 700;
-}
-
-.asset-row-state {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(25, 112, 242, 0.1);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.asset-row-copy {
-  margin-top: 8px;
-  color: var(--text-soft);
-  line-height: 1.6;
-  font-size: 13px;
-}
-
-.asset-row-path {
-  margin: 10px 0 0;
-  padding: 12px;
-  border-radius: 16px;
-  background: rgba(235, 241, 247, 0.94);
-  color: var(--text-soft);
-  font-family: "SF Mono", "JetBrains Mono", monospace;
-  font-size: 12px;
-  white-space: pre-wrap;
-}
-
-#logOutput {
-  margin: 16px 0 0;
-  min-height: 520px;
-  max-height: 640px;
-  overflow: auto;
-  padding: 16px;
-  border-radius: 20px;
-  background: #0f1722;
-  color: #d8e1ec;
-  font-family: "SF Mono", "JetBrains Mono", monospace;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-@media (max-width: 900px) {
-  .diag-shell {
-    padding: 16px;
-  }
-
-  .diag-grid,
-  .diag-header {
-    grid-template-columns: 1fr;
-  }
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* 🔴 抵消壳注入的 CSS zoom 补偿。
    壳对**每个 document** 注入行内 `body{width:calc(100%/z);height:calc(100%/z)}`,那是按主
    应用的布局假设写的。本页 html 已经是布局域尺寸(视口/z)、body 铺满即可,再补偿一次就成了
-   视口/z²,页面被缩到 1/z ——— 实测 zoom 1.8 时 body 只填视口的 56%,内容缩在左上角一小块,
-   右下大片空白,非常难看。
-   本页是**流式布局**(高度随内容),所以高度要放开成 auto + min-height:100%,不能像启动页那样
-   钉成 100%,否则内容多时会被截断。
+   视口/z²,页面被缩到 1/z(zoom 1.8 时 body 只填视口的 56%),缩小档则横向出界。
+   本页是**流式布局**(高度随内容),高度放开成 auto + min-height:100%,不能钉成 100%。
    ⚠️ 行内样式只能被 !important 覆盖。 */
 body {
   width: 100% !important;
@@ -220,47 +78,437 @@ body {
   min-height: 100% !important;
 }
 
-/* 与启动页同策:跟随系统,只覆盖变量。
-   此前纯浅色 —— 深色系统下从暗色主界面点开这个窗口会突然刺眼。 */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15181c;
-    --panel: rgba(32, 37, 43, 0.92);
-    --line: rgba(255, 255, 255, 0.10);
-    --text: #dfe4ea;
-    --text-soft: #9aa5b1;
-    --accent: #5b9bf8;
-    --surface-btn: rgba(58, 66, 76, 0.95);
-    --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-  }
-  body { background: linear-gradient(180deg, #181c21 0%, var(--bg) 100%); }
+.hidden {
+  display: none !important;
 }
 
-/* [键盘可达性] 仅键盘导航时显示焦点环,鼠标点击不打扰 */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 8px;
+/* 版式按「内容可用宽度」自动换列,不用 @media 断点(壳缩放 = documentElement.zoom,媒体查询
+   不随缩放变)。卡宽 basis 320:最宽一排三块;路径卡 basis = 两块 + 一道缝(652),grow 2,
+   与上一排的列线对齐;日志卡独占一排。 */
+.diag-shell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+  padding: 18px;
+  max-width: 1320px;
+  margin: 0 auto;
 }
 
-/* 共享运行环境权限提示(一行,不弹窗):早先安装包留下所有账户可写的旧树,要用完整安装包更新一次 */
-.info-warning {
-  margin-top: 8px;
+.diag-shell > .diag-card {
+  flex: 1 1 320px;
+}
+
+/* ── 页头 ── */
+.diag-header {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 2px 2px 4px;
+}
+
+.diag-heading {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.diag-header h1 {
+  margin: 0;
+  font: 600 21px/1.2 var(--font-title);
+  letter-spacing: 0.06em;
+}
+
+.diag-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.diag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diag-status {
+  flex-basis: 100%;
   padding: 8px 12px;
   border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #7a3e00;
-  background: #fff3e0;
-  border: 1px solid #f0c48a;
+  background: var(--well);
+  color: var(--fg2);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
 }
-.info-warning.hidden {
+
+/* 没字时收起、不占行(元素留在页面里,读屏才认得这块状态区) */
+.diag-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ── 卡 ── */
+.diag-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.diag-shell > .diag-card--paths {
+  flex: 2 1 652px;
+}
+
+.diag-shell > .diag-card--log {
+  flex: 1 1 100%;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+}
+
+.card-title-note {
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* 上次启动 */
+.boot-total {
+  margin-top: 10px;
+  font: 300 42px/1 var(--font-num);
+  color: var(--fg);
+}
+
+.boot-total small {
+  margin-left: 4px;
+  font: 14px var(--font-ui);
+  color: var(--mut);
+}
+
+.boot-none {
+  font: 600 18px/1.3 var(--font-title);
+  color: var(--fg2);
+}
+
+.boot-bar {
+  position: relative;
+  height: 8px;
+  margin: 16px 0 8px;
+  border-radius: 4px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.boot-bar:empty {
   display: none;
 }
-@media (prefers-color-scheme: dark) {
-  .info-warning {
-    color: #ffd8a8;
-    background: #3a2a14;
-    border-color: #7a5a2a;
-  }
+
+.boot-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--acc);
+}
+
+.boot-bar b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--surface);
+}
+
+.boot-marks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.boot-marks dt {
+  margin: 0;
+}
+
+.boot-marks dd {
+  margin: 0;
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.boot-hint {
+  grid-column: 1 / -1;
+}
+
+/* 原始账本 / 原始记录(折起来,排障时再展开) */
+.raw {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.raw summary {
+  cursor: pointer;
+  width: max-content;
+}
+
+.raw pre {
+  max-height: 220px;
+  overflow: auto;
+}
+
+/* 资产 */
+.asset-list {
+  display: grid;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.asset-row {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.asset-row:last-child {
+  border-bottom: 0;
+}
+
+.asset-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.asset-row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.asset-row-state {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  background: var(--well);
+  color: var(--fg2);
+}
+
+.asset-row-state.is-ok {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.asset-row-state.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.asset-row-state.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.asset-row-copy {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.asset-row-path {
+  display: block;
+  margin-top: 2px;
+  font: 11px/1.45 var(--font-mono);
+  color: var(--mut);
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+/* 更新历史 */
+.history-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.history-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.history-list li:last-child {
+  border-bottom: 0;
+}
+
+.history-when {
+  font-size: 11.5px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-text {
+  color: var(--fg);
+}
+
+.history-detail {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.history-empty {
+  color: var(--mut);
+}
+
+/* 路径 */
+.path-block {
+  display: grid;
+  margin-top: 4px;
+}
+
+/* 名称在上、路径在下、「显示」靠右 —— 与偏好设置「数据」块同一排法,任何宽度都不挤路径 */
+.path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.path-row .path-label,
+.path-row .path-value {
+  grid-column: 1;
+}
+
+.path-row .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.path-row + .path-row {
+  border-top: 1px solid var(--line);
+}
+
+.path-label {
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.path-value {
+  font: 11.5px/1.5 var(--font-mono);
+  color: var(--fg2);
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+.info-warning {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--fg2);
+  font-size: 12.5px;
+}
+
+/* 版面与缩放 */
+.zoom-big {
+  margin-top: 10px;
+  font: 300 34px/1 var(--font-num);
+  color: var(--fg);
+}
+
+.zoom-line {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* 日志 */
+pre {
+  margin: 6px 0 0;
+  font: 11.5px/1.6 var(--font-mono);
+  color: var(--fg2);
+  white-space: pre-wrap;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+#logOutput {
+  max-height: 260px;
+  overflow: auto;
+}
+
+/* ── 按钮 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--fg);
+  font: 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn--primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+  font-weight: 600;
+}
+
+.btn--primary:hover {
+  background: var(--acc);
+  filter: brightness(1.07);
+}
+
+.btn--small {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

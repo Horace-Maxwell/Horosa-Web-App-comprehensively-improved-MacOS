@@ -1,18 +1,51 @@
+/* 偏好设置 · 状态看板:本机组件 / 更新两张状态卡在上,偏好开关 / 数据在下,关于一行垫底。黑金两套,随系统明暗。 */
 :root {
-  color-scheme: light;
-  --bg: #f4f7fb;
-  --panel: rgba(255, 255, 255, 0.92);
-  --line: rgba(21, 31, 44, 0.08);
-  --text: #182330;
-  --text-soft: #566374;
-  --accent: #1970f2;
-  /* 次要按钮底色:必须走变量,写死浅色会在深色模式下变成浅字配浅底(实测 1.21:1) */
-  --surface-btn: rgba(247, 249, 252, 0.96);
-  --shadow: 0 24px 60px rgba(20, 32, 48, 0.12);
-  --radius-lg: 24px;
-  --radius-md: 18px;
-  --radius-sm: 14px;
-  --font-ui: "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  color-scheme: light dark;
+  --bg: #f6f2e9;
+  --surface: #fbf8f2;
+  --well: rgba(31, 26, 20, 0.06);
+  --fg: #1f1a14;
+  --fg2: #3b3329;
+  --mut: #6b6257;
+  --line: rgba(31, 26, 20, 0.14);
+  --line-strong: rgba(31, 26, 20, 0.26);
+  --acc: #94631f;
+  --acc-text: #7a541c;
+  --acc-soft: rgba(148, 99, 31, 0.1);
+  --on-acc: #fffaf0;
+  --good: #3f7a3a;
+  --good-soft: rgba(63, 122, 58, 0.1);
+  --warn: #8f5310;
+  --warn-soft: rgba(143, 83, 16, 0.08);
+  --warn-line: rgba(143, 83, 16, 0.45);
+  --focus: #94631f;
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-title: "Songti SC", "STSong", serif;
+  --font-num: "New York", "Songti SC", serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e0c;
+    --surface: #171512;
+    --well: rgba(239, 228, 210, 0.06);
+    --fg: #efe4d2;
+    --fg2: #d9cdb9;
+    --mut: #a39a8e;
+    --line: rgba(239, 228, 210, 0.14);
+    --line-strong: rgba(239, 228, 210, 0.26);
+    --acc: #e7bd75;
+    --acc-text: #f2cf91;
+    --acc-soft: rgba(231, 189, 117, 0.12);
+    --on-acc: #1a140c;
+    --good: #9fcf9a;
+    --good-soft: rgba(159, 207, 154, 0.12);
+    --warn: #e8a35c;
+    --warn-soft: rgba(232, 163, 92, 0.1);
+    --warn-line: rgba(232, 163, 92, 0.5);
+    --focus: #e7bd75;
+  }
 }
 
 * {
@@ -23,181 +56,17 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  font-family: var(--font-ui);
-  background:
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0) 24%),
-    linear-gradient(180deg, #f9fbfd 0%, var(--bg) 100%);
-  color: var(--text);
-}
-
-.prefs-shell {
-  min-height: 100vh;
-  padding: 28px;
-}
-
-.prefs-header,
-.prefs-card,
-.status-toast {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
-}
-
-.prefs-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 24px;
-  border-radius: 30px;
-}
-
-.prefs-eyebrow,
-.card-title,
-.info-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-soft);
-}
-
-.prefs-header h1 {
-  margin: 10px 0 0;
-  font-size: 34px;
-  letter-spacing: -0.04em;
-}
-
-.prefs-header p {
-  margin: 10px 0 0;
-  max-width: 620px;
-  color: var(--text-soft);
-  line-height: 1.65;
-}
-
-.prefs-grid {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.prefs-card {
-  padding: 22px;
-  border-radius: var(--radius-lg);
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 14px 0;
-  border-top: 1px solid rgba(21, 31, 44, 0.06);
-}
-
-.toggle-row:first-of-type {
-  margin-top: 10px;
-}
-
-.toggle-title,
-.info-value {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.toggle-copy,
-.path-value {
-  margin-top: 6px;
-  color: var(--text-soft);
-  line-height: 1.6;
-  word-break: break-word;
-}
-
-.button-stack,
-.path-list {
-  margin-top: 16px;
-  display: grid;
-  gap: 12px;
-}
-
-.primary-button,
-.secondary-button {
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-}
-
-.primary-button {
-  padding: 12px 18px;
-  border-radius: 999px;
-  /* 渐变浅端原为 #4e98ff：白字对它仅 2.89:1，连大字粗体的 3.0 都不到。
-     收到 #3275d0(4.57:1)后整条渐变都过 AA，观感仍是同一支蓝。 */
-  background: linear-gradient(135deg, #1560d8, #3275d0);
-  color: white;
-  font-weight: 700;
-}
-
-.secondary-button {
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-btn);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.prefs-footer {
-  margin-top: 18px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.footer-pill {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--text-soft);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.status-toast {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  color: var(--text);
-  /* 限宽:高缩放档下不限宽会横贯整屏、压住正文(实测 1.8 档几乎盖满一行) */
-  max-width: min(320px, calc(100% - 48px));
-  overflow-wrap: anywhere;
-}
-
-.hidden {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .prefs-shell {
-    padding: 16px;
-  }
-
-  .prefs-header,
-  .prefs-grid {
-    grid-template-columns: 1fr;
-  }
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* 🔴 抵消壳注入的 CSS zoom 补偿。
    壳对**每个 document** 注入行内 `body{width:calc(100%/z);height:calc(100%/z)}`,那是按主
    应用的布局假设写的。本页 html 已经是布局域尺寸(视口/z)、body 铺满即可,再补偿一次就成了
-   视口/z²,页面被缩到 1/z ——— 实测 zoom 1.8 时 body 只填视口的 56%,内容缩在左上角一小块,
-   右下大片空白,非常难看。
-   本页是**流式布局**(高度随内容),所以高度要放开成 auto + min-height:100%,不能像启动页那样
-   钉成 100%,否则内容多时会被截断。
+   视口/z²,页面被缩到 1/z(zoom 1.8 时 body 只填视口的 56%),缩小档则横向出界。
+   本页是**流式布局**(高度随内容),高度放开成 auto + min-height:100%,不能钉成 100%。
    ⚠️ 行内样式只能被 !important 覆盖。 */
 body {
   width: 100% !important;
@@ -205,53 +74,491 @@ body {
   min-height: 100% !important;
 }
 
-/* 按钮内的中文不得逐字竖排(窄空间/高缩放下的经典难看) */
-.button-stack button,
-.prefs-footer button,
-button.primary-button,
-button.secondary-button { white-space: nowrap; }
-
-/* 与启动页同策:跟随系统,只覆盖变量。
-   此前纯浅色 —— 深色系统下从暗色主界面点开这个窗口会突然刺眼。 */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15181c;
-    --panel: rgba(32, 37, 43, 0.92);
-    --line: rgba(255, 255, 255, 0.10);
-    --text: #dfe4ea;
-    --text-soft: #9aa5b1;
-    --accent: #5b9bf8;
-    --surface-btn: rgba(58, 66, 76, 0.95);
-    --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-  }
-  body { background: linear-gradient(180deg, #181c21 0%, var(--bg) 100%); }
+.hidden {
+  display: none !important;
 }
 
-/* [键盘可达性] 仅键盘导航时显示焦点环,鼠标点击不打扰 */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 版式按「内容可用宽度」自动换列,不用 @media 断点:壳的缩放是 documentElement.zoom,
+   媒体查询看的是窗口宽度、不随缩放变,高缩放时会两栏硬挤成窄条(路径逐字竖排)。
+   每排两块时左块(本机组件 / 偏好)多分 1/4,两排的列宽因同一套 basis + grow 自然对齐。
+   最宽 980:内容区 944 < 三块(3×320+2×12=984),一排最多两块,缩小档也保持 2×2。 */
+.prefs-shell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+  padding: 18px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.prefs-shell > .tile {
+  flex: 1 1 320px;
+}
+
+.prefs-shell > .tile:nth-of-type(odd) {
+  flex-grow: 1.25;
+}
+
+/* ── 状态卡 ── */
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.tile--warn {
+  border-color: var(--warn-line);
+  background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface);
+}
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+}
+
+.tile-head svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tile-head-note {
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.tile-flag {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--warn-line);
+  border-radius: 999px;
+  color: var(--warn);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.saved-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--good);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.saved-chip.is-on {
+  background: var(--good-soft);
+}
+
+.saved-chip:empty {
+  padding: 0;
+}
+
+.tile-big {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.tile-big h2 {
+  margin: 0;
+  font: 600 26px/1.2 var(--font-title);
+  letter-spacing: 0.04em;
+  color: var(--fg);
+}
+
+.tile-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.tile-sub .num {
+  font-family: var(--font-num);
+  font-size: 13.5px;
+  color: var(--fg2);
+}
+
+.tile-icon {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+}
+
+.tile-icon svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tile-icon--ok {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.tile-icon--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1px var(--warn-line);
+}
+
+.tile-icon--accent {
+  background: var(--acc-soft);
+  color: var(--acc-text);
+}
+
+.tile-icon--neutral {
+  background: var(--well);
+  color: var(--fg2);
+}
+
+.tile-meta {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--fg2);
+}
+
+.checks {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.checks li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+
+.check-mark {
+  flex: none;
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.check-mark svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.check-mark.is-ok {
+  color: var(--good);
+  border: 1.3px solid var(--good);
+}
+
+.check-mark.is-bad {
+  color: var(--warn);
+  border: 1.3px solid var(--warn);
+  font: 700 10px/1 var(--font-ui);
+}
+
+.check-mark.is-plain {
+  border: 1.3px solid var(--line-strong);
+}
+
+.check-label {
+  flex: none;
+}
+
+.check-note {
+  color: var(--mut);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.check-path {
+  align-items: flex-start !important;
+}
+
+.check-path .path-value {
+  flex: 1 1 200px;
+}
+
+.tile-actions {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── 按钮 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 13px;
   border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--fg);
+  font: 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-/* 共享运行环境权限提示(一行,不弹窗):早先安装包留下所有账户可写的旧树,要用完整安装包更新一次 */
-.info-warning {
-  margin-top: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
+.btn:hover {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn--primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+  font-weight: 600;
+}
+
+.btn--primary:hover {
+  background: var(--acc);
+  filter: brightness(1.07);
+}
+
+.btn--small {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+/* ── 开关(真按钮 role=switch;滑块位置是形状信号) ── */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.switch-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.switch-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.switch-title {
+  font-size: 13.5px;
+  color: var(--fg);
+}
+
+.switch-copy {
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--well);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--mut);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(18px);
+  background: var(--on-acc);
+}
+
+/* ── 路径 ── */
+.path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.path-name {
   font-size: 13px;
-  line-height: 1.5;
-  color: #7a3e00;
-  background: #fff3e0;
-  border: 1px solid #f0c48a;
+  color: var(--fg);
 }
-.info-warning.hidden {
-  display: none;
+
+.path-row .path-value {
+  grid-column: 1;
 }
-@media (prefers-color-scheme: dark) {
-  .info-warning {
-    color: #ffd8a8;
-    background: #3a2a14;
-    border-color: #7a5a2a;
+
+.path-row .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.path-value {
+  font: 11.5px/1.5 var(--font-mono);
+  color: var(--fg2);
+  word-break: normal;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+/* ── 关于 ── */
+.prefs-about {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.about-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #14110d;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(231, 189, 117, 0.35);
+}
+
+.about-glyph {
+  width: 18px;
+  height: 18px;
+  background: #e7bd75;
+  -webkit-mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
+  mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
+}
+
+.prefs-about b {
+  font: 600 14px/1.2 var(--font-title);
+  letter-spacing: 0.06em;
+  color: var(--fg);
+}
+
+.about-version {
+  font-family: var(--font-num);
+  font-size: 14px;
+  color: var(--fg2);
+}
+
+.about-note {
+  margin-left: auto;
+}
+
+/* ── 提示条 ── */
+.status-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 36px);
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 12.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+/* 没字时收起(元素留在页面里,读屏才认得这块状态区) */
+.status-toast:empty {
+  padding: 0;
+  box-shadow: none;
+  background: none;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::after {
+    transition: none;
   }
 }

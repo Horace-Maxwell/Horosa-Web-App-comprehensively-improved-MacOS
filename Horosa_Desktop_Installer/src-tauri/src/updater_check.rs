@@ -555,7 +555,7 @@ pub(crate) fn auto_update_check_cycle() -> Duration {
     Duration::from_secs(auto_check_interval_override().unwrap_or(AUTO_CHECK_CYCLE_SECS))
 }
 
-fn update_check_stamp_path(app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn update_check_stamp_path(app: &AppHandle) -> Option<PathBuf> {
     app.path()
         .app_data_dir()
         .ok()

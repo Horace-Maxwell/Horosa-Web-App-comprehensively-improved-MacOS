@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 增量部件可复现性自证门(horosa_repro_verify_v1)。
 #
-# 判据:**同一份源连打两次 payload,四个稳定部件的 sha 必须两两相同**。
-#   稳定部件 = py-runtime / jdk-runtime / xuanshi-data / ephe-data
+# 判据:**同一份源连打两次 payload,五个稳定部件的 sha 必须两两相同**。
+#   稳定部件 = py-runtime / jdk-runtime / xuanshi-data / dianji-data / ephe-data
 #   (web-app、java-lib、java-app 随本轮源码改动而变属正常,不在判据内。)
 #
 # 为什么需要它:增量更新的复用判据是「本地部件 sha == 新 manifest 部件 sha」。打包一旦
@@ -23,7 +23,7 @@ HX_EXITED=0; exit(){ local _hx_s=$?; HX_EXITED=1; if [ "$#" -eq 0 ]; then builti
 hx_status(){ return "$1"; }
 hx_on_exit(){ local _hx_r=$?; if [ "${_hx_r}" = "0" ] && [ "${HX_EXITED}" != "1" ]; then _hx_r=1; fi; set +e; hx_status "${_hx_r}"; "$@"; builtin exit "${_hx_r}"; }
 INSTALLER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STABLE_PARTS=(py-runtime jdk-runtime xuanshi-data ephe-data)
+STABLE_PARTS=(py-runtime jdk-runtime xuanshi-data dianji-data ephe-data)
 WORK="$(mktemp -d)"
 trap 'hx_on_exit rm -rf "${WORK}"' EXIT
 
@@ -74,7 +74,7 @@ done
 
 echo
 if [ "$RC" = "0" ]; then
-  echo "✅ 可复现性自证通过:四个稳定部件连打两次 sha 全部恒等。"
+  echo "✅ 可复现性自证通过:${#STABLE_PARTS[@]} 个稳定部件连打两次 sha 全部恒等。"
 else
   echo "❌ 可复现性自证失败。排查顺序(按历史病根)：" >&2
   echo "   1) 该部件树里哪些文件两次内容不同 —— 解开两次部件包 diff -rq,看差异集形状;" >&2

@@ -8,289 +8,143 @@
     <script src="./shell_hant_table.js"></script>
     <script src="./shell_script.js"></script>
   </head>
-  <body>
+  <body data-launcher-tone="launch" data-mode="launch" data-panel="none">
     <svg class="svg-defs" aria-hidden="true" focusable="false">
       <symbol id="xq-check" viewBox="0 0 10 10">
         <path d="M2 5.2 4 7 8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </symbol>
-      <symbol id="xq-x" viewBox="0 0 10 10">
-        <path d="M2.5 2.5 7.5 7.5M7.5 2.5 2.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </symbol>
       <symbol id="xq-arrow" viewBox="0 0 10 10">
         <path d="M2 5h6M5.5 2 8 5 5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
       </symbol>
-      <symbol id="xq-folder" viewBox="0 0 24 24">
-        <path d="M3.8 7.4c0-1 .8-1.8 1.8-1.8h4l2 2.2h6.8c1 0 1.8.8 1.8 1.8v7.2c0 1-.8 1.8-1.8 1.8H5.6c-1 0-1.8-.8-1.8-1.8V7.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      <symbol id="xq-pulse" viewBox="0 0 24 24">
+        <path d="M3 12h4l2-5 4 10 2-5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
       </symbol>
-      <symbol id="xq-cube" viewBox="0 0 24 24">
-        <path d="m12 3.8 7 4.1v8.2l-7 4.1-7-4.1V7.9l7-4.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
-        <path d="M5.4 8.2 12 12l6.6-3.8M12 12v7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-      </symbol>
-      <symbol id="xq-refresh" viewBox="0 0 24 24">
-        <path d="M19 7v5h-5M5 17v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M18 12a6.5 6.5 0 0 0-11.1-4.6L5 9M6 12a6.5 6.5 0 0 0 11.1 4.6L19 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      <symbol id="xq-gear" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+        <path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M5.6 18.4l1.7-1.7M16.7 7.3l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
       </symbol>
       <symbol id="xq-shield" viewBox="0 0 24 24">
         <path d="M12 3.5 19 6v5.2c0 4.4-2.7 7.5-7 9.3-4.3-1.8-7-4.9-7-9.3V6l7-2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
         <path d="m8.8 12 2.1 2.1 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
       </symbol>
+      <symbol id="xq-list" viewBox="0 0 24 24">
+        <path d="M8 7h11M8 12h11M8 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </symbol>
     </svg>
 
-    <main class="launcher-shell">
-      <section class="launcher-window">
-        <header class="window-bar">
-          <div class="traffic-lights" aria-hidden="true">
-            <span class="traffic-light traffic-light--red"></span>
-            <span class="traffic-light traffic-light--yellow"></span>
-            <span class="traffic-light traffic-light--green"></span>
-          </div>
-          <div class="window-title-group">
-            <img class="window-appicon" src="./horosa-icon.png" alt="" aria-hidden="true" />
-            <span class="window-title">星阙</span>
-          </div>
-          <div class="window-actions">
-            <button class="toolbar-button toolbar-button--ghost" id="openDiagnosticsBtn">
-              诊断
-              <span class="attention-dot hidden" id="diagnosticDot" aria-hidden="true"></span>
-            </button>
-            <button class="toolbar-button" id="openPreferencesBtn">偏好</button>
-          </div>
-        </header>
+    <!-- .launcher-shell 是壳层识别「这是启动页」的标记(在主界面才弹进度卡),不能去掉 -->
+    <main class="launcher-shell lx">
+      <!-- 读屏播报区:放在会被整段重写、会被两栏隐藏的块**之外**(进度、出错、等你确认都从这里播) -->
+      <span class="visually-hidden" id="phaseLabel" aria-live="polite">检查程序</span>
+      <header class="lx-tools">
+        <button type="button" class="lx-tool" id="openDiagnosticsBtn">
+          <svg aria-hidden="true"><use href="#xq-pulse"></use></svg>
+          <span>诊断</span>
+          <span class="attention-dot hidden" id="diagnosticDot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="lx-tool" id="openPreferencesBtn">
+          <svg aria-hidden="true"><use href="#xq-gear"></use></svg>
+          <span>偏好</span>
+        </button>
+      </header>
 
-        <div class="window-body">
-          <aside class="context-column">
-            <section class="brand-card">
-              <div class="mode-pill" id="heroModeTag">
-                <span class="mode-dot mode-dot--live"></span>
-                日常启动
-              </div>
-              <div class="brand-card__main">
-                <img class="brand-icon" src="./horosa-icon.png" alt="" aria-hidden="true" />
-                <div>
-                  <h1 id="heroTitle">检查本机环境</h1>
-                  <p id="heroCopy">完成后自动进入主界面</p>
-                </div>
-              </div>
-              <div class="brand-meta" id="heroModeHint">复用本机组件</div>
-            </section>
-
-            <section class="sidebar-card session-card">
-              <div class="card-label">本次启动</div>
-              <dl class="summary-list">
-                <div>
-                  <dt>类型</dt>
-                  <dd id="summarySessionType">日常启动</dd>
-                </div>
-                <div>
-                  <dt>组件</dt>
-                  <dd id="summaryRuntimeStrategy">复用本机组件</dd>
-                </div>
-                <div>
-                  <dt id="summaryThirdLabel">预计</dt>
-                  <dd id="summaryBackendMode">~ 4s</dd>
-                </div>
-                <div class="summary-row--hidden">
-                  <dt>结果</dt>
-                  <dd id="summaryOutcome">待进入主界面</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section class="sidebar-card pipeline-card">
-              <div class="card-label">进行步骤</div>
-              <ol class="step-list">
-                <li class="step-item is-active" data-step="1">
-                  <span class="step-marker"></span>
-                  <div class="step-copy">
-                    <div class="step-name">安装状态</div>
-                    <div class="step-desc">校验程序完整性</div>
-                  </div>
-                </li>
-                <li class="step-item" data-step="2">
-                  <span class="step-marker"></span>
-                  <div class="step-copy">
-                    <div class="step-name">本机组件</div>
-                    <div class="step-desc">准备本机组件</div>
-                  </div>
-                </li>
-                <li class="step-item" data-step="3">
-                  <span class="step-marker"></span>
-                  <div class="step-copy">
-                    <div class="step-name">后台服务</div>
-                    <div class="step-desc">启动排盘服务</div>
-                  </div>
-                </li>
-                <li class="step-item" data-step="4">
-                  <span class="step-marker"></span>
-                  <div class="step-copy">
-                    <div class="step-name">主界面</div>
-                    <div class="step-desc">交付主界面</div>
-                  </div>
-                </li>
-              </ol>
-            </section>
-          </aside>
-
-          <section class="content-column">
-            <section class="progress-card">
-              <div class="progress-head">
-                <div class="progress-title-group">
-                  <div class="progress-number"><span id="progressPct">8%</span></div>
-                  <div class="progress-status hero-badge hero-badge--live" id="heroBadgeTertiary">
-                    <span class="status-dot"></span>
-                    进行中
-                  </div>
-                </div>
-                <button class="primary-cta hidden" id="primaryCtaBtn">
-                  <span id="primaryCtaLabel">进入主界面</span>
-                  <svg aria-hidden="true"><use href="#xq-arrow"></use></svg>
-                </button>
-              </div>
-              <div class="progress-copy" id="progressSubtitle">
-                当前步骤 · <span id="progressText">检查 程序签名</span>
-              </div>
-              <!-- 🔴 必须放在 #progressSubtitle **之外**:setProgressCopy 会整段重写
-                   progressSubtitle.innerHTML,放里面会在第一次进度更新时被冲掉,
-                   此后写入的是游离节点(不报错、但读屏永远读不到)。 -->
-              <span class="visually-hidden" id="phaseLabel" aria-live="polite">安装检查</span>
-              <div class="milestone-wrap">
-                <div class="progress-track"><span id="progressFill" style="width: 8%"></span></div>
-                <span class="milestone is-active" data-milestone="1"></span>
-                <span class="milestone" data-milestone="2"></span>
-                <span class="milestone" data-milestone="3"></span>
-                <span class="milestone" data-milestone="4"></span>
-              </div>
-              <div class="phase-strip">
-                <span data-phase-step="1">安装</span>
-                <span data-phase-step="2">组件</span>
-                <span data-phase-step="3">服务</span>
-                <span data-phase-step="4">进入</span>
-              </div>
-            </section>
-
-            <section class="action-grid">
-              <button class="action-card" id="openDataBtn">
-                <span class="action-icon"><svg aria-hidden="true"><use href="#xq-folder"></use></svg></span>
-                <span>
-                  <span class="action-title">数据目录</span>
-                  <span class="action-copy">存档与运行日志</span>
-                </span>
-              </button>
-              <button class="action-card" id="openRuntimeBtn">
-                <span class="action-icon"><svg aria-hidden="true"><use href="#xq-cube"></use></svg></span>
-                <span>
-                  <span class="action-title">本机组件</span>
-                  <span class="action-copy">组件与运行库</span>
-                </span>
-              </button>
-              <button class="action-card" id="retryBtn">
-                <span class="action-icon"><svg aria-hidden="true"><use href="#xq-refresh"></use></svg></span>
-                <span>
-                  <span class="action-title" id="retryActionTitle">重装组件</span>
-                  <span class="action-copy" id="retryActionCopy">重新准备本机组件</span>
-                </span>
-              </button>
-            </section>
-
-            <section id="assetReviewPanel" class="review-panel hidden">
-              <div class="panel-header panel-header--review">
-                <div>
-                  <div class="panel-kicker">安装前确认</div>
-                  <div class="panel-title">资产审查</div>
-                </div>
-                <div class="review-header-actions">
-                  <button class="toolbar-button toolbar-button--ghost" id="reviewCancelBtn">取消</button>
-                  <button class="toolbar-button" id="reviewContinueBtn">继续</button>
-                </div>
-              </div>
-              <div id="reviewIntro" class="review-intro">等待资产清单…</div>
-              <div id="reviewBlocking" class="review-blocking hidden"></div>
-              <div id="reviewItems" class="review-list"></div>
-            </section>
-
-            <section class="detail-grid">
-              <article class="detail-card log-card">
-                <div class="panel-header">
-                  <div>
-                    <div class="panel-kicker">按时间倒序</div>
-                    <div class="panel-title">日志</div>
-                  </div>
-                  <button class="detail-button" id="toggleLogBtn">展开详情</button>
-                </div>
-                <div id="logSummaryNote" class="log-summary-note">最近 3 条</div>
-                <div id="statusLog" class="log-list" aria-live="polite"></div>
-              </article>
-
-              <article class="detail-card guard-card">
-                <div class="panel-header">
-                  <div>
-                    <div class="panel-kicker">升级期间不受影响</div>
-                    <div class="panel-title">保护项</div>
-                  </div>
-                </div>
-                <div class="guard-list">
-                  <div class="guard-item">
-                    <svg class="guard-icon" aria-hidden="true"><use href="#xq-shield"></use></svg>
-                    <div><div class="guard-key" id="guardKeyOne">程序本体</div><div class="guard-value" id="guardValueOne">校验后替换</div></div>
-                  </div>
-                  <div class="guard-item">
-                    <svg class="guard-icon" aria-hidden="true"><use href="#xq-shield"></use></svg>
-                    <div><div class="guard-key" id="guardKeyTwo">本机组件</div><div class="guard-value" id="guardValueTwo">不符才重建</div></div>
-                  </div>
-                  <div class="guard-item">
-                    <svg class="guard-icon" aria-hidden="true"><use href="#xq-shield"></use></svg>
-                    <div><div class="guard-key" id="guardKeyThree">运行日志</div><div class="guard-value" id="guardValueThree">失败时保留</div></div>
-                  </div>
-                  <div class="guard-item">
-                    <svg class="guard-icon" aria-hidden="true"><use href="#xq-shield"></use></svg>
-                    <div><div class="guard-key" id="guardKeyFour">个人数据</div><div class="guard-value" id="guardValueFour">不删用户数据</div></div>
-                  </div>
-                </div>
-              </article>
-            </section>
-
-            <section id="statePanel" class="state-panel hidden" aria-hidden="true">
-              <span id="stateBadge"></span>
-              <span id="stateInstallSource" class="hidden"></span>
-              <span id="stateTitle"></span>
-              <span id="stateSummary"></span>
-              <span id="stateDetail"></span>
-              <span id="stateRecommendation" class="hidden"></span>
-              <span id="sceneTitle"></span>
-              <span id="sceneCopy"></span>
-              <span id="sessionInline"></span>
-              <span id="heroBadgePrimary"></span>
-              <span id="heroBadgeSecondary"></span>
-            </section>
-
-            <section id="recoveryPanel" class="recovery-panel hidden">
-              <div class="recovery-panel__head">
-                <span id="recoveryBadge" class="state-badge state-badge--danger">需要处理</span>
-                <span id="recoveryInstallSource" class="state-meta hidden">当前安装</span>
-              </div>
-              <h3 id="recoveryTitle" class="recovery-title">本机组件未就绪</h3>
-              <p id="recoverySummary" class="recovery-summary">按推荐动作恢复。</p>
-              <p id="recoveryDetail" class="recovery-detail">诊断细节已保留。</p>
-              <p id="recoveryRecommendation" class="recovery-recommendation hidden"></p>
-              <div class="recovery-actions">
-                <button id="recoveryPrimaryBtn" class="toolbar-button toolbar-button--primary hidden">重新安装离线包</button>
-                <div id="recoverySecondaryActions" class="recovery-secondary-actions"></div>
-              </div>
-              <details id="recoveryDetails" class="technical-details">
-                <summary>原始错误</summary>
-                <pre id="recoveryRawError">当前没有额外技术细节。</pre>
-              </details>
-            </section>
-
-            <footer class="footer-note">
-              <span id="footerNote">窗口大小随上次关闭状态恢复</span>
-            </footer>
-          </section>
+      <section class="lx-stage">
+        <div class="lx-left">
+          <div class="lx-art" id="armHost" aria-hidden="true"></div>
+          <ol class="lx-steps" aria-label="启动步骤">
+            <li class="step-item is-active" data-step="1">
+              <span class="step-marker" aria-hidden="true"></span>
+              <span class="step-copy"><span class="step-name">检查程序</span><span class="step-desc">进行中</span></span>
+            </li>
+            <li class="step-item" data-step="2">
+              <span class="step-marker" aria-hidden="true"></span>
+              <span class="step-copy"><span class="step-name">本机组件</span><span class="step-desc">等待</span></span>
+            </li>
+            <li class="step-item" data-step="3">
+              <span class="step-marker" aria-hidden="true"></span>
+              <span class="step-copy"><span class="step-name">排盘服务</span><span class="step-desc">等待</span></span>
+            </li>
+            <li class="step-item" data-step="4">
+              <span class="step-marker" aria-hidden="true"></span>
+              <span class="step-copy"><span class="step-name">进入主界面</span><span class="step-desc">等待</span></span>
+            </li>
+          </ol>
         </div>
+
+        <div class="lx-main">
+          <div class="lx-kicker" id="heroModeTag">日常启动</div>
+          <h1 class="lx-title" id="heroTitle">正在打开星阙</h1>
+          <div class="lx-num" id="progressPct">8<span class="pct-sign">%</span></div>
+          <div class="lx-bar" id="progressBar" role="progressbar" aria-label="启动进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><span id="progressFill" style="width: 8%"></span></div>
+          <p class="lx-sub" id="progressSubtitle">检查程序签名</p>
+          <div class="lx-cta">
+            <button type="button" class="lx-btn lx-btn--pri hidden" id="enterMainBtn">
+              <span>进入主界面</span>
+              <svg aria-hidden="true"><use href="#xq-arrow"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <section class="lx-panel hidden" id="assetReviewPanel" aria-labelledby="reviewTitle">
+          <div class="lx-kicker" id="reviewKicker">替换前确认</div>
+          <h2 class="lx-panel-title" id="reviewTitle">这次要替换哪些内容</h2>
+          <div class="lx-stat lx-stat--review" id="reviewStatus">停在这里，等你确认</div>
+          <p class="lx-panel-intro" id="reviewIntro">正在读取要替换的项目…</p>
+          <div class="review-blocking hidden" id="reviewBlocking"></div>
+          <div class="review-list" id="reviewItems"></div>
+          <p class="lx-safe-line"><svg aria-hidden="true"><use href="#xq-shield"></use></svg><span>命盘、事盘和设置不受影响。</span></p>
+          <div class="lx-actions lx-actions--end">
+            <span class="lx-note hidden" id="reviewAdminNote">替换勾选的项目时，系统会请你输入一次 Mac 登录密码</span>
+            <button type="button" class="lx-btn lx-btn--ghost" id="reviewCancelBtn">取消</button>
+            <button type="button" class="lx-btn lx-btn--pri" id="reviewContinueBtn">继续</button>
+          </div>
+        </section>
+
+        <section class="lx-panel hidden" id="recoveryPanel" aria-labelledby="recoveryTitle">
+          <div class="lx-kicker lx-kicker--bad" id="recoveryBadge">需要处理</div>
+          <h2 class="lx-panel-title" id="recoveryTitle">启动没有完成</h2>
+          <div class="lx-stat lx-stat--error" id="recoveryStatus">卡在「检查程序」这一步</div>
+          <p class="lx-panel-summary" id="recoverySummary">星阙还没有准备好。</p>
+          <p class="lx-panel-detail" id="recoveryDetail"></p>
+          <p class="lx-panel-detail hidden" id="recoveryRecommendation"></p>
+          <p class="lx-panel-meta hidden" id="recoveryInstallSource"></p>
+          <div class="lx-actions">
+            <button type="button" class="lx-btn lx-btn--pri" id="primaryCtaBtn"><span id="primaryCtaLabel">重建本机组件</span></button>
+            <button type="button" class="lx-btn lx-btn--ghost hidden" id="recoveryPrimaryBtn">打开诊断中心</button>
+            <span class="lx-actions-more" id="recoverySecondaryActions"></span>
+          </div>
+          <p class="lx-safe-line"><svg aria-hidden="true"><use href="#xq-shield"></use></svg><span>命盘、事盘、设置和日志都还在。</span></p>
+          <details class="lx-raw" id="recoveryDetails">
+            <summary>查看原始错误</summary>
+            <pre id="recoveryRawError">没有额外的技术细节。</pre>
+          </details>
+        </section>
       </section>
+
+      <footer class="lx-foot">
+        <p class="lx-footnote"><svg aria-hidden="true"><use href="#xq-shield"></use></svg><span id="footerNote">只做检查，不改动你的命盘、事盘和设置。</span></p>
+        <p class="lx-notice hidden" id="noticeLine" role="status"></p>
+        <button type="button" class="lx-link" id="toggleLogBtn" aria-expanded="false" aria-controls="logDrawer">
+          <svg aria-hidden="true"><use href="#xq-list"></use></svg>
+          <span id="toggleLogLabel">过程记录</span>
+        </button>
+      </footer>
+
+      <aside class="lx-log hidden" id="logDrawer" aria-label="过程记录">
+        <div class="lx-log-head">
+          <span class="lx-log-title">过程记录</span>
+          <span class="lx-log-note" id="logSummaryNote"></span>
+          <span class="lx-log-links">
+            <button type="button" class="lx-link" id="openDataBtn">显示数据目录</button>
+            <button type="button" class="lx-link" id="openRuntimeBtn">显示本机组件</button>
+          </span>
+        </div>
+        <div class="lx-log-list" id="statusLog" aria-live="polite"></div>
+      </aside>
     </main>
     <script src="./shell_errors.js"></script>
     <script src="./shell_bridge.js"></script>
+    <script src="./launcher_armillary.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

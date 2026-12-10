@@ -172,21 +172,10 @@ fn collect_diagnostics_payload(app: &AppHandle) -> Result<DiagnosticsPayload> {
             }
         })
         .unwrap_or_default();
-    // 耐久更新台账尾 50 行
-    let update_history_lines = update_history_path(app)
-        .and_then(|p| fs::read_to_string(p).ok())
-        .map(|text| {
-            let all: Vec<String> = text.lines().map(|l| l.to_string()).collect();
-            if all.len() > 50 {
-                all[all.len() - 50..].to_vec()
-            } else {
-                all
-            }
-        })
-        .unwrap_or_default();
+    // 耐久更新台账尾 50 行(update_history_tail 已脱敏)
+    let update_history_lines = update_history_tail(app, 50);
     let lines = redact_lines(lines);
     let ledger_lines = redact_lines(ledger_lines);
-    let update_history_lines = redact_lines(update_history_lines);
     Ok(DiagnosticsPayload {
         log_path: log_path.to_string_lossy().to_string(),
         app_data_dir: paths.app_data_dir.to_string_lossy().to_string(),
@@ -396,6 +385,22 @@ pub(crate) fn export_diagnostics_bundle(app: AppHandle) -> std::result::Result<S
         Ok(out.display().to_string())
     })()
     .map_err(|e| format!("{e:#}"))
+}
+
+/// 耐久更新台账最后 `keep` 行(已脱敏);没有台账 = 空。诊断页与设置页共用。
+pub(crate) fn update_history_tail(app: &AppHandle, keep: usize) -> Vec<String> {
+    let lines = update_history_path(app)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|text| {
+            let all: Vec<String> = text.lines().map(|l| l.to_string()).collect();
+            if all.len() > keep {
+                all[all.len() - keep..].to_vec()
+            } else {
+                all
+            }
+        })
+        .unwrap_or_default();
+    redact_lines(lines)
 }
 
 #[tauri::command]

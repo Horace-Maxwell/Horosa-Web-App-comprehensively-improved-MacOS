@@ -432,9 +432,11 @@ PY
   for S338_A in 'dianji-reader-text horosa-script-keep' ; do
     grep -qF "${S338_A}" "${S338_UI}/components/dianji/DianJiReader.js" || { bad "[${PF_NO}] 🔴 阅读器正文区不再带原文保留标记(界面切繁体会改古籍原文)"; S338_BAD=1; }
   done
-  for S338_A in 'dianji-result-text horosa-script-keep' 'dianji-cover horosa-script-keep' ; do
-    grep -qF "${S338_A}" "${S338_UI}/components/dianji/DianJiMain.js" || { bad "[${PF_NO}] 🔴 典籍页缺写法:${S338_A}"; S338_BAD=1; }
-  done
+  # 检索页已拆到 search/ 目录、书架拆到 shelf/ 目录:检索摘录的标记在检索视图里查,书封题签在书架里查
+  grep -qF 'dianji-result-text horosa-script-keep' "${S338_UI}/components/dianji/search/DianJiSearchView.js" \
+    || { bad "[${PF_NO}] 🔴 检索视图的摘录不再带原文保留标记(界面切繁体会改古籍原文):dianji-result-text horosa-script-keep"; S338_BAD=1; }
+  grep -qF 'dianji-cover horosa-script-keep' "${S338_UI}/components/dianji/shelf/DianJiShelf.js" \
+    || { bad "[${PF_NO}] 🔴 书架的书封不再带原文保留标记(界面切繁体会改书名):dianji-cover horosa-script-keep"; S338_BAD=1; }
   # ⑥ 三件工具只读:级别都是 read、文件里没有写入级
   [ "$(grep -cF "level: 'read'" "${S338_UI}/utils/aiTools/tools/classics.js" || true)" = "3" ] && [ "$(grep -cF "level: 'additive'" "${S338_UI}/utils/aiTools/tools/classics.js" || true)" = "0" ] \
     || { bad "[${PF_NO}] 🔴 典籍工具应恰三件且全部只读"; S338_BAD=1; }

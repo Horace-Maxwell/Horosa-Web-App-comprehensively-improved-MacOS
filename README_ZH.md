@@ -22,7 +22,7 @@
 [![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
 [![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/stargazers)
 
-**[⬇️ 下载安装包](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.0/Horosa-Installer-macos-arm64-offline.pkg)** · **[🖼 截图](#截图)** · **[📚 全功能清单](#三全功能清单)** · [🤖 交给 AI](#mcp) · [📜 所有版本](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases)
+**[⬇️ 下载安装包](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.1/Horosa-Installer-macos-arm64-offline.pkg)** · **[🖼 截图](#截图)** · **[📚 全功能清单](#三全功能清单)** · [🤖 交给 AI](#mcp) · [📜 所有版本](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases)
 
 </div>
 
@@ -51,7 +51,7 @@
 
 本仓承担 macOS 这一侧的交付：应用源码、共享运行时、Tauri 桌面外壳，以及把这一切打成单个 `.pkg` 的发布链路。
 
-- **当前版本**：3.16.0（运行时 `3.16.0-runtime1`）
+- **当前版本**：3.16.1（运行时 `3.16.1-runtime1`）
 - **平台**：仅 macOS 12+ / Apple Silicon（`arm64`）
 - **许可**：AGPL-3.0-only
 
@@ -103,6 +103,26 @@
 | 后端（计算） | **Python 3.11+**（桌面包内置 3.12） | 封装 Swiss Ephemeris（`pyswisseph`）+ flatlib（改写版）+ vendored 传统术数计算引擎；CherryPy REST `:8899` |
 
 **端口约定**：前端 ↔ Java `:9999`（RSA 加密信封）；Java ↔ Python `:8899`；前端静态端口动态分配（多实例不撞）。
+
+### 架构图
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-runtime-zh-dark.png">
+  <img alt="星阙 Horosa 运行时架构：原生外壳托管界面；界面经本机 Java 业务后端（:9999，RSA 加密）与 Python 计算引擎（:8899）排盘；外部智能体经 MCP / REST 接入；更新从 GitHub Releases 按部件下载" src="docs/assets/architecture-runtime-zh-light.png" width="100%">
+</picture>
+
+- **本机运行**：原生外壳（Rust / Tauri 2）启动随安装包附带的 Java 业务后端和 Python 计算引擎，界面跑在外壳的 WebView 里。界面的请求经 RSA 加密发给 `:9999`，重计算再转给 `:8899`；奇门、太乙、金口诀等术数引擎由界面直连 `:8899`。星历、典籍书库等数据随安装包附带，排盘与推运不用联网。
+- **AI 分析**：经业务后端转发给你配置的模型接口（Anthropic / OpenAI / Gemini / Ollama 等），密钥存在本机。
+- **外部智能体**：在 AI 分析里开启「外部智能体连接」后，Claude、Cursor、Codex 等可经外壳的 MCP / REST 接口调用星阙的工具；不开 App 时用仓库里的 `./horosa`（见下文「无头模式」）。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-pipeline-zh-dark.png">
+  <img alt="星阙 Horosa 从源码到更新：前端、业务后端、计算引擎三块源码过发布自检，打成签名公证的安装包和 8 个增量部件，发到 GitHub Releases；App 内更新只下载变了的部件，校验、暂存后原子替换" src="docs/assets/architecture-pipeline-zh-light.png" width="100%">
+</picture>
+
+- **从源码到更新**：三块源码先过发布自检（测试 + 预检闸门），再打成签名、公证的 `.pkg` 安装包和 8 个按内容哈希（SHA-256）区分的增量部件，一起发到 GitHub Releases。App 内更新只下载哈希变了的部件，校验、暂存后原子替换；任何一步失败，已装的版本原封不动，自动改走完整更新。
+
+两张图由 [`docs/assets/src/architecture.py`](docs/assets/src/architecture.py) 生成（中英、明暗各一版，生成前自带版面检查），改了重跑即可。
 
 ---
 
@@ -250,7 +270,7 @@
 
 普通用户直接下载离线安装包，像任何 macOS 软件一样安装、打开即可。
 
-**[⬇︎ Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.0/Horosa-Installer-macos-arm64-offline.pkg)**
+**[⬇︎ Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/download/v3.16.1/Horosa-Installer-macos-arm64-offline.pkg)**
 
 适合场景：
 

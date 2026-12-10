@@ -98,6 +98,37 @@ pub(crate) fn load_staged_update_file_at(path: &Path, now_ms: u64) -> Option<Sta
     Some(parsed.staged)
 }
 
+// 偏好设置「新版本已备好」用的轻量判断:暂存档在、没过期、记下的资产文件都还在 → 回目标版本。
+// 不逐个算 sha(资产可达几百 MB,打开设置页不该读一遍);sha 不符 / 线上撤版由下次恢复时
+// load_staged_update_file_at 与最新性核对删档,页面下次打开就不再显示。本次运行里已暂存 / 恢复过的以内存为准。
+pub(crate) fn staged_update_version_hint(app: &AppHandle) -> Option<String> {
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(slot) = state.staged_update.lock() {
+            if let Some(staged) = slot.as_ref() {
+                return Some(staged.target_version.trim().to_string()).filter(|v| !v.is_empty());
+            }
+        }
+    }
+    let path = staged_update_file_path(app)?;
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    staged_update_version_hint_at(&path, now_ms)
+}
+
+pub(crate) fn staged_update_version_hint_at(path: &Path, now_ms: u64) -> Option<String> {
+    let data = fs::read_to_string(path).ok()?;
+    let parsed: PersistedStagedUpdate = serde_json::from_str(&data).ok()?;
+    if now_ms.saturating_sub(parsed.saved_at_ms) > STAGED_UPDATE_MAX_AGE_MS
+        || parsed.asset_shas.is_empty()
+        || !parsed.asset_shas.iter().all(|a| a.path.is_file())
+    {
+        return None;
+    }
+    Some(parsed.staged.target_version.trim().to_string()).filter(|v| !v.is_empty())
+}
+
 fn clear_staged_update_file(app: &AppHandle) {
     if let Some(path) = staged_update_file_path(app) {
         let _ = fs::remove_file(&path);

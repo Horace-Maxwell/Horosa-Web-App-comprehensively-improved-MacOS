@@ -62,7 +62,15 @@ for port in range(start, start + 60):
     print(port)
     break
 '
-pick_free_port(){ python3 -c "${PICK_PORT_PY}" "${1:-8019}" 2>/dev/null; }
+# 多条打包流水线(各自的检出)同时跑:在「真绑定试」之外再原子占位(scripts/port_claim.py,同样逐个真绑定试),两边不会挑到同一个口;
+#   收尾放掉本进程占的口。占位工具不在(单独拷走本脚本跑)时回落到上面的只试不占。
+PORT_CLAIM_PY="$(cd "$(dirname "$0")" && pwd)/port_claim.py"
+pick_free_port(){
+  local lo="${1:-8019}"
+  if [ -f "${PORT_CLAIM_PY}" ]; then /usr/bin/python3 "${PORT_CLAIM_PY}" claim "${lo}" "$((lo + 59))" --owner "$$" 2>/dev/null; return; fi
+  python3 -c "${PICK_PORT_PY}" "${lo}" 2>/dev/null
+}
+release_ports(){ [ -f "${PORT_CLAIM_PY}" ] && /usr/bin/python3 "${PORT_CLAIM_PY}" release --owner "$$" >/dev/null 2>&1; return 0; }
 
 if [ "${1:-}" = "--self-test" ]; then
   echo "== 打包产物前端冒烟 · 判据自证 =="
@@ -127,6 +135,7 @@ if [ "${1:-}" = "--self-test" ]; then
     kill "${ST_HOLD}" 2>/dev/null; wait "${ST_HOLD}" 2>/dev/null
     if [ -n "${ST_P2}" ] && [ "${ST_P2}" != "${ST_P1}" ]; then ok "端口探测避开已占用口(${ST_P1} → ${ST_P2})"; else bad "端口探测没有避开已占用口(${ST_P1} → ${ST_P2:-空})"; fi
   fi
+  release_ports
   if [ "${fail}" -ne 0 ]; then echo "❌ 判据自证未过。" >&2; exit 1; fi
   echo "✅ 判据自证通过。"; exit 0
 fi
@@ -163,7 +172,7 @@ fi
 # ③ 静态服务可起(踩坑记录 #48 最廉判别自动化)。服务直接后台起(`$!` 就是服务进程本身,不隔一层子 shell),
 #    就绪按轮询等(冷盘首起可能超过 1 秒),无条件回收并复核端口已释放 —— 每跑一次不留一个残留进程。
 HTTPD_PID=""
-cleanup_httpd(){ if [ -n "${HTTPD_PID}" ]; then kill "${HTTPD_PID}" >/dev/null 2>&1; wait "${HTTPD_PID}" 2>/dev/null; HTTPD_PID=""; fi; }
+cleanup_httpd(){ if [ -n "${HTTPD_PID}" ]; then kill "${HTTPD_PID}" >/dev/null 2>&1; wait "${HTTPD_PID}" 2>/dev/null; HTTPD_PID=""; fi; release_ports; }
 trap 'hx_on_exit cleanup_httpd' EXIT
 PORT=$(pick_free_port 8019)
 CODE="000"

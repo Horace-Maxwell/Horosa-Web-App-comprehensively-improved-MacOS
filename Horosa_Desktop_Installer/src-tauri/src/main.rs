@@ -205,7 +205,6 @@ fn main() {
             open_diagnostics_window_command,
             trigger_update_check_command,
             trigger_runtime_repair_command,
-            open_login_items_settings_command,
             pick_ai_analysis_files_command,
             pick_ai_analysis_folder_command,
             save_ai_analysis_file_command,

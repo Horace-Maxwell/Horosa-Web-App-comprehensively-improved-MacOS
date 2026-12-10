@@ -525,9 +525,15 @@ pf_run(){
   pf_check_registry
   pf_shell_rs_check
   pf_src_set_check
-  local _pf_i=0 _pf_n=${#PF_IDS[@]} _pf_on=1
+  local _pf_i=0 _pf_n=${#PF_IDS[@]} _pf_on=1 _pf_t0
   [ -n "${PF_FROM}" ] && _pf_on=0
   PF_RAN=0
+  # 逐段墙钟(秒):每轮重写 build/preflight-timing.tsv(段号 · id · 秒),供找慢段 / 看整轮花在哪;HOROSA_PF_TIMING 可改落点
+  #   只跑部分段(--only / --from)落 preflight-timing.partial.tsv,不覆盖整轮那份
+  local _pf_tf_def="${INSTALLER_ROOT}/build/preflight-timing.tsv"
+  { [ -n "${PF_ONLY}" ] || [ -n "${PF_FROM}" ]; } && _pf_tf_def="${INSTALLER_ROOT}/build/preflight-timing.partial.tsv"
+  local _pf_tf="${HOROSA_PF_TIMING:-${_pf_tf_def}}"
+  mkdir -p "$(dirname "${_pf_tf}")" 2>/dev/null; : > "${_pf_tf}" 2>/dev/null || _pf_tf=/dev/null
   while [ "${_pf_i}" -lt "${_pf_n}" ]; do
     PF_ID="${PF_IDS[${_pf_i}]}"; PF_NO="${PF_NOS[${_pf_i}]}"
     _pf_i=$((_pf_i + 1))
@@ -537,8 +543,10 @@ pf_run(){
       case ",${PF_ONLY}," in *",${PF_NO},"*) ;; *) continue ;; esac
     fi
     PF_RAN=$((PF_RAN + 1))
+    _pf_t0="$(date +%s)"
     "seg_${PF_ID}"
     pf_rs_split_check
+    printf '%s\t%s\t%s\n' "${PF_NO}" "${PF_ID}" "$(( $(date +%s) - _pf_t0 ))" >> "${_pf_tf}" 2>/dev/null
   done
   PF_ID=""; PF_NO=""
   [ "${PF_RAN}" -gt 0 ] || { echo "一段都没选中(--only / --from 与登记表对不上)" >&2; return 2; }

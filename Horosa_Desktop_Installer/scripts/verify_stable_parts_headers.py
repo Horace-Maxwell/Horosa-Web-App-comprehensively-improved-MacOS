@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """打包内「稳定部件 ↔ 上一版逐条目头部对拍」:在 components 刚打出来、还没到包后核验之前,就把
-py-runtime / jdk-runtime / ephe-data / xuanshi-data / java-lib 五个稳定部件与上一版(prepare_sign_seed.py 留档的
+py-runtime / jdk-runtime / ephe-data / xuanshi-data / dianji-data / java-lib 六个稳定部件与上一版(prepare_sign_seed.py 留档的
 build/.sign-seed/prev-parts-headers.json + prev-components-lock.json)逐条目比 tar 头(名 / 类型 / 大小 / 权限 / mtime /
 链接目标)与部件 sha,当场打印「哪个部件、哪些条目、差在哪个字段」。
 
@@ -24,7 +24,7 @@ import sys
 import tarfile
 import tempfile
 
-STABLE_PARTS = ("py-runtime", "jdk-runtime", "ephe-data", "xuanshi-data", "java-lib")
+STABLE_PARTS = ("py-runtime", "jdk-runtime", "ephe-data", "xuanshi-data", "dianji-data", "java-lib")
 FIELDS = ("type", "size", "mode", "mtime", "linkname")
 
 
@@ -182,7 +182,7 @@ def self_test() -> int:
         comp.mkdir(parents=True)
         seed.mkdir(parents=True)
         base = [("a/x.so", b"AAAA", 0o775, 1000), ("a/y.txt", b"BB", 0o644, 1000)]
-        # 上一版:五个部件同一内容
+        # 上一版:各稳定部件同一内容
         prev_headers, prev_lock = {}, {"components": []}
         for part in STABLE_PARTS:
             t = comp / part_tar_name(part)

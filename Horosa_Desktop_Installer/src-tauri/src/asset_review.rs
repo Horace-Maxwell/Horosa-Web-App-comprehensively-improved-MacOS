@@ -619,7 +619,9 @@ pub(crate) fn validate_asset_review_payload(
     Ok(issues)
 }
 
-pub(crate) fn should_present_review(app: &AppHandle, payload: &AssetReviewPayload) -> bool {
+/// 有要替换的资产(损坏或建议替换,缓存不算)或有阻断问题就出审查。
+/// 原先另有「替换前总是显示安装审查」开关,但它只在「有待替换项」时起作用,而那时本来就一定出审查 —— 死开关,已删。
+pub(crate) fn should_present_review(payload: &AssetReviewPayload) -> bool {
     if payload.items.is_empty() {
         return false;
     }
@@ -627,8 +629,5 @@ pub(crate) fn should_present_review(app: &AppHandle, payload: &AssetReviewPayloa
         item.state != DetectedAssetState::CacheOnly
             && (item.replace_recommended || item.state == DetectedAssetState::Broken)
     });
-    let preferences = load_preferences(app);
-    (preferences.always_review_before_replace && has_replacement_candidate)
-        || has_replacement_candidate
-        || !payload.blocking_issues.is_empty()
+    has_replacement_candidate || !payload.blocking_issues.is_empty()
 }

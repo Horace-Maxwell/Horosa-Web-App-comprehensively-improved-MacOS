@@ -66,6 +66,7 @@ fail() { printf '[selfcheck] FAIL: %s\n' "$1" >&2; }
 
 cleanup() {
   local code=$?
+  [ -f "${PORT_CLAIM_PY:-}" ] && /usr/bin/python3 "${PORT_CLAIM_PY}" release --owner "$$" >/dev/null 2>&1
   if [ "${STARTED}" = "1" ] && [ -n "${WEB_ROOT}" ] && [ -f "${WEB_ROOT}/stop_horosa_local.sh" ]; then
     HOROSA_CHART_PORT="${CHART_PORT}" HOROSA_SERVER_PORT="${BACKEND_PORT}" \
       /bin/bash "${WEB_ROOT}/stop_horosa_local.sh" >/dev/null 2>&1 || true
@@ -83,8 +84,15 @@ port_free() {
   ! lsof -tiTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
 }
 
+# 挑 + 原子占位(scripts/port_claim.py):多条打包流水线(各自的检出)同时跑时不会挑到同一个口;收尾由 cleanup 放掉本进程占的口。
+#   占位工具不在(单独拷走本脚本跑)时回落到「挑第一个没人监听的口」。
+PORT_CLAIM_PY="$(cd "$(dirname "$0")" && pwd)/port_claim.py"
 pick_free_port() {
   local p
+  if [ -f "${PORT_CLAIM_PY}" ]; then
+    /usr/bin/python3 "${PORT_CLAIM_PY}" claim "$1" "$2" --owner "$$" && return 0
+    return 1
+  fi
   for p in $(seq "$1" "$2"); do
     if port_free "${p}"; then echo "${p}"; return 0; fi
   done

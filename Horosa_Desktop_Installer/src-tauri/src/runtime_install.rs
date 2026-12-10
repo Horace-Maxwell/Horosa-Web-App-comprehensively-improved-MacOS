@@ -279,7 +279,7 @@ pub(crate) fn ensure_runtime_installed(
         Some(config.runtime_version.clone()),
     )?;
     let mut decisions = review_payload.default_selections.clone();
-    if should_present_review(app, &review_payload) {
+    if should_present_review(&review_payload) {
         if current_install_source(&config) == Some(InstallSource::PkgOffline) {
             emit_launcher_state(window, &build_offline_review_state(review_mode));
         }

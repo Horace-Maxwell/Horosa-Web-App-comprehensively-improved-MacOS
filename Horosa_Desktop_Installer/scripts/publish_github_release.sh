@@ -688,7 +688,7 @@ PYCOMPREUSE
 
   # 差分效率下限门:增量制度的自动护栏——无论谁怎么改打包/部件边界,
   # 待上传部件总体积超预算(HOROSA_DELTA_BUDGET_MB,默认 200)或「稳定部件」
-  # (py-runtime/jdk-runtime/ephe-data/xuanshi-data/java-lib)意外进上传名单,
+  # (py-runtime/jdk-runtime/ephe-data/xuanshi-data/dianji-data/java-lib)意外进上传名单,
   # 发布在此拦下并打印逐部件成因;确属预期(如 JDK/星历升级)用 HOROSA_ALLOW_LARGE_DELTA=1 放行。
   DELTA_GATE_OUT="$(COMP_DIST_ENV="${COMP_DIST}" UPLOAD_LIST_ENV="${COMP_UPLOAD_LIST}" PREV_JSON="${PREV_MANIFEST_JSON}" BUDGET_MB="${HOROSA_DELTA_BUDGET_MB:-200}" python3 - <<'PYDELTAGATE'
 import json, os, pathlib
@@ -704,7 +704,7 @@ if not has_prev_comps:
 comp_dist = pathlib.Path(os.environ['COMP_DIST_ENV'])
 uploads = [l.strip() for l in os.environ['UPLOAD_LIST_ENV'].splitlines() if l.strip()]
 budget_mb = int(os.environ['BUDGET_MB'])
-stable = {'py-runtime', 'jdk-runtime', 'ephe-data', 'xuanshi-data', 'java-lib'}
+stable = {'py-runtime', 'jdk-runtime', 'ephe-data', 'xuanshi-data', 'dianji-data', 'java-lib'}
 lock = json.loads((comp_dist / 'components-lock.json').read_text())
 by_file = {c['file']: c['name'] for c in lock['components']}
 total = 0

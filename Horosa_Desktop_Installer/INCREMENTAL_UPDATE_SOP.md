@@ -12,7 +12,7 @@
 - **全量 tar 永远照旧产出且自带 components-lock.json**(打包脚本写进 stage 根):首装 pkg、离线安装、修复、回退安装完成后本地即有增量基准,无需迁移逻辑。
 - 发布时按「线上 latest manifest」做跨版本 asset 复用:sha 未变的部件不重复上传,manifest 中该部件 url 直接指向其首次发布所在 release 的资产(GitHub release 资产 URL 永久有效)。
 
-常规版本更新(业务代码/前端改动)下载量:`web-app`(~60MB)+`java-app`(~3MB)≈ **63MB,对比全量 ~611MB 省约 90%**。
+常规版本更新(业务代码/前端改动)下载量:`web-app`(~150MB)+`java-app`(~3MB)≈ **150MB 上下,对比全量 ~580MB 省约 3/4**(v3.16.0 产物实测口径;典籍书库单列后 web-app 比此前少约 18MB)。
 
 ## 2. 部件边界表(唯一真值源=打包脚本内数组;本表与 preflight [74] 锚与之 lockstep)
 
@@ -22,17 +22,20 @@
 | `jdk-runtime` | tree | `runtime/mac/java`(jlink JDK) | 极少 | ~25MB |
 | `ephe-data` | tree | `Horosa-Web/flatlib-ctrad2/flatlib/resources`(星历) | 几乎永不 | ~100MB |
 | `xuanshi-data` | tree | `Horosa-Web/astropy/astrostudy/xuanshi` | 少 | ~26MB |
-| `web-app` | tree | `Horosa-Web` 整树(exclude 上两数据子树;preserve 声明) | **每版** | ~60MB |
+| `dianji-data` | tree | `Horosa-Web/astropy/astrostudy/dianji/data`(典籍书库 sqlite) | 少 | ~18MB |
+| `web-app` | tree | `Horosa-Web` 整树(exclude 上三个数据子树;preserve 声明) | **每版** | ~150MB |
 | `java-lib` | files | `boot-exploded/BOOT-INF/lib` 中三方 jar(文件名前缀非 `astro/basecomm/boundless`) | 少(依赖升级) | ~284MB |
 | `java-app` | files | bundle 其余(自家 jar+classes+META-INF+loader)+ stage 根散文件 | **每版** | ~3MB |
 
-- `tree` 部件应用=先删 `paths` 声明的子树再解压;`web-app` 的 `preserve` 声明两个数据子树在删树前挪出、解压后放回(其 tar 不含它们)。
+- `tree` 部件应用=先删 `paths` 声明的子树再解压;`web-app` 的 `preserve` 声明各数据子树在删树前挪出、解压后放回(其 tar 不含它们)。
+- 数据子树单源 = 打包脚本 `WEB_DATA_PARTS`:web-app 的 exclude 与 preserve 都由它派生;新增一项 = 多一个稳定部件,publish 差分门 / 签名种子 / 包内对拍 / 可复现性自证四处稳定部件清单同步(preflight[74] 机检五处一致)。
+- **单列一棵数据子树的那一版**(如 `dianji-data` 从 web-app 拆出):老客户端本地清单没有新部件 → 新部件必进下载名单,web-app 也变(包里少了这棵树)→ 两件都下;按清单顺序应用,新部件在前在后结果都对(壳侧协议测试 `component_apply_split_out_data_subtree_*`)。这一版差分门必报 `STABLE_CHANGED:<新部件>`(上一版没有它),按 I4 证明后 `HOROSA_ALLOW_LARGE_DELTA=1` 放行一次;下一版起它与上一版恒等、自动复用。
 - `files` 部件应用=(旧清单 files − 新清单 files)逐个删除消失文件,再覆盖解压。
 - 打包脚本内建**零遗漏零重叠校验**:所有部件覆盖面必须恰好等于全量 stage 文件集,漂移即打包失败。
 
 ## 3. 发版 runbook(增量视角;其余照常规发版流程)
 
-1. 常规构建:`bash scripts/build_desktop_release.sh`(内部调 `package_runtime_payload.sh`,默认 `HOROSA_BUILD_COMPONENTS=1` 产 `dist/components/` 7 部件 + lock;manifest 自动升 v2)。
+1. 常规构建:`bash scripts/build_desktop_release.sh`(内部调 `package_runtime_payload.sh`,默认 `HOROSA_BUILD_COMPONENTS=1` 产 `dist/components/` 8 部件 + lock;manifest 自动升 v2)。
 2. `bash scripts/release_preflight.sh` —— [74] 会对 lock 与部件实物做 sha 全核。
 3. `bash scripts/verify_component_release.sh` —— 本地模式:部件合成树与全量树逐条目(内容 sha+symlink)等价。
 4. `bash scripts/publish_github_release.sh` —— 自动:拉线上 latest manifest → sha 未变部件复用旧 url 不上传 → 变化部件+lock 上传到 runtime release → manifest 重写后上传。
@@ -84,7 +87,7 @@ manifest 的 `platforms` 按 key 隔离(`darwin-aarch64` 等)。其他平台接�
 | I1 | 部件合成树 ≡ 全量树(逐条目内容/symlink) | `verify_component_release.sh`;打包内建零遗漏零重叠校验(`component split drift`) | 校验输出的差异条目;打包日志 | 不可放行:修边界数组直到零差异 |
 | I2 | 部件边界三处 lockstep(打包数组/本文 §2/preflight[74] 锚) | preflight[74] 名单锚 | `[74]` 红名单缺哪个部件 | 三处同步改齐,无旁路 |
 | I3 | manifest ↔ lock ↔ 实物 逐名 sha 三方一致 | preflight[74](lock↔实物)+ [86](manifest↔lock) | 红字里的部件名与两侧 sha | 不可放行:重跑打包(漂移=产物不同源) |
-| I4 | 差分效率下限:待上传部件总量 ≤ HOROSA_DELTA_BUDGET_MB(默认 200)且稳定部件(py-runtime/jdk-runtime/ephe-data/xuanshi-data/java-lib)不得变 | `publish_github_release.sh` 差分门(PYDELTAGATE,拦在上传前) | 门打印的逐部件体积/VERDICT(OVER_BUDGET / STABLE_CHANGED) | **先证明再放行**:从线上取回上一版 `components-lock.json`(`gh release download v<上一版>-runtime1 -p components-lock.json`;本地那份已被打包覆盖),tarfile 逐条目对拍线上部件,差异恰为本版改动文件(如天象库数据更新)或确属预期升级(JDK / 星历)才 `HOROSA_ALLOW_LARGE_DELTA=1` 重跑(复用已建 draft);否则=打包/边界被无意改动(签名种子权限、时间戳漂移),修根因 |
+| I4 | 差分效率下限:待上传部件总量 ≤ HOROSA_DELTA_BUDGET_MB(默认 200)且稳定部件(py-runtime/jdk-runtime/ephe-data/xuanshi-data/dianji-data/java-lib)不得变 | `publish_github_release.sh` 差分门(PYDELTAGATE,拦在上传前) | 门打印的逐部件体积/VERDICT(OVER_BUDGET / STABLE_CHANGED) | **先证明再放行**:从线上取回上一版 `components-lock.json`(`gh release download v<上一版>-runtime1 -p components-lock.json`;本地那份已被打包覆盖),tarfile 逐条目对拍线上部件,差异恰为本版改动文件(如天象库数据更新)或确属预期升级(JDK / 星历)才 `HOROSA_ALLOW_LARGE_DELTA=1` 重跑(复用已建 draft);否则=打包/边界被无意改动(签名种子权限、时间戳漂移),修根因 |
 | I5 | 全量回退路径必存:manifest v2 必含 v1 全字段(appUrl/appSha256/runtimeUrl/runtimeSha256/runtimeVersion) | preflight[86] | 红字缺哪个字段 | 不可放行:v1 字段是老壳与降级路径的生命线 |
 | I6 | components-lock.json 随全量 tar(客户端增量基准) | preflight[74](`lock 同步进 stage 根` 锚) | 打包脚本对应段 | 不可放行 |
 | I7 | 尺寸字段完备且与实物一致(appSizeBytes/runtimeSizeBytes/components[].size) | preflight[86](dist 实物 stat 逐项核) | 红字里的字段/声明值/实测值 | 不可放行:重跑打包(尺寸是「要下多大」显示真值) |

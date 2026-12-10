@@ -14,10 +14,16 @@
 #   bash scripts/verify_update_experience_local.sh --restore  # 撤销篡改(恢复原部件)
 #   bash scripts/verify_update_experience_local.sh --assert s1|s2|s3|s4   # 剧本断言(读事件日志)
 #   bash scripts/verify_update_experience_local.sh --stop     # 停掉本机假 release 服务
+#
+# 环境:
+#   HOROSA_FAKE_RELEASE_DIST=<目录>  假 release 取材的产物目录(缺省 dist/;要验证新部件切分而不覆盖 dist 时指到别处,
+#                                    目录形状同 dist:<manifest> + components/ + runtime tar / app zip)
+#   隔离跑(不动本机真实安装):启动与 --assert 都带同一个 HOME=<草稿目录>(事件日志 / 用户数据落在它下面),启动再加
+#   HOROSA_SHARED_RUNTIME_DIR=<草稿目录>/shared/runtime/current(先把上一版 runtime 解进去当「老客户端」已装态)
 # ============================================================================
 set -euo pipefail
 INSTALLER_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="${INSTALLER_ROOT}/dist"
+DIST="${HOROSA_FAKE_RELEASE_DIST:-${INSTALLER_ROOT}/dist}"
 FAKE="${INSTALLER_ROOT}/build/fake-release"
 PORT="${HOROSA_FAKE_RELEASE_PORT:-8765}"
 PID_FILE="${FAKE}/.http-server.pid"
@@ -37,10 +43,12 @@ assert_scenario() {
   local scen="$1"
   [ -f "${EVENT_LOG}" ] || { echo "FAIL: 事件日志不存在 ${EVENT_LOG}(壳没跑过更新?)" >&2; exit 1; }
   case "${scen}" in
-    s1) # 增量命中:planning 带 incremental,最终 ready
+    s1) # 增量命中:planning 带 incremental,最终 ready,且全程没有降级全量
+      # (增量任一步失败都会自动降级全量、照样走到 ready —— 只看「有 incremental + 有 ready」会把降级当成命中)
       grep -q '"mode":"incremental"' "${EVENT_LOG}" || { echo "FAIL[s1]: 未见 incremental 计划事件" >&2; exit 1; }
       grep -q '"phase":"ready"' "${EVENT_LOG}" || { echo "FAIL[s1]: 未见 ready 事件" >&2; exit 1; }
-      echo "PASS[s1] 增量命中:planning(incremental)→…→ready" ;;
+      if grep -q '"mode":"full"' "${EVENT_LOG}"; then echo "FAIL[s1]: 出现全量模式事件 —— 增量中途失败降级了(看事件日志里 incremental 之后的 error / 降级原因)" >&2; exit 1; fi
+      echo "PASS[s1] 增量命中:planning(incremental)→…→ready,全程未降级" ;;
     s2) # 篡改 sha → 增量失败降级全量:先 incremental 后出现 mode:full 的下载
       # 部件级重试后语义不变:tamper=持续性 sha 失配 → 该部件原地重试
       # COMPONENT_RETRY_MAX 次(事件流会多出「第 n/2 次重试」行)后仍败 → 照旧整链降级全量。
@@ -65,7 +73,9 @@ case "${1:-}" in
   --stop) stop_server; exit 0 ;;
   --assert) assert_scenario "${2:?用法: --assert s1|s2|s3|s4|s5}"; exit 0 ;;
   --tamper)
-    COMP_TAR="$(ls "${FAKE}/components"/comp-web-app.tar.gz 2>/dev/null || ls "${FAKE}/components"/comp-*.tar.gz 2>/dev/null | head -1)"
+    # 部件档名形如 horosa-comp-web-app-macos-arm64.tar.gz(此前按 comp-web-app.tar.gz 找,永远找不到)。
+    # 篡改 web-app:它几乎每版都变,一定在客户端的下载名单里(篡改一个不会被下载的部件,剧本测不到东西)
+    COMP_TAR="$(ls "${FAKE}/components"/*comp-web-app*.tar.gz 2>/dev/null | head -1)"
     [ -n "${COMP_TAR}" ] || { echo "先跑默认模式制备假 release" >&2; exit 1; }
     cp "${COMP_TAR}" "${COMP_TAR}.orig"
     printf 'tampered' >> "${COMP_TAR}"
@@ -116,6 +126,14 @@ lock_path = fake / 'components' / 'components-lock.json'
 lock = json.loads(lock_path.read_text())
 lock['runtimeVersion'] = '99.0.0-runtime1'
 lock_path.write_text(json.dumps(lock, ensure_ascii=False) + '\n')
+# 改了 lock 就要重算 manifest 里它的 sha:客户端下载 lock 后先核 componentsLockSha256,不符 = 增量失败降级全量
+# (此前漏了这一步,S1 实际走的是「增量计划 → lock 校验失败 → 全量」,旧断言又只看 incremental + ready,看不出来)
+import hashlib
+lock_sha = hashlib.sha256(lock_path.read_bytes()).hexdigest()
+for entry in (manifest.get('platforms') or {}).values():
+    if entry.get('componentsLockUrl'):
+        entry['componentsLockSha256'] = lock_sha
+manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
 print('fake manifest ready: v99.0.0')
 PYFAKE
 
@@ -123,8 +141,10 @@ PYFAKE
 
 # ── 起本机服务 ──────────────────────────────────────────────────────────────
 stop_server
-(cd "${FAKE}" && python3 -m http.server "${PORT}" --bind 127.0.0.1 >/dev/null 2>&1 &
- echo $! > "${PID_FILE}")
+# exec:让记下的 PID 就是 http.server 本身(此前 `cd && python3 … &` 把整串放进一层子 shell 后台跑,$! 是那层子 shell,
+#   --stop 杀掉它 python 照活成孤儿、端口一直占着;输出全导 /dev/null,不占调用方的管道)
+(cd "${FAKE}" && exec python3 -m http.server "${PORT}" --bind 127.0.0.1 >/dev/null 2>&1) &
+echo $! > "${PID_FILE}"
 sleep 0.5
 curl -sf "http://127.0.0.1:${PORT}/${MANIFEST_NAME}" >/dev/null || { echo "假 release 服务未起来" >&2; exit 1; }
 echo "假 release 服务: http://127.0.0.1:${PORT}(pid $(cat "${PID_FILE}"))"

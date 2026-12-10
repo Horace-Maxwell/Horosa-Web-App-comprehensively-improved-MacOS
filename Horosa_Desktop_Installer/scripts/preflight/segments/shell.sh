@@ -871,7 +871,7 @@ seg_220() {
 #   七类判据(横向出界/纵向滚不到/被 hidden 切/卡片压盖/文本裁切/中文竖排/对比度 AA)。
 #   跑之前先自证判别力(人为制造每类缺陷必须判红)——审查器自身出过多次误报漏报,
 #   故把自证做成体检的前置步骤:自证不过 ⇒ 体检结论不作数。
-echo "[${PF_NO}] 壳内页面版面体检(384 组合 × 七类判据)"
+echo "[${PF_NO}] 壳内页面版面体检(3 页 × 尺寸 × 12 缩放 × 明暗;启动页含等待 / 就绪 / 确认 / 出错四态 × 七类判据)"
 S220_AUDIT="${REPO_ROOT}/Horosa_Desktop_Installer/scripts/audit_shell_pages.py"
 if [ ! -f "${S220_AUDIT}" ]; then
     bad "[${PF_NO}] 缺 audit_shell_pages.py —— 门面体检闸门丢失"
@@ -914,11 +914,17 @@ elif ! python3 -c "import playwright" >/dev/null 2>&1; then
     warn "[${PF_NO}] 未装 playwright,跳过(装:python3 -m pip install playwright && python3 -m playwright install chromium)"
 else
     S221_OUT="$(cd "${REPO_ROOT}/Horosa_Desktop_Installer" && python3 scripts/audit_app_layout.py --self-test 2>&1)"
-    if [ $? -ne 0 ]; then
+    S221_RC=$?
+    if [ "${S221_RC}" -eq 2 ]; then
+        bad "[${PF_NO}] 版面体检没跑成(环境不满足:本机后端不可用或主内容区一直被启动遮罩盖着,不是判据或版面的毛病): $(printf '%s' "${S221_OUT}" | tail -3 | tr '\n' ' ')"
+    elif [ "${S221_RC}" -ne 0 ]; then
         bad "[${PF_NO}] 判据自证失败(审查器自身漏检,结论不可信): $(printf '%s' "${S221_OUT}" | tail -3 | tr '\n' ' ')"
     else
         S221_OUT2="$(cd "${REPO_ROOT}/Horosa_Desktop_Installer" && python3 scripts/audit_app_layout.py 2>&1)"
-        if [ $? -ne 0 ]; then
+        S221_RC2=$?
+        if [ "${S221_RC2}" -eq 2 ]; then
+            bad "[${PF_NO}] 版面体检没跑完(环境不满足:主内容区一直被启动遮罩盖着): $(printf '%s' "${S221_OUT2}" | tail -3 | tr '\n' ' ')"
+        elif [ "${S221_RC2}" -ne 0 ]; then
             bad "[${PF_NO}] 主应用版面体检发现缺陷: $(printf '%s' "${S221_OUT2}" | tail -6 | tr '\n' ' ')"
         else
             ok "[${PF_NO}] $(printf '%s' "${S221_OUT2}" | tail -1)"
@@ -1436,7 +1442,7 @@ seg_93() {
 #     (脚本语法:正则后行断言 / v 标志 / 修饰组 / 类静态块 → 整份脚本解析失败;选择器::has / :focus-visible 与普通选择器同列 → 整条丢弃;
 #      声明值:color-mix / overflow-wrap:anywhere … 无旧内核回退 → 整条丢弃;:has 每条规则须有回退类同义规则,类由兼容层维护)。
 #     ① 兼容层在位且最先执行 ② 判据自证(每条判据一红一绿,含 :has 三个变异向量)③ 源码过下限(脚本 + 每个 .less 现编后的样式)
-#     ④ 产物过下限(dist-file 在场时:全部脚本 + 全部样式,第三方包带进来的也抓)⑤ 构建脚本收尾跑产物判据 ⑥ 合同测试在位且没被关。
+#     ④ 产物过下限(dist-file 在场时:全部脚本 + 全部样式,第三方包带进来的也抓;桌面壳 web/ 页面另按 --shell 扫)⑤ 构建脚本收尾跑产物判据 ⑥ 合同测试在位且没被关。
 echo "[93] 旧系统内核兼容(下限表 + 产物判据)"
 S93_BAD=0
 S93_UI="${REPO_ROOT}/Horosa-Web/astrostudyui"
@@ -1453,6 +1459,10 @@ else
       bad "[93] legacy-engine-floor ${S93_MODE} 不过:$(head -c 1500 "${S93_LOG}" | tr '\n' ' ')"; S93_BAD=1
     fi
   done
+  # 桌面壳自己的页面(启动窗口 / 偏好设置 / 诊断中心)同一下限;它们不载兼容层,:has / color-mix / anywhere 都得自带回退
+  if ! (cd "${S93_UI}" && node "${S93_FLOOR}" --shell "${REPO_ROOT}/Horosa_Desktop_Installer/web") > "${S93_LOG}" 2>&1; then
+    bad "[93] 壳页面 Horosa_Desktop_Installer/web 不过旧内核下限:$(head -c 1500 "${S93_LOG}" | tr '\n' ' ')"; S93_BAD=1
+  fi
   if [ -d "${S93_UI}/dist-file" ]; then
     if ! (cd "${S93_UI}" && node "${S93_FLOOR}" --dist dist-file) > "${S93_LOG}" 2>&1; then
       bad "[93] dist-file 不过旧内核下限(重建前端或修源码):$(head -c 1500 "${S93_LOG}" | tr '\n' ' ')"; S93_BAD=1

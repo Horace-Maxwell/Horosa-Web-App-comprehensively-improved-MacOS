@@ -253,7 +253,7 @@ fn emit_overlay(
     let ready = if ready { "true" } else { "false" };
     let indeterminate = overlay_bool_json(indeterminate);
     let _ = window.eval(&format!(
-        r#"
+        r##"
 (function () {{
   if (!window.__horosaInlineProgress) {{
     window.__horosaInlineProgress = (function () {{
@@ -263,166 +263,167 @@ fn emit_overlay(
       let lastMode = 'launch';
       let lastPct = 0;
       let lastIndeterminate = false;
+      let orbiting = false;
 
       function isLauncherPage() {{
         return !!document.querySelector('.launcher-shell');
       }}
 
+      // 与启动窗口同一套黑金:暗色为基,主界面切到亮色时(<html data-horosa-appearance="light">)换纸色
       function injectStyle() {{
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
         style.textContent = `
           #${{CARD_ID}} {{
+            --hip-bg: #171512;
+            --hip-fg: #efe4d2;
+            --hip-mut: #a39a8e;
+            --hip-acc-text: #f2cf91;
+            --hip-bad: #ec644e;
+            --hip-line: rgba(231, 189, 117, 0.22);
+            --hip-rn: #c7a26a;
+            --hip-rf: #5a4a33;
+            --hip-trk: #3d3429;
+            --hip-prog: #f4cb80;
+            --hip-glyph: #efe4d2;
             position: fixed;
             top: 18px;
             right: 18px;
-            width: min(420px, calc(100vw - 48px));
+            width: min(388px, calc(100vw - 48px));
             z-index: 2147483646;
-            padding: 20px 22px 18px;
-            border-radius: 18px;
-            border: 1px solid rgba(22, 32, 45, 0.08);
-            background:
-              linear-gradient(180deg, rgba(255,255,255,0.96), rgba(245,248,252,0.92)),
-              linear-gradient(135deg, rgba(25,118,210,0.08), rgba(255,255,255,0));
-            box-shadow: 0 18px 48px rgba(21, 31, 44, 0.16);
-            backdrop-filter: blur(16px);
-            color: #182231;
-            transform: translateY(-10px) scale(0.96);
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1fr);
+            gap: 14px;
+            align-items: center;
+            padding: 14px 18px 14px 14px;
+            border-radius: 14px;
+            border: 1px solid var(--hip-line);
+            background: var(--hip-bg);
+            color: var(--hip-fg);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
             opacity: 0;
+            transform: translateY(-8px);
             pointer-events: none;
             transition: opacity 180ms ease, transform 180ms ease;
-            font-family: "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+            letter-spacing: 0;
+            -webkit-font-smoothing: antialiased;
+          }}
+          :root[data-horosa-appearance='light'] #${{CARD_ID}} {{
+            --hip-bg: #fbf8f2;
+            --hip-fg: #1f1a14;
+            --hip-mut: #6b6257;
+            --hip-acc-text: #7a541c;
+            --hip-bad: #b8352f;
+            --hip-line: rgba(122, 84, 28, 0.24);
+            --hip-rn: #8a6a3c;
+            --hip-rf: #d3c4a6;
+            --hip-trk: #cbbb9c;
+            --hip-prog: #a4661a;
+            --hip-glyph: #7a541c;
+            box-shadow: 0 18px 44px rgba(31, 26, 20, 0.16);
           }}
           #${{CARD_ID}}.is-visible {{
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: none;
           }}
-          #${{CARD_ID}}[data-tone="update"] {{
-            background:
-              linear-gradient(180deg, rgba(255,255,255,0.97), rgba(241,251,247,0.93)),
-              linear-gradient(135deg, rgba(14,127,99,0.12), rgba(255,255,255,0));
+          @media (prefers-reduced-motion: reduce) {{
+            #${{CARD_ID}} {{ transition: none; }}
           }}
-          #${{CARD_ID}}[data-tone="install"],
-          #${{CARD_ID}}[data-tone="repair"] {{
-            background:
-              linear-gradient(180deg, rgba(255,255,255,0.97), rgba(252,247,239,0.93)),
-              linear-gradient(135deg, rgba(179,105,18,0.14), rgba(255,255,255,0));
-          }}
-          #${{CARD_ID}}[data-tone="error"] {{
-            background:
-              linear-gradient(180deg, rgba(255,250,248,0.98), rgba(255,244,239,0.95)),
-              linear-gradient(135deg, rgba(182,72,38,0.16), rgba(255,255,255,0));
-          }}
-          #${{CARD_ID}} .hip-head {{
+          #${{CARD_ID}} .hip-art {{ width: 64px; height: 64px; }}
+          #${{CARD_ID}} .hip-art svg {{ display: block; width: 64px; height: 64px; overflow: visible; }}
+          #${{CARD_ID}} .hip-far {{ fill: none; stroke: var(--hip-rf); stroke-width: 1.6; }}
+          #${{CARD_ID}} .hip-near {{ fill: none; stroke: var(--hip-rn); stroke-width: 2.4; }}
+          #${{CARD_ID}} .hip-gap {{ fill: none; stroke: var(--hip-bg); stroke-width: 4.6; }}
+          #${{CARD_ID}} .hip-axis {{ fill: none; stroke: var(--hip-rn); stroke-width: 1.5; stroke-linecap: round; }}
+          #${{CARD_ID}} .hip-cap {{ fill: var(--hip-rn); stroke: var(--hip-bg); stroke-width: 1.2; }}
+          #${{CARD_ID}} .hip-trk {{ fill: none; stroke: var(--hip-trk); stroke-width: 1.6; }}
+          #${{CARD_ID}} .hip-arc {{ fill: none; stroke: var(--hip-prog); stroke-width: 1.8; stroke-dasharray: 0 100; transition: stroke-dasharray 0.4s ease; }}
+          #${{CARD_ID}} .hip-head {{ fill: var(--hip-prog); stroke: var(--hip-bg); stroke-width: 1.4; }}
+          #${{CARD_ID}} .hip-glyph {{ fill: var(--hip-glyph); }}
+          #${{CARD_ID}}[data-indeterminate='true'] .hip-head,
+          #${{CARD_ID}}[data-tone='error'] .hip-head {{ display: none; }}
+          #${{CARD_ID}}[data-indeterminate='true'] .hip-arc {{ transition: none; }}
+          #${{CARD_ID}}[data-tone='error'] .hip-arc {{ stroke: var(--hip-bad); }}
+          #${{CARD_ID}} .hip-kicker {{
             display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 12px;
-          }}
-          #${{CARD_ID}} .hip-badge {{
-            display: inline-flex;
-            align-items: center;
             gap: 8px;
-            padding: 7px 10px;
-            border-radius: 999px;
-            background: rgba(14, 91, 216, 0.08);
-            color: #0f5cd5;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 0;
-          }}
-          #${{CARD_ID}}[data-tone="update"] .hip-badge {{
-            background: rgba(14,127,99,0.12);
-            color: #0e7f63;
-          }}
-          #${{CARD_ID}}[data-tone="install"] .hip-badge,
-          #${{CARD_ID}}[data-tone="repair"] .hip-badge {{
-            background: rgba(179,105,18,0.12);
-            color: #aa6517;
-          }}
-          #${{CARD_ID}}[data-tone="error"] .hip-badge {{
-            background: rgba(182,72,38,0.12);
-            color: #b64826;
-          }}
-          #${{CARD_ID}} .hip-dot {{
-            width: 8px;
-            height: 8px;
-            border-radius: 999px;
-            background: currentColor;
-            box-shadow: 0 0 0 5px rgba(14, 91, 216, 0.08);
-          }}
-          #${{CARD_ID}} .hip-title {{
-            margin-top: 12px;
-            font-size: 19px;
-            font-weight: 700;
-            letter-spacing: 0;
-            line-height: 1.35;
-          }}
-          #${{CARD_ID}} .hip-copy {{
-            margin-top: 6px;
-            color: #5b6878;
-            font-size: 13px;
-            line-height: 1.65;
-          }}
-          #${{CARD_ID}} .hip-metrics {{
-            margin-top: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-          }}
-          #${{CARD_ID}} .hip-percent {{
-            font-size: 26px;
-            font-weight: 700;
-            letter-spacing: 0;
-          }}
-          #${{CARD_ID}} .hip-phase {{
-            color: #6f7c8d;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 0;
-            text-transform: uppercase;
-          }}
-          #${{CARD_ID}} .hip-track {{
-            margin-top: 10px;
-            height: 10px;
-            border-radius: 999px;
+            align-items: baseline;
+            font-size: 11.5px;
+            letter-spacing: 0.2em;
+            color: var(--hip-acc-text);
+            white-space: nowrap;
             overflow: hidden;
-            background: rgba(20,31,44,0.08);
+            text-overflow: ellipsis;
           }}
-          #${{CARD_ID}} .hip-fill {{
-            width: 0%;
-            height: 100%;
-            border-radius: inherit;
-            background: linear-gradient(90deg, #0f5cd5 0%, #67a0ff 58%, #bfe0ff 100%);
-            transition: width 180ms ease;
+          #${{CARD_ID}}[data-tone='error'] .hip-kicker {{ color: var(--hip-bad); }}
+          #${{CARD_ID}}[data-tone='error'] .hip-metrics {{ display: none; }}
+          #${{CARD_ID}} .hip-phase {{ letter-spacing: 0.08em; color: var(--hip-mut); }}
+          #${{CARD_ID}} .hip-title {{
+            margin-top: 3px;
+            font: 600 15px/1.35 "Songti SC", "STSong", serif;
+            letter-spacing: 0.04em;
+            color: var(--hip-fg);
           }}
-          #${{CARD_ID}}[data-indeterminate="true"] .hip-fill {{
-            width: 38%;
-            animation: horosa-inline-progress-sweep 1.2s linear infinite;
+          #${{CARD_ID}} .hip-metrics {{ display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }}
+          #${{CARD_ID}} .hip-percent {{
+            font: 200 28px/1.1 "New York", "Songti SC", serif;
+            font-variant-numeric: tabular-nums;
+            color: var(--hip-fg);
           }}
-          #${{CARD_ID}}[data-tone="update"] .hip-fill {{
-            background: linear-gradient(90deg, #0e7f63 0%, #45c7a0 58%, #c2f0df 100%);
+          #${{CARD_ID}}[data-indeterminate='true'] .hip-percent {{
+            font: 400 17px/1.6 "Songti SC", "STSong", serif;
+            letter-spacing: 0.1em;
           }}
-          #${{CARD_ID}}[data-tone="install"] .hip-fill,
-          #${{CARD_ID}}[data-tone="repair"] .hip-fill {{
-            background: linear-gradient(90deg, #b36912 0%, #f0b34d 62%, #f8dca3 100%);
-          }}
-          #${{CARD_ID}}[data-tone="error"] .hip-fill {{
-            background: linear-gradient(90deg, #b64826 0%, #ea8a66 64%, #f4c3b0 100%);
-          }}
-          @keyframes horosa-inline-progress-sweep {{
-            0% {{
-              transform: translateX(-130%);
-            }}
-            100% {{
-              transform: translateX(310%);
-            }}
+          #${{CARD_ID}} .hip-step {{ font-size: 12px; color: var(--hip-mut); white-space: nowrap; }}
+          #${{CARD_ID}} .hip-copy {{
+            margin-top: 2px;
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: var(--hip-mut);
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
           }}
         `;
         document.head.appendChild(style);
       }}
+
+      // 迷你浑天仪:外圈细线 = 进度(从正上方顺时针),地平 / 赤道两道环前粗后细,
+      // 天轴两头戳出外圈,正中星阙标志(弯月 + 星点)。旋转一律写 SVG 属性(CSS zoom 下 WebKit 会算错 CSS 旋转原点)。
+      const ART = `
+        <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <defs>
+            <mask id="hip-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+              <rect width="64" height="64" fill="#fff"/><circle cx="32" cy="32" r="9" fill="#000"/>
+            </mask>
+            <mask id="hip-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+              <circle cx="32.6" cy="32.6" r="6.6" fill="#fff"/><circle cx="31.1" cy="31.1" r="5.5" fill="#000"/>
+            </mask>
+          </defs>
+          <g mask="url(#hip-cut)">
+            <path class="hip-far" d="M8 32 A24 8 0 0 1 56 32" transform="rotate(-6 32 32)"/>
+            <path class="hip-far" d="M9 32 A23 9 0 0 1 55 32" transform="rotate(-48 32 32)"/>
+            <line class="hip-axis" x1="9.8" y1="13.6" x2="54.2" y2="50.4"/>
+            <path class="hip-gap" d="M8 32 A24 8 0 0 0 56 32" transform="rotate(-6 32 32)"/>
+            <path class="hip-near" d="M8 32 A24 8 0 0 0 56 32" transform="rotate(-6 32 32)"/>
+            <path class="hip-gap" d="M9 32 A23 9 0 0 0 55 32" transform="rotate(-48 32 32)"/>
+            <path class="hip-near" d="M9 32 A23 9 0 0 0 55 32" transform="rotate(-48 32 32)"/>
+          </g>
+          <circle class="hip-trk" cx="32" cy="32" r="24"/>
+          <circle class="hip-cap" cx="13.6" cy="16.6" r="1.7"/>
+          <circle class="hip-cap" cx="50.4" cy="47.4" r="1.7"/>
+          <g class="hip-orbit-g">
+            <circle class="hip-arc" cx="32" cy="32" r="24" pathLength="100" transform="rotate(-90 32 32)"/>
+            <animateTransform class="hip-orbit" attributeName="transform" type="rotate" values="0 32 32;360 32 32" dur="2.2s" repeatCount="indefinite" begin="indefinite"/>
+          </g>
+          <circle class="hip-head" cx="32" cy="8" r="2.6"/>
+          <circle class="hip-glyph" cx="32" cy="32" r="7" mask="url(#hip-moon)"/>
+          <circle class="hip-glyph" cx="28.3" cy="28.3" r="1.6"/>
+        </svg>`;
 
       function ensureCard() {{
         if (isLauncherPage()) return null;
@@ -431,18 +432,16 @@ fn emit_overlay(
         if (card) return card;
         card = document.createElement('section');
         card.id = CARD_ID;
+        card.setAttribute('role', 'status');
+        card.setAttribute('aria-live', 'polite');
         card.innerHTML = `
-          <div class="hip-head">
-            <span class="hip-badge"><span class="hip-dot"></span><span class="hip-badge-text">更新进行中</span></span>
-            <span class="hip-phase">准备中</span>
+          <div class="hip-art">${{ART}}</div>
+          <div class="hip-body">
+            <div class="hip-kicker"><span class="hip-badge-text">版本更新</span><span class="hip-phase">准备中</span></div>
+            <div class="hip-title">正在下载并安装更新</div>
+            <div class="hip-metrics"><span class="hip-percent">0%</span><span class="hip-step">下载资产</span></div>
+            <div class="hip-copy">正在准备下载与替换，不需要额外操作。</div>
           </div>
-          <div class="hip-title">正在处理更新事务</div>
-          <div class="hip-copy">正在准备下载与替换，不需要额外操作。</div>
-          <div class="hip-metrics">
-            <div class="hip-percent">0%</div>
-            <div class="hip-step">下载资产</div>
-          </div>
-          <div class="hip-track"><div class="hip-fill"></div></div>
         `;
         document.body.appendChild(card);
         return card;
@@ -461,7 +460,7 @@ fn emit_overlay(
       }}
 
       function titleFor(mode, hasError) {{
-        if (hasError) return '更新未完成';
+        if (hasError) return '更新没有完成';
         if (mode === 'install') return '正在准备本机组件';
         if (mode === 'repair') return '正在修复本机组件';
         return '正在下载并安装更新';
@@ -471,26 +470,36 @@ fn emit_overlay(
         if (hasError) return '需要处理';
         if (mode === 'install') return '首次准备';
         if (mode === 'repair') return '组件修复';
-        return '更新进行中';
+        return '版本更新';
       }}
 
       function stepFor(text, ready, indeterminate) {{
         if (ready) return '即将完成';
-        if (indeterminate && /下载|接收/.test(text || '')) return '接收资产';
-        if (/校验/.test(text || '')) return '校验资产';
+        if (indeterminate && /下载|接收/.test(text || '')) return '接收部件';
+        if (/校验/.test(text || '')) return '校验部件';
         if (/替换应用|重开/.test(text || '')) return '替换应用';
         if (/解压|切换|部署本机组件/.test(text || '')) return '部署组件';
         if (/运行环境更新|本机组件更新|运行环境|本机组件/.test(text || '')) return '准备组件';
-        return '下载资产';
+        return '下载部件';
       }}
 
       function phaseFor(pct, text, ready, indeterminate) {{
         if (ready || pct >= 96) return '即将完成';
         if (indeterminate && /下载|接收/.test(text || '')) return '接收中';
         if (/替换应用|重开/.test(text || '') || pct >= 88) return '替换与重开';
-        if (/运行环境|本机组件/.test(text || '') || pct >= 56) return '组件事务';
+        if (/运行环境|本机组件/.test(text || '') || pct >= 56) return '处理组件';
         if (/下载/.test(text || '') || pct >= 10) return '下载中';
         return '准备中';
+      }}
+
+      function setOrbit(card, on) {{
+        const want = on && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (want === orbiting) return;
+        orbiting = want;
+        const anim = card.querySelector('.hip-orbit');
+        if (!anim || !anim.beginElement) return;
+        if (want) anim.beginElement();
+        else anim.endElement();
       }}
 
       function show(card) {{
@@ -505,6 +514,7 @@ fn emit_overlay(
         if (hideTimer) clearTimeout(hideTimer);
         hideTimer = setTimeout(() => {{
           card.classList.remove('is-visible');
+          setOrbit(card, false);
         }}, 1800);
       }}
 
@@ -518,23 +528,27 @@ fn emit_overlay(
         const card = ensureCard();
         if (!card) return;
         if (!shouldShow(mode, text, hasError)) {{
-          if (!ready) card.classList.remove('is-visible');
+          if (!ready) {{
+            card.classList.remove('is-visible');
+            setOrbit(card, false);
+          }}
           return;
         }}
         card.dataset.tone = tone(mode, hasError);
-        card.dataset.indeterminate = indeterminate ? 'true' : 'false';
+        card.dataset.indeterminate = indeterminate && !hasError ? 'true' : 'false';
         card.querySelector('.hip-badge-text').textContent = badgeFor(mode, hasError);
         card.querySelector('.hip-title').textContent = titleFor(mode, hasError);
-        card.querySelector('.hip-copy').textContent = text || '正在处理下载与安装事务。';
+        card.querySelector('.hip-copy').textContent = text || '正在处理下载与安装。';
         const pct = payload.pct == null ? lastPct : Math.max(0, Math.min(100, Number(payload.pct) || 0));
         lastPct = pct;
         lastIndeterminate = indeterminate;
-        card.querySelector('.hip-percent').textContent = indeterminate ? '接收中' : `${{Math.round(pct)}}%`;
-        card.querySelector('.hip-phase').textContent = phaseFor(pct, text, ready, indeterminate);
-        card.querySelector('.hip-step').textContent = stepFor(text, ready, indeterminate);
-        if (!indeterminate) {{
-          card.querySelector('.hip-fill').style.width = `${{pct}}%`;
-        }}
+        const spinning = indeterminate && !hasError;
+        card.querySelector('.hip-percent').textContent = spinning ? '接收中' : `${{Math.round(pct)}}%`;
+        card.querySelector('.hip-phase').textContent = hasError ? '' : phaseFor(pct, text, ready, indeterminate);
+        card.querySelector('.hip-step').textContent = hasError ? '' : stepFor(text, ready, indeterminate);
+        card.querySelector('.hip-arc').style.strokeDasharray = spinning ? '20 100' : `${{pct}} 100`;
+        card.querySelector('.hip-head').setAttribute('transform', `rotate(${{(pct * 3.6).toFixed(1)}} 32 32)`);
+        setOrbit(card, spinning);
         show(card);
         if (ready && !hasError) {{
           card.querySelector('.hip-copy').textContent = '更新准备完成，正在切回新版本。';
@@ -554,7 +568,7 @@ fn emit_overlay(
     indeterminate: {indeterminate}
   }});
 }})();
-"#,
+"##,
     ));
 }
 

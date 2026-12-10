@@ -10,7 +10,7 @@ build/.sign-seed/,供本次签名复用 —— 内容未变的部件当版即与
 v3.11.2 实抓:种子用 `tar -xzf`(不带 -p)解出,umask 把 74 个 .so 从 0775 降成 0755,种子「命中」了部件 sha 仍漂。
 解完逐条目核对权限 / 大小,任一不符即整体拒用(exit 3),绝不半用。
 
-同时把上一版全部「稳定部件」(py-runtime / jdk-runtime / ephe-data / xuanshi-data / java-lib)的 tar 头(名 / 类型 / 大小 /
+同时把上一版全部「稳定部件」(py-runtime / jdk-runtime / ephe-data / xuanshi-data / dianji-data / java-lib)的 tar 头(名 / 类型 / 大小 /
 权限 / mtime / 链接目标)与 components-lock.json 留档到 build/.sign-seed/prev-parts-headers.json / prev-components-lock.json,
 供打包末尾 verify_stable_parts_headers.py 在包内就做「与上一版逐条目头部对拍」,不等包后核验才发现部件漂了。
 
@@ -27,7 +27,7 @@ import tarfile
 PY_RUNTIME_TAR = "horosa-comp-py-runtime-macos-arm64.tar.gz"
 JAVA_LIB_TAR = "horosa-comp-java-lib-macos-arm64.tar.gz"
 # 与 publish 差分门(I4)同一份「稳定部件」清单:内容未变时每版必须与上一版逐字节恒等
-STABLE_PARTS = ("py-runtime", "jdk-runtime", "ephe-data", "xuanshi-data", "java-lib")
+STABLE_PARTS = ("py-runtime", "jdk-runtime", "ephe-data", "xuanshi-data", "dianji-data", "java-lib")
 PREV_HEADERS_NAME = "prev-parts-headers.json"
 PREV_LOCK_NAME = "prev-components-lock.json"
 

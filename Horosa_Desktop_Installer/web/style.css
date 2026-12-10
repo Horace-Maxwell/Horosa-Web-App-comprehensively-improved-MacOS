@@ -1,31 +1,64 @@
+/* 启动页:黑金品牌,正中一架粗线浑天仪(外圈子午环 = 进度环),下面是标题、大号百分比、当前在做什么、四步。
+   审查 / 出错两种状态改成左右两栏:左边仪器停住、调暗、标出断点 + 四步,右边写停在哪、为什么、能做什么。
+   跟随系统外观(prefers-color-scheme),不另做开关:这是过渡界面,不该有自己的主题设置。 */
 :root {
-  --bg: #fafaf7;
-  --surface: #ffffff;
-  --surface-soft: #f7f7f3;
-  --ink: #0a0a0a;
-  --text: #242827;
-  --muted: #6b6b6b;
-  /* 🔴 原值 #a0a0a0 对白底仅 2.61:1,远低于 WCAG AA 正文要求的 4.5:1 ——
-     步骤状态、保护项说明、操作卡副文案都用它,是**正文信息**不是装饰,必须达标。
-     取值按**最不利背景**实测定,不能只看白底:次要文字还会落在激活步骤的浅绿底
-     (等效 #ecf3f1)和页面米底(#fafaf7)上 —— #767676 在这两处只有 4.04 / 4.34,仍不达标。
-     #6b6b6b 对三种背景分别为 4.73 / 5.10 / 5.33,全部过 AA。 */
-  --weak: #6b6b6b;
-  --line: rgba(0, 0, 0, 0.08);
-  --line-soft: rgba(0, 0, 0, 0.06);
-  --hero: #0e1414;
-  --brand: #0f6e56;
-  --brand-strong: #0f766e;
-  --brand-soft: rgba(15, 110, 86, 0.08);
-  --brand-chip: rgba(15, 110, 86, 0.1);
-  --danger: #a32d2d;
-  --danger-soft: rgba(163, 45, 45, 0.08);
-  --warning: #8b5e10;
-  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --bg: #f6f2e9;
+  --surface: #fbf8f2;
+  --fg: #1f1a14;
+  --fg2: #3b3329;
+  --mut: #6b6257;
+  --line: rgba(31, 26, 20, 0.14);
+  --line-strong: rgba(31, 26, 20, 0.32);
+  --well: rgba(31, 26, 20, 0.05);
+  --acc: #94631f;
+  --acc-text: #7a541c;
+  --on-acc: #ffffff;
+  --good: #3f7a3a;
+  --warn: #8f5310;
+  --bad: #b8352f;
+  --shadow: 0 18px 44px rgba(31, 26, 20, 0.14);
+  /* 浑天仪:近处环色 / 远处环色 / 外圈暗轨 / 点亮的进度 / 枢钉 / 正中标志 / 停住时仪器的透明度 */
+  --arm-rn: #8a6a3c;
+  --arm-rf: #ddd0b6;
+  --arm-trk: #cbbb9c;
+  --arm-prog: #a4661a;
+  --arm-cap: #6e4f22;
+  --arm-glyph: #7a541c;
+  --arm-dim-op: 0.62;
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --radius-card: 11px;
-  --radius-button: 8px;
-  --shadow-card: 0 8px 22px rgba(14, 20, 20, 0.045);
+  --serif: "Songti SC", "STSong", "Noto Serif SC", serif;
+  --num: "New York", "Songti SC", "Iowan Old Style", serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* 版面实测尺寸由 app.js 顶部的密度探测器写入(直接量布局空间,不经缩放换算) */
+  --lx-vh: 760px;
+  --lx-vw: 1180px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e0c;
+    --surface: #171512;
+    --fg: #efe4d2;
+    --fg2: #d9cdb9;
+    --mut: #a39a8e;
+    --line: rgba(239, 228, 210, 0.14);
+    --line-strong: rgba(239, 228, 210, 0.3);
+    --well: rgba(239, 228, 210, 0.06);
+    --acc: #e7bd75;
+    --acc-text: #f2cf91;
+    --on-acc: #1a1408;
+    --good: #9fcf9a;
+    --warn: #e8a35c;
+    --bad: #ec644e;
+    --shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+    --arm-rn: #c7a26a;
+    --arm-rf: #3a3022;
+    --arm-trk: #3d3429;
+    --arm-prog: #f4cb80;
+    --arm-cap: #e9c890;
+    --arm-glyph: #efe4d2;
+    --arm-dim-op: 0.42;
+  }
 }
 
 * {
@@ -43,19 +76,16 @@ body {
 /* 🔴 抵消壳注入的 CSS zoom 补偿。
    壳对每个 document 注入行内 `body{width:calc(100%/z);height:calc(100%/z)}`,那是按**主应用**
    的布局假设写的。本页面的 html 已经是布局域尺寸(视口/z)、body 铺满它即可 —— 再补偿一次
-   就变成 视口/z²,页面被缩到 1/z。
-   实测 z=1.8、视口 1440×900:带补偿时 body 布局 444×278(rect 800×500,只占 55%,右下大片
-   空白且卡片被截);抵消后 body 布局 800×500(rect 1440×900,正好填满)。
-   ⚠️ 行内样式只能被 !important 覆盖,这里必须保留 !important。
-   ⚠️ 判据提醒:本页 `html,body{overflow:hidden}`,故 scrollWidth 永远不会超过 clientWidth ——
-   **不能用 scrollWidth 判溢出**(会恒绿假过),要按关键元素的 rect 是否落在视口内判。 */
+   就变成 视口/z²,页面被缩到 1/z。行内样式只能被 !important 覆盖,这里必须保留 !important。
+   ⚠️ 本页 `html,body{overflow:hidden}`,故 scrollWidth 永远不会超过 clientWidth ——
+   **不能用 scrollWidth 判溢出**,要按关键元素的 rect 是否落在视口内判。 */
 body {
   width: 100% !important;
   height: 100% !important;
 }
 
 body {
-  color: var(--text);
+  color: var(--fg);
   background: var(--bg);
   font-family: var(--ui);
   letter-spacing: 0;
@@ -63,8 +93,8 @@ body {
 }
 
 button {
-  border: 0;
   font: inherit;
+  border: 0;
 }
 
 .svg-defs,
@@ -81,1376 +111,1060 @@ button {
   display: none !important;
 }
 
-.launcher-shell {
-  /* 内容量固定的过渡界面:窗口再大也不该把版面拉散,居中成一块稳定卡片。
-     ⚠️ 居中用 .launcher-window 的 `margin: auto` 而**不是** align-items: center ——
-     后者在内容高于容器时(如 1.8× 缩放,900px 视口只剩 500 布局px)会把顶部切掉
-     且滚不回去;margin:auto 则是「有余量才居中,不够就正常从头排」。 */
-  display: flex;
-  justify-content: center;
-  overflow: auto;
-  overscroll-behavior: contain;
-  width: 100%;
-  /* 不用 100vh:vh 是视口单位、不随 zoom 补偿,与布局域劈叉([177] 同型)。
-     100% 继承上面已补偿好的 body,两个域自洽。 */
+/* ── 骨架 ───────────────────────────────────────────────────────────── */
+.lx {
+  position: relative;
   height: 100%;
-  padding: 14px;
-  background: #ecece7;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
-.launcher-window {
-  width: 100%;
-  /* 启动界面沿用主应用的窗口尺寸(可宽达 2000px),
-     而本界面信息量只有一小屏。完全不限宽会被拉得极扁;但 2026-08-25 的**定值上限**
-     1180×660 又走了另一个极端 —— 用户实报近 1930px 宽的窗口上剩下 750px 灰边,
-     比例失衡。改为 clamp:小窗口照旧铺满,大窗口按比例长大,同时保留封顶防拉扁。
-       宽 1180 窗 → 取下限 1180,受 width:100% 实际铺满(与旧行为一致)
-       宽 1930 窗 → 88% = 1698,封顶 1560,灰边收到每侧 ~170px
-     高倍缩放下可用布局尺寸变小,clamp 的下限由 width/height:100% 自然兜住,不会强制溢出。 */
-  max-width: clamp(1180px, 88%, 1560px);
-  max-height: clamp(660px, 86%, 860px);
-  margin: auto;
-  height: 100%;
-  /* 不设 min-height:高倍缩放下可用布局高度可低至 420px,任何下限都会强制溢出;
-     内容超出时由 .launcher-shell 的 overflow:auto 兜底滚动。 */
-  min-height: 0;
+.lx-tools {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
-  border-radius: 12px;
-  background: var(--bg);
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px 16px 0;
 }
 
-.window-bar {
-  flex: 0 0 46px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 14px;
-  border-bottom: 0.5px solid var(--line-soft);
-  background: var(--bg);
-}
-
-.traffic-lights {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 7px;
-}
-
-.traffic-light {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-}
-
-.traffic-light--red { background: #ff5f57; }
-.traffic-light--yellow { background: #febc2e; }
-.traffic-light--green { background: #28c840; }
-
-.window-title-group {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.window-appicon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  border-radius: 7px;
-  object-fit: cover;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
-.window-title {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1;
-}
-
-.window-subtitle {
-  color: var(--weak);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.window-actions {
-  margin-left: auto;
-  display: flex;
+.lx-tool {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.toolbar-button {
-  position: relative;
-  min-height: 26px;
-  padding: 4px 11px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: 7px;
-  background: #0a0a0a;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 550;
+  background: none;
+  color: var(--mut);
+  font-size: 12.5px;
   cursor: pointer;
 }
 
-.toolbar-button--ghost {
-  border: 0.5px solid rgba(0, 0, 0, 0.12);
-  background: transparent;
-  color: var(--ink);
+.lx-tool:hover {
+  color: var(--fg);
+  background: var(--well);
 }
 
-.toolbar-button--primary {
-  background: var(--brand);
-}
-
-.toolbar-button:disabled {
-  opacity: 0.45;
-  cursor: default;
+.lx-tool svg {
+  width: 15px;
+  height: 15px;
 }
 
 .attention-dot {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--bg);
+  top: 6px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--bad);
 }
 
-.window-body {
-  flex: 1 1 auto;
+.lx-stage {
   min-height: 0;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 9px;
-  padding: 10px;
-  overflow: hidden;
+  justify-items: center;
+  align-content: center;
+  grid-template-areas: "art" "main" "steps";
+  row-gap: 0;
+  padding: 0 32px;
 }
 
-.context-column,
-.content-column {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  overflow: hidden;
+.lx-left {
+  display: contents;
 }
 
-/* 高倍缩放(如 1.8×)下可用布局高度骤减,侧栏三块装不下 —— 让它自己滚动,
-   而不是把内容顶出窗口被切掉(实测 z=1.8 原本越界 83px)。 */
-.context-column {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.brand-card,
-.sidebar-card,
-.progress-card,
-.action-card,
-.detail-card,
-.review-panel,
-.recovery-panel {
-  border: 0.5px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.brand-card {
+/* ── 浑天仪 ─────────────────────────────────────────────────────────── */
+.lx-art {
+  grid-area: art;
   position: relative;
-  min-height: 132px;
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: 14px 15px;
-  color: #fff;
-  background:
-    radial-gradient(circle at 80% 28%, rgba(255, 255, 255, 0.08), transparent 28%),
-    linear-gradient(145deg, #0e1414 0%, #101717 100%);
+  width: clamp(220px, calc(var(--lx-vh) * 0.5), 520px);
+  aspect-ratio: 360 / 340;
 }
 
-.brand-card::after {
-  content: "";
+.lx-arm-svg,
+.lx-arm-over {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 20% 24%, rgba(255, 255, 255, 0.62) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 74% 21%, rgba(255, 255, 255, 0.42) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 88% 68%, rgba(255, 255, 255, 0.34) 0 1px, transparent 1.5px);
-  opacity: 0.7;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.mode-pill {
-  position: relative;
-  z-index: 1;
-  width: fit-content;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.35;
+/* 叠层单独成一层:等待态转动只重画这一张,不连带仪器 */
+.lx-arm-over {
+  will-change: transform;
 }
 
-.mode-dot,
-.status-dot {
-  width: 5px;
-  height: 5px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: #34d399;
+.lx-arm-svg .ag {
+  fill: none;
+  stroke: var(--bg);
+  stroke-linecap: butt;
 }
 
-.mode-dot--live,
-.hero-badge--live .status-dot {
-  animation: xq-pulse 1.8s ease-in-out infinite;
+.lx-arm-svg .al {
+  fill: none;
+  stroke-linecap: butt;
 }
 
-.brand-card__main {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.lx-arm-svg .ag.tip,
+.lx-arm-svg .al.tip {
+  stroke-linecap: round;
 }
 
-.brand-icon {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 auto;
-  border-radius: 13px;
-  object-fit: cover;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+.lx-arm-svg .acap {
+  fill: var(--arm-cap);
+  stroke: var(--bg);
 }
 
-.brand-card h1 {
-  margin: 0 0 4px;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.28;
+.lx-arc {
+  fill: none;
+  stroke: var(--arm-prog);
+  stroke-linecap: butt;
+  stroke-dasharray: 0 100;
+  transition: stroke-dasharray 0.45s ease;
 }
 
-.brand-card p {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.52);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.5;
+.lx-head-halo {
+  fill: var(--arm-prog);
+  fill-opacity: 0.2;
 }
 
-.brand-meta {
-  position: relative;
-  z-index: 1;
-  color: rgba(255, 255, 255, 0.46);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  line-height: 1.3;
+.lx-head-dot {
+  fill: var(--arm-prog);
+  stroke: var(--bg);
 }
 
-.sidebar-card {
-  flex: 0 0 auto;
-  padding: 12px 14px;
+.lx-stop {
+  display: none;
 }
 
-.session-card {
-  min-height: 104px;
+.lx-stop-dot {
+  fill: var(--bg);
+  stroke: var(--acc);
 }
 
-.pipeline-card {
-  flex: 1 1 auto;
-  min-height: 214px;
-  padding: 12px 10px;
+body[data-launcher-tone="error"] .lx-stop-dot {
+  stroke: var(--bad);
 }
 
-.card-label,
-.panel-kicker {
-  color: var(--weak);
-  font-size: 11px;
-  font-weight: 550;
-  line-height: 1.25;
+.lx-glyph {
+  position: absolute;
+  display: block;
+  background: var(--arm-glyph);
+  -webkit-mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
+  mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
 }
 
-.summary-list {
-  margin: 9px 0 0;
+/* 进度头只在「有一个确切的位置」时出现:算不出百分比、走满、停住时都不画 */
+body.is-indeterminate .lx-head,
+body.is-full .lx-head,
+body:not([data-panel="none"]) .lx-head {
+  display: none;
+}
+
+/* 算不出百分比:一段金光绕外圈流动(段长由 app.js 写行内;转动是 SVG 自带动画,
+   系统设了「减少动态效果」就停在原处) */
+body.is-indeterminate .lx-arc {
+  transition: none;
+}
+
+
+/* 停住(审查 / 出错):仪器调暗,断点处一个空心圈 */
+body:not([data-panel="none"]) .lx-arm-inst {
+  opacity: var(--arm-dim-op);
+  filter: saturate(0.3);
+}
+
+body:not([data-panel="none"]) .lx-arc {
+  opacity: 0.5;
+}
+
+body:not([data-panel="none"]) .lx-glyph {
+  opacity: 0.6;
+}
+
+body:not([data-panel="none"]) .lx-stop {
+  display: inline;
+}
+
+/* ── 标题、大号百分比、当前在做什么 ───────────────────────────────────── */
+.lx-main {
+  grid-area: main;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-}
-
-.summary-list div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.summary-row--hidden {
-  display: none !important;
-}
-
-.summary-list dt {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.summary-list dd {
+  align-items: center;
+  text-align: center;
   min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.3;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 640px;
 }
 
-.step-list {
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.lx-kicker {
+  margin-top: 16px;
+  font-size: 12.5px;
+  letter-spacing: 0.28em;
+  color: var(--acc-text);
+}
+
+.lx-title {
+  margin: 6px 0 8px;
+  font: 500 clamp(22px, calc(var(--lx-vh) * 0.03), 34px)/1.3 var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.lx-num {
+  font: 200 clamp(48px, calc(var(--lx-vh) * 0.07), 84px)/1.05 var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.lx-num .pct-sign {
+  font-size: 20px;
+  margin-left: 4px;
+  color: var(--mut);
+}
+
+body.is-indeterminate .lx-num {
+  font: 400 clamp(28px, calc(var(--lx-vh) * 0.04), 44px)/1.3 var(--serif);
+  letter-spacing: 0.12em;
+}
+
+/* 屏幕上看的是外圈与大数字;这条只给读屏(role=progressbar)与检查脚本读数 */
+.lx-bar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.lx-bar span {
+  display: block;
+  height: 1px;
+}
+
+.lx-sub {
+  margin: 8px 0 0;
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--mut);
+  white-space: pre-line;
+}
+
+/* 间距挂在按钮上:按钮藏起来(display:none)时间距跟着没了,不用 :has(老 WebKit 不认) */
+.lx-cta > * {
+  margin-top: 14px;
+}
+
+/* ── 四步 ───────────────────────────────────────────────────────────── */
+.lx-steps {
+  grid-area: steps;
   list-style: none;
+  margin: 14px 0 0;
+  padding: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 24px;
 }
 
 .step-item {
-  min-height: 39px;
-  display: grid;
-  grid-template-columns: 15px minmax(0, 1fr);
+  display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 8px;
-  border-radius: 7px;
-  color: var(--weak);
 }
 
 .step-marker {
-  width: 15px;
-  height: 15px;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
   display: grid;
   place-items: center;
-  border: 1.5px solid #d4d4d0;
-  border-radius: 50%;
-  color: #fff;
+  color: var(--on-acc);
+  font: 700 11px/1 var(--ui);
 }
 
 .step-marker svg {
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
 }
 
-.step-item.is-active {
-  background: var(--brand-soft);
-}
-
-.step-item.is-active .step-marker {
-  border-top-color: var(--brand);
-  border-right-color: rgba(15, 110, 86, 0.18);
-  border-bottom-color: rgba(15, 110, 86, 0.18);
-  border-left-color: rgba(15, 110, 86, 0.18);
-  animation: xq-spin 1.1s linear infinite;
-}
-
-.step-item.is-complete .step-marker {
-  border-color: var(--brand);
-  background: var(--brand);
-}
-
-.step-item.is-failed {
-  background: var(--danger-soft);
-}
-
-.step-item.is-failed .step-marker {
-  border-color: var(--danger);
-  background: var(--danger);
-}
-
-.step-item.is-highlight {
-  background: var(--brand-soft);
+.step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
 }
 
 .step-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.18;
-  text-overflow: ellipsis;
+  font-size: 13.5px;
+  color: var(--fg);
   white-space: nowrap;
-}
-
-.step-item.is-active .step-name,
-.step-item.is-highlight .step-name,
-.step-item.is-failed .step-name {
-  color: var(--ink);
-  font-weight: 650;
 }
 
 .step-desc {
-  min-width: 0;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--weak);
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: none;
 }
 
-.step-item.is-active .step-desc {
-  /* 原为硬编码 #888(绕开 --weak,所以改变量改不到它):在激活态的浅绿底上仅 3.54:1。
-     统一回变量,随明暗两套配色一起达 AA。 */
-  color: var(--weak);
+.step-item.is-complete .step-marker,
+.step-item.is-highlight .step-marker {
+  background: var(--acc);
+  border-color: var(--acc);
 }
 
-.step-item.is-failed .step-desc {
-  color: var(--danger);
+.step-item.is-active .step-marker {
+  border-color: var(--acc);
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 9px var(--acc);
 }
 
-.content-column {
-  flex: 1 1 auto;
+.step-item.is-pending .step-marker {
+  border-color: var(--acc);
+  color: var(--acc-text);
 }
 
-.progress-card {
-  flex: 0 0 auto;
-  min-height: 146px;
-  padding: 18px 20px 16px;
+.step-item.is-pending .step-name {
+  color: var(--acc-text);
 }
 
-.progress-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 3px;
+.step-item.is-failed .step-marker {
+  border-color: var(--bad);
+  color: var(--bad);
 }
 
-.progress-title-group {
-  min-width: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
+.step-item.is-failed .step-name {
+  color: var(--bad);
 }
 
-.progress-number {
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 40px;
-  font-weight: 560;
-  letter-spacing: 0;
-  line-height: 1;
+.step-item:not(.is-complete):not(.is-active):not(.is-failed):not(.is-pending):not(.is-highlight) .step-name {
+  color: var(--mut);
 }
 
-.progress-number .pct-sign {
-  color: var(--weak);
-  font-size: 22px;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 20px;
-  margin-bottom: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--brand-chip);
-  color: var(--brand);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1;
-}
-
-.hero-badge svg {
-  width: 9px;
-  height: 9px;
-}
-
-.hero-badge--failed {
-  background: rgba(163, 45, 45, 0.1);
-  color: var(--danger);
-}
-
-.primary-cta {
+/* ── 按钮 ───────────────────────────────────────────────────────────── */
+.lx-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 7px 14px;
-  border-radius: var(--radius-button);
-  background: var(--brand);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.primary-cta svg {
-  width: 10px;
-  height: 10px;
+.lx-btn:hover {
+  border-color: var(--acc);
 }
 
-.progress-copy {
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
+.lx-btn--pri {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
 }
 
-.progress-copy strong,
-.progress-copy span:not(.visually-hidden) {
-  color: var(--ink);
-  font-weight: 600;
+.lx-btn--pri:hover {
+  filter: brightness(1.06);
 }
 
-body[data-launcher-tone="error"] .progress-copy strong,
-body[data-launcher-tone="error"] .progress-copy span:not(.visually-hidden) {
-  color: var(--danger);
-  font-family: var(--mono);
+.lx-btn svg {
+  width: 12px;
+  height: 12px;
 }
 
-.milestone-wrap {
-  position: relative;
-  height: 10px;
-  margin-bottom: 6px;
+.lx-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
-.progress-track {
-  position: absolute;
-  top: 3px;
-  left: 0;
-  right: 0;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.progress-track span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
-  border-radius: inherit;
-  background: var(--brand);
-  transition: width 180ms ease;
-}
-
-body[data-launcher-tone="error"] .progress-track span {
-  background: var(--danger);
-}
-
-.progress-track.is-indeterminate span {
-  width: 38%;
-  animation: xq-indeterminate 1.2s ease-in-out infinite alternate;
-}
-
-.milestone {
-  position: absolute;
-  top: 0;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid #d4d4d0;
-  border-radius: 50%;
-  background: #fff;
-  transform: translateX(-50%);
-}
-
-.milestone[data-milestone="1"] { left: 0; transform: none; }
-.milestone[data-milestone="2"] { left: 33.333%; }
-.milestone[data-milestone="3"] { left: 66.666%; }
-.milestone[data-milestone="4"] { right: 0; transform: none; }
-
-.milestone.is-active,
-.milestone.is-complete {
-  border-color: var(--brand);
-  background: var(--brand);
-}
-
-.milestone.is-failed {
-  border-color: var(--danger);
-  background: var(--danger);
-}
-
-.phase-strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+/* ── 审查 / 出错两栏 ─────────────────────────────────────────────────── */
+body:not([data-panel="none"]) .lx-stage {
+  grid-template-areas: "left panel";
+  grid-template-columns: auto minmax(0, 620px);
+  justify-content: center;
   align-items: center;
-  color: var(--weak);
-  font-size: 11px;
-  font-weight: 520;
-  line-height: 1.2;
+  column-gap: 56px;
 }
 
-.phase-strip span:nth-child(2),
-.phase-strip span:nth-child(3) {
-  text-align: center;
+body:not([data-panel="none"]) .lx-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
-.phase-strip span:last-child {
-  text-align: right;
+body:not([data-panel="none"]) .lx-main {
+  display: none;
 }
 
-.phase-strip .is-complete,
-.phase-strip .is-active {
-  color: var(--brand);
-  font-weight: 650;
+body:not([data-panel="none"]) .lx-art {
+  width: clamp(170px, calc(var(--lx-vh) * 0.4), 380px);
 }
 
-.phase-strip .is-failed {
-  color: var(--danger);
-  font-weight: 650;
-}
-
-.action-grid {
-  flex: 0 0 auto;
-  min-height: 58px;
+body:not([data-panel="none"]) .lx-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: auto auto;
+  gap: 10px 22px;
+  margin-top: 10px;
 }
 
-.action-card {
-  min-width: 0;
+.lx-panel {
+  grid-area: panel;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 8px 4px 12px;
+}
+
+.lx-panel .lx-kicker {
+  margin-top: 0;
+}
+
+.lx-kicker--bad {
+  color: var(--bad);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lx-kicker--bad::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--bg);
+  font: 700 11px/1 var(--ui);
+  letter-spacing: 0;
+}
+
+.lx-panel-title {
+  margin: 8px 0 6px;
+  font: 600 24px/1.35 var(--serif);
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.lx-stat {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 11px;
-  color: var(--ink);
-  text-align: left;
+  margin: 0 0 14px;
+  font-size: 13.5px;
+}
+
+.lx-stat::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+}
+
+.lx-stat--review {
+  color: var(--acc-text);
+}
+
+.lx-stat--error {
+  color: var(--bad);
+}
+
+.lx-panel-intro,
+.lx-panel-summary {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--fg2);
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+
+.lx-panel-detail,
+.lx-panel-meta {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--mut);
+  max-width: 52ch;
+  white-space: pre-line;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+.lx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.lx-actions--end {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* 清单长、窗口矮时右栏会自己滚:确认 / 取消钉在栏底,不跟着滚走 */
+.lx-panel .lx-actions--end {
+  position: sticky;
+  bottom: -12px;
+  padding: 10px 0 12px;
+  background: var(--bg);
+}
+
+.lx-actions-more {
+  display: contents;
+}
+
+.lx-note {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.lx-note::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.lx-safe-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.lx-safe-line svg,
+.lx-footnote svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--good);
+}
+
+.lx-raw {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.lx-raw summary {
+  width: fit-content;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lx-raw summary::-webkit-details-marker {
+  display: none;
+}
+
+.lx-raw summary::before {
+  content: "›";
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.lx-raw[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.lx-raw pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--well);
+  font: 11.5px/1.6 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+  color: var(--mut);
+  max-height: 160px;
+  overflow: auto;
+}
+
+/* 审查清单 */
+.review-blocking {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bad);
+  color: var(--bad);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 13px 15px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 
-.action-card:hover {
-  border-color: rgba(15, 110, 86, 0.24);
-  background: #fffffd;
+.review-item.is-on {
+  border-color: var(--acc);
 }
 
-.action-icon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
+.rv-cb {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.rv-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line-strong);
   display: grid;
   place-items: center;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.04);
-  color: var(--ink);
+  color: transparent;
 }
 
-.action-icon svg {
+.rv-box svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rv-cb:checked + .rv-box {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+}
+
+.rv-cb:focus-visible + .rv-box {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.rv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rv-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.rv-act {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--acc-text);
+}
+
+.review-item:not(.is-on) .rv-act {
+  color: var(--mut);
+}
+
+.rv-meta {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fg2);
+}
+
+.rv-path {
+  font: 12px/1.4 var(--mono);
+  color: var(--mut);
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+.rv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.rv-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.rv-tag--good {
+  color: var(--good);
+  border-color: var(--line-strong);
+}
+
+.rv-tag--warn {
+  color: var(--warn);
+  border-color: var(--line-strong);
+}
+
+/* 淡一档的边框:color-mix 里带 var() 时老 WebKit(16.2 以前)整条声明作废、连前一行的兜底也被盖掉,所以单独放在 @supports 里 */
+@supports (border-color: color-mix(in srgb, red 45%, transparent)) {
+  .review-blocking { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+  .rv-tag--good { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+  .rv-tag--warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+}
+
+/* ── 底栏与过程记录 ─────────────────────────────────────────────────── */
+.lx-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px 12px 22px;
+}
+
+.lx-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+/* 两栏时右栏自己写了安心话,底栏不再重复;底栏亮着提示时也先让位 */
+body:not([data-panel="none"]) .lx-footnote,
+body.has-notice .lx-footnote {
+  visibility: hidden;
+}
+
+body.has-notice .lx-footnote {
+  position: absolute;
+}
+
+.lx-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.lx-notice::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lx-notice--error {
+  color: var(--bad);
+}
+
+.lx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: none;
+  color: var(--mut);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lx-link:hover,
+.lx-link[aria-expanded="true"] {
+  color: var(--fg);
+  background: var(--well);
+}
+
+.lx-link svg {
   width: 14px;
   height: 14px;
 }
 
-.action-title,
-.action-copy {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.action-title {
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.action-copy {
-  margin-top: 2px;
-  color: var(--weak);
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.25;
-}
-
-.detail-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(250px, 1fr);
-  gap: 9px;
-}
-
-.detail-card {
-  min-height: 0;
-  overflow: hidden;
-  padding: 13px 15px;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.panel-title {
-  margin-top: 2px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.25;
-}
-
-.detail-button {
-  padding: 3px 8px;
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 520;
-  cursor: pointer;
-}
-
-body[data-launcher-tone="error"] .detail-button {
-  border-color: rgba(163, 45, 45, 0.3);
-  color: var(--danger);
-}
-
-.log-summary-note {
-  display: none;
-}
-
-.log-list {
-  min-height: 88px;
-  max-height: calc(100% - 38px);
-  overflow: auto;
+.lx-log {
+  position: absolute;
+  right: 16px;
+  bottom: 48px;
+  z-index: 5;
+  width: min(540px, calc(100% - 32px));
+  max-height: 46%;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-family: var(--mono);
-  font-size: 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.show-full-log .log-list {
-  max-height: none;
+.lx-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 8px;
+}
+
+.lx-log-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.lx-log-note {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.lx-log-links {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+
+.lx-log-links .lx-link {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.lx-log-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 14px 12px;
+  font: 12px/1.6 var(--mono);
 }
 
 .log-row {
-  min-width: 0;
   display: grid;
-  grid-template-columns: 52px 42px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
   padding: 3px 0;
-  border-radius: 5px;
-}
-
-.log-row--error {
-  padding: 3px 4px;
-  background: var(--danger-soft);
+  color: var(--fg2);
 }
 
 .log-time {
-  color: var(--weak);
+  color: var(--mut);
 }
 
 .log-level {
-  width: fit-content;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--brand-chip);
-  color: var(--brand);
-  font-size: 11px;
-  line-height: 1.25;
+  color: var(--mut);
 }
 
 .log-level--ok {
-  background: rgba(15, 110, 86, 0.14);
+  color: var(--good);
 }
 
 .log-level--warn {
-  background: rgba(180, 120, 30, 0.14);
-  color: var(--warning);
+  color: var(--warn);
 }
 
-.log-level--error {
-  background: rgba(163, 45, 45, 0.14);
-  color: var(--danger);
+.log-level--error,
+.log-row--error .log-message {
+  color: var(--bad);
 }
 
 .log-message {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
 }
 
-.log-row--error .log-message {
-  color: var(--ink);
+/* ── 密度档(由 app.js 顶部按实测布局空间写入 data-density) ──────────────
+   为什么不用 @media:CSS 媒体查询在 CSS zoom 下按视口 rect 域评估,看不见缩放造成的
+   真实可用空间;布局空间由 JS 直接量出(position:fixed 探针),对任何缩放语义都成立。 */
+:root[data-density="compact"] .lx-stage,
+body.compact-layout .lx-stage {
+  grid-template-areas: "art main" "art steps";
+  grid-template-columns: auto minmax(0, 460px);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  column-gap: 44px;
 }
 
-.guard-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+:root[data-density="compact"] .lx-art,
+body.compact-layout .lx-art {
+  width: clamp(170px, min(calc(var(--lx-vh) * 0.56), calc(var(--lx-vw) * 0.34)), 340px);
 }
 
-.guard-item {
-  min-width: 0;
-  display: flex;
+:root[data-density="compact"] .lx-main,
+body.compact-layout .lx-main {
   align-items: flex-start;
+  text-align: left;
+  align-self: end;
+  justify-self: start;
+}
+
+:root[data-density="compact"] .lx-note,
+:root[data-density="micro"] .lx-note,
+body.compact-layout .lx-note {
+  flex-basis: 100%;
+}
+
+:root[data-density="compact"] .lx-steps,
+body.compact-layout .lx-steps {
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: start;
+}
+
+:root[data-density="compact"] .lx-kicker,
+body.compact-layout .lx-kicker {
+  margin-top: 0;
+}
+
+:root[data-density="micro"] .lx-stage {
+  grid-template-areas: "art main" "art steps";
+  grid-template-columns: auto minmax(0, 400px);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  column-gap: 28px;
+  padding: 0 18px;
+}
+
+:root[data-density="micro"] .lx-art {
+  width: clamp(130px, min(calc(var(--lx-vh) * 0.5), calc(var(--lx-vw) * 0.3)), 240px);
+}
+
+:root[data-density="micro"] .lx-main {
+  align-items: flex-start;
+  text-align: left;
+  align-self: end;
+  justify-self: start;
+}
+
+:root[data-density="micro"] .lx-kicker {
+  margin-top: 0;
+  font-size: 12px;
+}
+
+:root[data-density="micro"] .lx-title {
+  font-size: 20px;
+  margin: 4px 0 4px;
+}
+
+:root[data-density="micro"] .lx-num {
+  font-size: 44px;
+}
+
+:root[data-density="micro"] body.is-indeterminate .lx-num {
+  font-size: 26px;
+}
+
+:root[data-density="micro"] .lx-sub {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+:root[data-density="micro"] .lx-steps {
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: start;
+  margin-top: 12px;
+  gap: 8px 16px;
+}
+
+:root[data-density="micro"] .lx-tools {
+  padding: 8px 10px 0;
+}
+
+:root[data-density="micro"] .lx-foot {
+  padding: 0 12px 8px 14px;
+}
+
+/* 窄 / 矮窗口里的两栏:仪器缩小,右栏可以自己滚 */
+:root[data-density="compact"] body:not([data-panel="none"]) .lx-stage,
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-stage {
+  grid-template-areas: "left panel";
+  grid-template-columns: auto minmax(0, 560px);
+  column-gap: 32px;
+}
+
+:root[data-density="compact"] body:not([data-panel="none"]) .lx-art {
+  width: clamp(140px, calc(var(--lx-vh) * 0.3), 220px);
+}
+
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-art {
+  width: clamp(110px, calc(var(--lx-vh) * 0.26), 160px);
+}
+
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-steps {
+  grid-template-columns: auto;
   gap: 6px;
 }
 
-.guard-icon {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: var(--brand);
-}
-
-.guard-key {
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.guard-value {
-  margin-top: 2px;
-  color: var(--weak);
-  font-size: 11px;
-  line-height: 1.35;
-}
-
-.footer-note {
-  flex: 0 0 auto;
-  min-height: 24px;
-  padding: 0 4px 2px;
-  display: grid;
-  place-items: center;
-  color: var(--weak);
-  font-size: 11px;
-  line-height: 1.35;
-  text-align: center;
-}
-
-.review-panel,
-.recovery-panel {
-  position: absolute;
-  z-index: 10;
-  left: 232px;
-  right: 24px;
-  top: 70px;
-  max-height: calc(100vh - 112px);
-  overflow: auto;
-  padding: 16px;
-}
-
-.panel-header--review,
-.recovery-panel__head,
-.review-header-actions,
-.recovery-actions,
-.recovery-secondary-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.review-intro,
-.review-blocking,
-.recovery-summary,
-.recovery-detail,
-.recovery-recommendation {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.review-intro,
-.review-blocking {
-  margin-top: 12px;
-}
-
-.review-blocking {
-  padding: 10px;
-  border-radius: 9px;
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.review-list {
-  margin-top: 12px;
-  display: grid;
-  gap: 8px;
-}
-
-.review-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 11px;
-  border: 0.5px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-}
-
-.review-item-title,
-.recovery-title {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.review-item-copy {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.review-item-path,
-.technical-details pre {
-  margin: 8px 0 0;
-  overflow: auto;
-  white-space: pre-wrap;
-  color: #33403d;
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.review-item-topline {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.review-item-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
-.review-badge,
-.state-badge,
-.state-meta {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: #f1f3ef;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.review-badge--accent,
-.state-badge {
-  background: var(--brand-chip);
-  color: var(--brand);
-}
-
-.state-badge--danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.review-item-choice {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.review-item-choice input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--brand);
-}
-
-.recovery-title {
-  margin: 14px 0 0;
+:root[data-density="micro"] .lx-panel-title {
   font-size: 20px;
 }
 
-.technical-details {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 0.5px solid var(--line);
+:root[data-density="micro"] .lx-panel-intro,
+:root[data-density="micro"] .lx-panel-summary {
+  font-size: 13px;
 }
 
-.technical-details summary {
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
+:root[data-density="micro"] .review-item {
+  padding: 9px 12px;
 }
 
-.state-panel {
-  display: none !important;
+:root[data-density="micro"] .rv-path {
+  display: none;
 }
 
-body[data-launcher-tone="error"] .mode-pill {
-  background: rgba(220, 80, 80, 0.16);
-  color: #fca5a5;
-}
-
-body[data-launcher-tone="error"] .mode-dot {
-  background: #dc4848;
-  animation: none;
-}
-
-body[data-launcher-tone="ready"] .mode-dot {
-  animation: none;
-}
-
-@keyframes xq-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-@keyframes xq-spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes xq-indeterminate {
-  from { transform: translateX(-12%); }
-  to { transform: translateX(172%); }
-}
-
-@media (max-width: 1120px), (max-height: 720px) {
-  .launcher-shell {
-    padding: 10px;
-  }
-
-  .window-bar {
-    flex-basis: 44px;
-  }
-
-  .window-body {
-    grid-template-columns: 194px minmax(0, 1fr);
-    gap: 8px;
-    padding: 8px;
-  }
-
-  .context-column,
-  .content-column {
-    gap: 8px;
-  }
-
-  .brand-card {
-    min-height: 124px;
-  }
-
-  .brand-icon {
-    width: 42px;
-    height: 42px;
-  }
-
-  .progress-card {
-    min-height: 138px;
-    padding: 16px 18px 14px;
-  }
-
-  .progress-number {
-    font-size: 36px;
-  }
-
-  .detail-grid {
-    grid-template-columns: minmax(0, 1.2fr) minmax(230px, 0.95fr);
-    gap: 8px;
-  }
-}
-
-@media (max-width: 900px) {
-  html,
-  body {
-    overflow: auto;
-  }
-
-  .launcher-shell {
-    height: auto;
-    min-height: 100vh;
-  }
-
-  .launcher-window {
-    height: auto;
-    min-height: calc(100vh - 20px);
-  }
-
-  .window-body,
-  .detail-grid {
-    grid-template-columns: 1fr;
-    overflow: visible;
-  }
-
-  .content-column,
-  .context-column {
-    overflow: visible;
-  }
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   按 **JS 实测的布局空间** 切紧凑档。
-   为什么不用 @media:CSS 媒体查询在 CSS zoom 下按视口 rect 域评估,看不见缩放造成的
-   空间缩水 —— 实测窗口 1180×760 + zoom 1.8 时,`(max-height:720px)` 仍为 false,而实际
-   可用布局空间只有 656×422。断点永不触发 = 内容挤爆也不降级。
-   data-density 由 app.js 顶部的探测器写入:normal / compact(h<620 或 w<980)/ micro(h<500 或 w<780)。
-   ──────────────────────────────────────────────────────────────────────────── */
-
-:root[data-density="compact"] .launcher-shell { padding: 8px; }
-:root[data-density="compact"] .launcher-window { min-height: 0; max-height: 100%; }
-:root[data-density="compact"] .window-body { gap: 7px; padding: 7px; }
-:root[data-density="compact"] .context-column,
-:root[data-density="compact"] .content-column { gap: 6px; }
-:root[data-density="compact"] .brand-card { padding: 10px 11px; }
-:root[data-density="compact"] .brand-card h1 { font-size: 15px; }
-:root[data-density="compact"] .sidebar-card { padding: 9px 11px; }
-:root[data-density="compact"] .progress-card { padding: 11px 13px; }
-:root[data-density="compact"] .detail-card { padding: 9px 11px; }
-:root[data-density="compact"] .action-card { padding: 8px 10px; }
-:root[data-density="compact"] .step-list { gap: 4px; }
-
-/* micro:空间极紧(如最小窗口 × 1.8 倍缩放 = 656×422)。
-   进一步压间距,并收起纯装饰/次要信息,保证主链路(进度 + 步骤 + 操作)完整可见。 */
-:root[data-density="micro"] .launcher-shell { padding: 6px; }
-:root[data-density="micro"] .launcher-window { min-height: 0; max-height: 100%; border-radius: 9px; }
-:root[data-density="micro"] .window-body { gap: 6px; padding: 6px; grid-template-columns: 168px minmax(0, 1fr); }
-:root[data-density="micro"] .context-column,
-:root[data-density="micro"] .content-column { gap: 5px; }
-:root[data-density="micro"] .brand-card { padding: 8px 9px; }
-:root[data-density="micro"] .brand-card h1 { font-size: 14px; margin: 0; }
-:root[data-density="micro"] .brand-card .brand-icon { width: 30px; height: 30px; }
-:root[data-density="micro"] .brand-meta { display: none; }          /* 与 mode-pill 信息重复 */
-:root[data-density="micro"] .sidebar-card { padding: 7px 9px; }
-:root[data-density="micro"] .progress-card { padding: 9px 11px; }
-:root[data-density="micro"] .progress-number { font-size: 24px; }
-:root[data-density="micro"] .detail-card { padding: 7px 9px; }
-:root[data-density="micro"] .action-card { padding: 6px 8px; }
-:root[data-density="micro"] .action-copy { display: none; }          /* 标题已足够表意 */
-:root[data-density="micro"] .step-list { gap: 3px; }
-:root[data-density="micro"] .step-desc { display: none; }            /* 步骤名已足够 */
-:root[data-density="micro"] .footer-note { display: none; }
-
-/* micro 档瓶颈实测:侧栏三块合计 460px,而 1180×760 窗口在 1.8 倍缩放下只有 352px 可用。
-   下面按「保信息、压排布」的原则再省 ~110px —— 不隐藏任何一项内容,只改排列与行距。 */
-
-/* 本次启动:四行竖排 dl → 横向流式(104px → 约 30px) */
-:root[data-density="micro"] .session-card .summary-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-}
-:root[data-density="micro"] .session-card .summary-list > div {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  min-height: 0;
-}
-:root[data-density="micro"] .session-card .summary-list dt,
-:root[data-density="micro"] .session-card .summary-list dd { font-size: 10px; line-height: 1.35; margin: 0; }
-
-/* 进行步骤:压行高与标记尺寸(214px → 约 175px),step-desc 上面已隐藏 */
-:root[data-density="micro"] .step-item { padding: 3px 6px; min-height: 0; }
-:root[data-density="micro"] .step-name { font-size: 11px; line-height: 1.3; }
-:root[data-density="micro"] .step-marker { width: 12px; height: 12px; }
-
-/* 品牌卡:描述限两行,避免长文案把卡片顶高 */
-:root[data-density="micro"] .brand-card p {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 1.35;
-}
-
-/* 🔴 关键:解除卡片的硬编码 min-height。
-   常规档下这些定值(brand 132 / session 104 / pipeline 214 / step-item 39 / progress 146)
-   是为了让三块高度稳定、视觉整齐;但在紧凑档下它们**白吃约 160px** —— 实测 pipeline-card
-   内容只需 118px 却被撑到 214px,直接导致 1180×760 窗口 ×1.8 缩放时侧栏溢出 108px。
-   紧凑档改为按内容自然高度。 */
-:root[data-density="compact"] .brand-card,
-:root[data-density="micro"] .brand-card,
-:root[data-density="compact"] .session-card,
-:root[data-density="micro"] .session-card,
-:root[data-density="compact"] .pipeline-card,
-:root[data-density="micro"] .pipeline-card,
-:root[data-density="compact"] .progress-card,
-:root[data-density="micro"] .progress-card { min-height: 0; }
-
-:root[data-density="compact"] .step-item { min-height: 28px; }
-:root[data-density="micro"] .step-item { min-height: 0; }
-
-/* ────────────────────────────────────────────────────────────────────────────
-   版面不得被文本长度撑坏。
-   实测:把文案换成 70 字长句(模拟长错误信息/长路径)后,原样式在**全部 12 个缩放档**
-   都出缺陷 —— 摘要值(dd)被裁切、侧栏卡片被 overflow:hidden 的祖先切掉、1.8 档还会出界。
-   真实文案最长 30 字虽然安全,但「将来加一条长错误信息就翻车」不能算完美。
-   规则:长词强制断行 + 关键描述限行数,保证任何输入都不撑爆、不裁切、不出界。
-   ──────────────────────────────────────────────────────────────────────────── */
-
-/* 摘要值:允许在任意位置断行(中文长句、无空格长 token、长路径都能收住) */
-.summary-list dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  text-align: right;
-}
-.summary-list dt { min-width: 0; overflow-wrap: anywhere; }
-
-/* 品牌卡描述:限 3 行,超出省略(micro 档另限 2 行) */
-.brand-card p {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.brand-card h1 { overflow-wrap: anywhere; word-break: break-word; }
-
-/* 其余承载动态文案的位置:一律允许断行,避免撑出容器 */
-.brand-meta,
-.mode-pill,
-.step-name,
-.action-title,
-.action-copy,
-.guard-key,
-.guard-value,
-.progress-copy,
-.footer-note { overflow-wrap: anywhere; word-break: break-word; }
-
-/* 状态徽章:内容是短状态词(已就绪/进行中/未完成)。
-   ⚠️ 别用百分比限宽 —— 实测 max-width:40% 会把「进行中」截成「进行」。
-   用足够容纳常规状态词的字符宽度,只在异常长文案时才省略。 */
-.hero-badge {
-  max-width: 12em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* brand-card 内每一处文本都必须有行数上限,否则任意长度的动态文案会把侧栏顶爆 ——
-   实测长中文/长路径注入后,z1.3–1.8 出现 sidebar-card 被切与出界。 */
-.brand-card h1 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.brand-meta {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.mode-pill {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 步骤名同理(动态文案可能很长) */
-.step-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* 操作卡标题/副文案 */
-.action-title, .action-copy {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* 底部说明:最多两行 */
-.footer-note {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* 当前步骤行 */
-.progress-copy {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* ════════════════════════════════════════════════════════════════════════════
-   主应用有深色皮肤,而壳内三页此前是纯浅色 —— 深色系统下
-   启动会先闪一屏刺眼白底再切进暗色主界面,割裂感很强。本页全部配色走 CSS 变量,
-   因此只需覆盖变量即可整页转暗,零结构改动。
-   跟随系统(prefers-color-scheme),不额外做开关:这是过渡界面,不该有自己的主题设置。
-   ════════════════════════════════════════════════════════════════════════════ */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16181a;
-    --surface: #1e2124;
-    --surface-soft: #24282b;
-    --ink: #f2f4f5;
-    --text: #d8dcdf;
-    --muted: #9aa3a8;
-    --weak: #848b8f;   /* 4.68:1 对卡片底,达 AA;仍暗于 --muted(6.30:1) */
-    --line: rgba(255, 255, 255, 0.10);
-    --line-soft: rgba(255, 255, 255, 0.06);
-    --hero: #0b0e0f;
-    --brand: #3fbf9a;
-    --brand-strong: #45cba5;
-    --brand-soft: rgba(63, 191, 154, 0.12);
-    --brand-chip: rgba(63, 191, 154, 0.16);
-    --danger: #e0736c;
-    --danger-soft: rgba(224, 115, 108, 0.14);
-    --warning: #d7a44b;
-    --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.35);
-  }
-  .launcher-shell { background: #0f1112; }
-  .traffic-light { filter: saturate(0.9) brightness(0.95); }
-  /* 日志行的等宽区在暗色下需要更低的对比,避免刺眼 */
-  .log-list { color: var(--muted); }
-}
-
-/* [键盘可达性] 此前三页没有任何焦点样式。macOS 用户用 Tab 键走查时看不到焦点在哪,
-   属于可用性缺陷。用 :focus-visible —— 只在键盘导航时出现,鼠标点击不显示,不打扰常规使用。 */
+/* ── 键盘可达与动态效果 ─────────────────────────────────────────────── */
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--acc);
   outline-offset: 2px;
   border-radius: 6px;
 }
-.toolbar-button:focus-visible,
-.action-card:focus-visible,
-.detail-button:focus-visible,
-.primary-cta:focus-visible { outline-offset: 3px; }
+
+.lx-btn:focus-visible {
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-arc {
+    transition: none;
+  }
+}

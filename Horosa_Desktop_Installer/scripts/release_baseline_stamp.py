@@ -115,6 +115,16 @@ def load(repo):
 
 
 def write(repo, suite, rc, summary, log="", started_head=""):
+    """落一条套件结果。并行基线下几个套件可能同时收尾:整段「读戳 → 改 → 写回」在戳文件旁的锁文件上独占进行
+    (fcntl.flock,进程退出即释放),否则后写的会盖掉先写的套件。"""
+    import fcntl
+    p = stamp_path(pathlib.Path(repo).resolve()); p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p.with_name(p.name + ".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        return _write_locked(repo, suite, rc, summary, log, started_head)
+
+
+def _write_locked(repo, suite, rc, summary, log="", started_head=""):
     repo = pathlib.Path(repo).resolve()
     head = head_of(repo)
     if started_head and started_head != head:
@@ -348,7 +358,15 @@ def self_test():
             raise AssertionError("开跑后 HEAD 变了应拒写")
         except SystemExit:
             pass
-    print("release-baseline-stamp self-test OK(逻辑 16 向 + 真仓 12 向 + 引擎新鲜度 9 向)")
+        # 并行基线:各套件同时收尾、多个进程并发写戳 → 一个都不能丢(读-改-写在锁里)
+        subprocess.run(["git", "-C", str(d), "reset", "-q", "--hard"], check=True)
+        stamp_path(d).unlink()
+        me = str(pathlib.Path(__file__).resolve())
+        procs = [subprocess.Popen([sys.executable, me, "write", "--repo", str(d), "--suite", s_, "--rc", "0", "--summary", "par"], stdout=subprocess.DEVNULL)
+                 for s_ in REQUIRED for _ in range(3)]
+        assert all(p_.wait() == 0 for p_ in procs), "并发写戳有进程失败"
+        assert sorted(load(d)["suites"]) == sorted(REQUIRED), f"并发写戳丢了套件:{sorted(load(d)['suites'])}"
+    print("release-baseline-stamp self-test OK(逻辑 16 向 + 真仓 13 向 + 引擎新鲜度 9 向)")
     return 0
 
 

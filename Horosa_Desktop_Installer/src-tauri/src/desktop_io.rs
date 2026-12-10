@@ -105,12 +105,3 @@ pub(crate) fn trigger_update_check_command(app: AppHandle) -> std::result::Resul
 pub(crate) fn trigger_runtime_repair_command(app: AppHandle) -> std::result::Result<(), String> {
     trigger_reinstall(app).map_err(|reason| reason.to_string())
 }
-
-#[tauri::command]
-pub(crate) fn open_login_items_settings_command() -> std::result::Result<(), String> {
-    Command::new("open")
-        .arg("x-apple.systempreferences:com.apple.LoginItems-Settings.extension")
-        .spawn()
-        .map(|_| ())
-        .map_err(|err| err.to_string())
-}

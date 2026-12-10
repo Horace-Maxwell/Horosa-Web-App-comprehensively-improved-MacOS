@@ -736,6 +736,42 @@ fn staged_update_file_roundtrip_and_sha_gate() {
     let _ = fs::remove_dir_all(&work);
 }
 
+// 偏好设置「新版本已备好」的轻量判断:档在 + 没过期 + 资产文件都在 → 目标版本;不算 sha
+#[test]
+fn staged_update_version_hint_is_cheap_and_honest() {
+    let work = temp_test_dir("staged-hint");
+    let zip = work.join("app.zip");
+    fs::write(&zip, "zip").unwrap();
+    let staged = StagedUpdate {
+        zip_path: Some(zip.clone()),
+        runtime_archive_path: None,
+        runtime_roots: vec![],
+        runtime_version: None,
+        target_version: "9.9.9".into(),
+        app_should_update: true,
+        runtime_should_update: false,
+        staged_components: None,
+    };
+    let file = work.join("staged-update.json");
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    // 没有档 → None
+    assert!(staged_update_version_hint_at(&file, now).is_none());
+    persist_staged_update_file_at(&file, &staged).unwrap();
+    assert_eq!(
+        staged_update_version_hint_at(&file, now).as_deref(),
+        Some("9.9.9")
+    );
+    // 过期 → None(与恢复时同一个 7 天上限)
+    assert!(staged_update_version_hint_at(&file, now + 8 * 24 * 3600 * 1000).is_none());
+    // 资产文件没了 → None
+    fs::remove_file(&zip).unwrap();
+    assert!(staged_update_version_hint_at(&file, now).is_none());
+    let _ = fs::remove_dir_all(&work);
+}
+
 #[test]
 fn staged_update_expiry_discard() {
     let work = temp_test_dir("staged-exp");
@@ -4356,6 +4392,128 @@ fn component_apply_tree_preserve_and_files_semantics() {
     );
     assert!(!root.join("_comp_stage").exists());
     let _ = fs::remove_dir_all(&work);
+}
+
+/// 部件边界调整:把 tree 部件里的一棵数据子树单列成新部件(典籍书库 dianji-data 自 web-app 拆出)。
+/// 老客户端的本地清单里还没有新部件、web-app 仍含该子树;新清单 = 新部件 + preserve 多一项的 web-app。
+/// 两者都进「变化」名单(新部件本地无 sha),按清单顺序应用 —— 新部件在前(打包脚本的顺序)或在后,
+/// 结果都必须是:数据子树为新部件的内容、web-app 其余照常整树替换、清单写成新的。
+fn split_out_data_subtree_case(data_first: bool) {
+    let work = std::env::temp_dir().join(format!(
+        "horosa-comp-split-{}-{}",
+        std::process::id(),
+        if data_first { "a" } else { "b" }
+    ));
+    let _ = fs::remove_dir_all(&work);
+    let root = work.join("root");
+    let current = root.join("current");
+    write_file(&current.join("web/app.js"), "v1-app");
+    write_file(&current.join("web/xs/x.db"), "xs-data");
+    write_file(&current.join("web/dj/data/dj.sqlite"), "dj-v1");
+    write_file(&current.join("web/dj/db.py"), "v1-code");
+    let old_lock = serde_json::json!({
+        "schemaVersion": 1, "runtimeVersion": "1.0.0", "appName": APP_NAME, "builtAt": "2026-01-01",
+        "components": [
+            {"name": "xs-data", "type": "tree", "paths": ["web/xs"], "file": "comp-xs.tar.gz", "sha256": "xs1", "size": 1},
+            {"name": "web-app", "type": "tree", "paths": ["web"], "preserve": ["web/xs"],
+             "file": "comp-web.tar.gz", "sha256": "web1", "size": 1},
+        ],
+    });
+    write_file(
+        &current.join("components-lock.json"),
+        &serde_json::to_string_pretty(&old_lock).unwrap(),
+    );
+    write_file(
+        &current.join("runtime-manifest.json"),
+        r#"{"version":"1.0.0","built_at":"2026-01-01","appName":"x"}"#,
+    );
+    let new_lock = serde_json::json!({
+        "schemaVersion": 1, "runtimeVersion": "2.0.0", "appName": APP_NAME, "builtAt": "2026-02-02",
+        "components": [
+            {"name": "xs-data", "type": "tree", "paths": ["web/xs"], "file": "comp-xs.tar.gz", "sha256": "xs1", "size": 1},
+            {"name": "dj-data", "type": "tree", "paths": ["web/dj/data"], "file": "comp-dj.tar.gz", "sha256": "dj2", "size": 1},
+            {"name": "web-app", "type": "tree", "paths": ["web"], "preserve": ["web/xs", "web/dj/data"],
+             "file": "comp-web.tar.gz", "sha256": "web2", "size": 1},
+        ],
+    });
+    let dj_tar = work.join("comp-dj.tar.gz");
+    build_component_tar(&dj_tar, &[("web/dj/data/dj.sqlite", "dj-v2")]);
+    let web_tar = work.join("comp-web.tar.gz");
+    // 新 web-app 不含 web/xs 与 web/dj/data(打包脚本按 WEB_DATA_PARTS 排除)
+    build_component_tar(
+        &web_tar,
+        &[("web/app.js", "v2-app"), ("web/dj/db.py", "v2-code")],
+    );
+    let mk = |name: &str, file: &str| ManifestComponent {
+        name: name.into(),
+        kind: "tree".into(),
+        sha256: "irrelevant-for-apply".into(),
+        size: Some(1),
+        file: file.into(),
+        url: String::new(),
+    };
+    let dj = (mk("dj-data", "comp-dj.tar.gz"), dj_tar);
+    let web = (mk("web-app", "comp-web.tar.gz"), web_tar);
+    let staged = StagedComponents {
+        archives: if data_first {
+            vec![dj, web]
+        } else {
+            vec![web, dj]
+        },
+        new_lock_text: serde_json::to_string_pretty(&new_lock).unwrap(),
+        new_lock_json: new_lock,
+    };
+
+    apply_component_updates(&root, &staged).expect("split-out apply should succeed");
+
+    let cur = root.join("current");
+    let tag = if data_first {
+        "数据部件在前"
+    } else {
+        "数据部件在后"
+    };
+    assert_eq!(
+        fs::read_to_string(cur.join("web/dj/data/dj.sqlite")).unwrap(),
+        "dj-v2",
+        "{}:单列出来的数据子树必须是新部件的内容",
+        tag
+    );
+    assert_eq!(
+        fs::read_to_string(cur.join("web/app.js")).unwrap(),
+        "v2-app"
+    );
+    assert_eq!(
+        fs::read_to_string(cur.join("web/dj/db.py")).unwrap(),
+        "v2-code"
+    );
+    assert_eq!(
+        fs::read_to_string(cur.join("web/xs/x.db")).unwrap(),
+        "xs-data",
+        "{}:没变的兄弟数据部件照旧 preserve 幸存",
+        tag
+    );
+    let lock: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(cur.join("components-lock.json")).unwrap())
+            .unwrap();
+    let names: Vec<&str> = lock["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["xs-data", "dj-data", "web-app"]);
+    assert!(!root.join("_comp_stage").exists());
+    let _ = fs::remove_dir_all(&work);
+}
+
+#[test]
+fn component_apply_split_out_data_subtree_data_part_first() {
+    split_out_data_subtree_case(true);
+}
+
+#[test]
+fn component_apply_split_out_data_subtree_data_part_last() {
+    split_out_data_subtree_case(false);
 }
 
 #[test]

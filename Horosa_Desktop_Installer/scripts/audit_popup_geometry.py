@@ -48,8 +48,10 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def serve():
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(("127.0.0.1", PORT), _Quiet)
+    # 首选固定口;被占(另一条预检 / 发版基线同时在跑)就经 port_claim 在退路区间挑一个占住,本模块 PORT 随之改成实际口
+    global PORT
+    import port_claim
+    httpd, PORT = port_claim.bind_http(_Quiet, PORT)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
 

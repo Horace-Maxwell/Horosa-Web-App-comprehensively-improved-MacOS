@@ -2,12 +2,11 @@
 // 方法拆片 settingsState · lens · filters · rowText,类后 mixinMethods 挂回原型。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { Component } from 'react';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
-import { Popover } from 'antd';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroHelper from './AstroHelper';
 import {TableOddRowBgColor} from '../../utils/constants'
 import styles from '../../css/styles.less';
-import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select, XQTable as Table, XQCheckbox } from '../xq-ui';
+import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select, XQTable as Table, XQCheckbox, XQPopover } from '../xq-ui';
 import { PD_SCHOOL_PRESET_OPTIONS, PD_SCHOOL_PRESET_CUSTOM } from './pdSchoolPresets';
 import PdExtensionPanel from './PdExtensionPanel';
 import { getLayoutViewportHeight, getLayoutViewportWidth } from '../../utils/shellZoom';   // 版面尺寸一律读布局域(壳缩放下 documentElement.client* 恒为物理域)
@@ -624,8 +623,9 @@ class AstroPrimaryDirection extends Component{
 						)}
 						buttonStyle={{ ...buttonStyle, minWidth: 56 }}
 					/>
-					<Popover
-						trigger='click'
+					{/* 键盘可达浮层(XQPopover):打开焦点进去、Tab 在里面转、Esc 关、关后回「列」按钮 */}
+					<XQPopover
+						ariaLabel='显示列与影响期'
 						placement='bottomRight'
 						getPopupContainer={(t)=>t.parentNode}
 						content={(
@@ -667,7 +667,7 @@ class AstroPrimaryDirection extends Component{
 						)}
 					>
 						<Button size='small' style={{...buttonStyle, minWidth: 52}}>列</Button>
-					</Popover>
+					</XQPopover>
 					<Button
 						type='primary'
 						size='small'

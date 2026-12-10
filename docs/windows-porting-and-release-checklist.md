@@ -791,6 +791,39 @@ Windows 版完成的定义不是“能打开”，而是：
 ### macOS 独有(Windows 无对应动作)
 - 安装 / 更新后原生库首次加载预检(`config/native_prewarm_priority.json`、`installer-scripts/postinstall.template`、壳子命令 `--horosa-native-prewarm`)、增量更新暂存槽硬链接搭 + 换完即预检(Windows 的差分更新按文件树下载、不走整棵克隆)、签名缓存自动种子与稳定部件对拍(`prepare_sign_seed.py` / `verify_stable_parts_headers.py`)。
 
+## v3.16.1 同步要点(Mac 已落地,Windows 按此对齐)
+
+### 版本 lockstep
+- 同 v3.11.0 的清单,版本 `3.16.1` / `runtimeVersion` = `3.16.1-runtime1`;`RuntimeWire.RUNTIME_VERSION` 同步(改后重建后端 jar)。`PD_SYNC_REV` 不变(`pd_method_sync_v29`)。
+
+### 共享 Python(重打 Python 运行时)
+- `vendor/kintaiyi`:定算从定目起数、始击随计神推、客算从始击起数、格局 / 处境照《太乙局》、年 / 月 / 日计积数与历上之柱同步;`jieqi.set_moment_context`(线程局部的绝对时刻上下文)+ `config.gangzhi` 按前端给的四柱逐柱覆盖;公元 1 年 1 月上旬起盘;太乙局日计在书中起点之前给出原因。
+- `websrv/webtaiyisrv.py`:收前端的 `pillars` / `clock` / `zone`(时区只认 ±14 以内的规范写法)。
+- `vendor/kin_year_domain.py`:远古立春年柱(离生时最近的立春 + 年首 260 天判)、1900 年以前月柱按节(太阳视黄经定节气月)、交节前夜 `jie_eve_fix`、次日 `next_civil_day`(按 sxtwl 取,1582 年以前按儒略历)。kin 系各 `jieqi.py` 与 `kinastro`(八字 / 地七亦诀 / 六爻终身 / 南极 / 分经)、`shenyishu` 的晚子时次日一律经它。
+- `jieqi/NongLi.py`(农历年号按正月本身)、`india/dasha_extended.py`(Chara 天蝎 / 水瓶双主按 BPHS 46)、`dianji/queries.py` / `webdianjisrv.py`(书阁检索与卷目)。
+- 新测试:`test_bc_lichun_drift.py` · `test_kin_ad1_and_taiyi_day_epoch.py` · `test_kin_next_civil_day.py` · `test_taiyi_absolute_moment.py` · `test_taiyi_dingsuan_from_mu.py` · `test_taiyi_jishu_align.py` · `test_taiyi_shiji_situations.py` · `test_vendor_hour_pillar_ephem_rounding.py` · `vendor/test_month_pillar_boundary.py` 等。
+
+### 共享 Java(重建 jar)
+- `BaZiHelper.getYearColumn`(远古立春:立春落在年首 260 天之内为本年立春,否则为下一年)、`BaZi`(按纬度调整节气时节气窗按挪动前的时刻取)、`NongliHelper` / `NongLi`(当日 0 点当令节气 `jieqiAtDayStart`)、`JieQiController`(交节那一刻的年月柱 + 1.5 秒取)、缓存代次 `AstroCacheHelper` w8 / `NongliHelper` cal6 / 节气年表 v12、`RuntimeWire` 3.16.1。
+
+### 共享前端
+- `components/taiyi/TaiYiCalc.js`:起盘把盘上四柱、钟面时刻、时区交给计算服务;三式合一遇太乙拒排时其余照出。前端农历本地缓存 `horosa.localcalc.nongli.v4`。
+- 典籍工作台(`components/dianji/` 右栏五页、研读笔记本、检索分布图与关系图谱、竖排眉批、书阁书封与书目表)、验证页证明台(`components/verify/`)、紫微晚子时新档、全站键盘可达浮层 `XQPopover`、缩放折算的「滚到那一项」、启动等待层与启动骨架同款画面(`components/common/startupArmillary.js`)。
+- 罕见字字体 `src/assets/horosa-rare-cjk.woff2`(Jigmo 子集,CC0,family `HorosaRareCJK`,`unicode-range` 限定;`scripts/build-rare-font.py` 可复现)。
+- 天文馆 / 3D 星盘:`components/planetarium/babylon/`(地碟、地平以下名牌只用显隐藏起、地平辉光环平躺、天空两极收色;播放 / 跳时刻 / 换地点 / 换盘的在途回包与天象校准竞态)、`astro3d/pdLabelSpot.js`(主限天球圈名落点)、`direction/main/pdRequest.js`(主限构参纯函数)、`utils/localCompute.js` + `request.js` 一处分流(登记表为空时恒走网络,行为不变)。
+
+### 更新部件
+- 典籍书库 `dianji-data` 自 `web-app` 拆出成单独部件(稳定部件之外新增一种);Windows 若走按文件树差分,无需对应动作。
+
+### macOS 独有(Windows 无对应动作)
+- 启动窗口重做(`web/index.html` / `style.css` / `app.js` / `launcher_armillary.js`)、偏好设置与诊断中心重做(`web/settings.*` / `web/diagnostics.*`)、主界面更新进度卡;去掉「实验功能」「替换前总是确认」两个开关与登录项按钮。Electron 壳若有同类页面,按同样的状态与文案对齐即可。
+
+### 真机验收
+- 太乙:纽约 2026-02-03 16:30 起盘,年计按丙午年;阴遁盘择日「迫 / 囚」与太乙页一致。
+- 八字:公元前 5000 年 3 月 5 日排庚子年己丑月。
+- 奇门:1850 年 2 月 8 日月柱戊寅;1917 年 12 月 7 日月柱辛亥。
+- 典籍:有罕见字的段落显示原字;研读笔记「问 AI」只发那一段原文。
+
 ## v3.16.0 同步要点(Mac 已落地,Windows 按此对齐)
 
 ### 版本 lockstep

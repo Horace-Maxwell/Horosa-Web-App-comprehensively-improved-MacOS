@@ -10,111 +10,112 @@
   </head>
   <body>
     <main class="prefs-shell">
-      <header class="prefs-header">
-        <div>
-          <div class="prefs-eyebrow">应用设置</div>
-          <h1>偏好设置</h1>
-          <p>把星阙调整得更贴合你的使用习惯，像一款你愿意长期留在程序坞里的 Mac 应用。</p>
+      <!-- 本机组件:状态 + 三项核对 + 操作;出事时整块转警示 -->
+      <section class="prefs-card tile tile--runtime" id="runtimeTile" aria-labelledby="runtimeHeading">
+        <div class="tile-head" id="runtimeHeading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg>
+          本机组件
+          <span class="tile-flag hidden" id="runtimeFlag">需要处理</span>
         </div>
-        <button id="saveBtn" class="primary-button">保存设置</button>
-      </header>
-
-      <section class="prefs-grid">
-        <article class="prefs-card">
-          <div class="card-title">通用</div>
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">自动检查更新</div>
-              <div class="toggle-copy">启动后允许 星阙 在后台检查新版本。</div>
-            </div>
-            <input id="autoCheckUpdates" type="checkbox" />
-          </label>
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">压缩启动中心布局</div>
-              <div class="toggle-copy">让启动页更紧凑，减少信息占用。</div>
-            </div>
-            <input id="compactLauncherLayout" type="checkbox" />
-          </label>
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">替换前总是显示安装审查</div>
-              <div class="toggle-copy">在安装、修复和更新前，先列出将要替换的资产。</div>
-            </div>
-            <input id="alwaysReviewBeforeReplace" type="checkbox" />
-          </label>
-        </article>
-
-        <article class="prefs-card">
-          <div class="card-title">本机组件</div>
-          <div class="info-block">
-            <div class="info-label">当前版本</div>
-            <div class="info-value" id="runtimeVersion">读取中…</div>
-            <div class="info-warning hidden" id="sharedRuntimeWarning"></div>
+        <div class="tile-big">
+          <span class="tile-icon" id="runtimeIcon" aria-hidden="true"></span>
+          <div>
+            <h2 id="runtimeTitle">正在读取…</h2>
+            <p id="runtimeSub" class="tile-sub"></p>
           </div>
-          <div class="button-stack">
-            <button class="secondary-button hidden" id="sealSharedBtn">收紧共享权限</button>
-            <button class="secondary-button" id="openRuntimeBtn">在 Finder 中显示本机组件</button>
-            <button class="secondary-button" id="repairRuntimeBtn">重装本机组件</button>
-          </div>
-        </article>
-
-        <article class="prefs-card">
-          <div class="card-title">更新</div>
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">显示状态通知</div>
-              <div class="toggle-copy">在更新完成等关键时刻显示 macOS 通知。</div>
-            </div>
-            <input id="showStatusNotifications" type="checkbox" />
-          </label>
-          <div class="button-stack">
-            <button class="secondary-button" id="checkUpdatesBtn">立即检查更新</button>
-          </div>
-        </article>
-
-        <article class="prefs-card">
-          <div class="card-title">数据与诊断</div>
-          <div class="path-list">
-            <div>
-              <div class="info-label">数据目录</div>
-              <div class="path-value" id="appDataDir">读取中…</div>
-            </div>
-            <div>
-              <div class="info-label">日志目录</div>
-              <div class="path-value" id="logsDir">读取中…</div>
-            </div>
-          </div>
-          <div class="button-stack">
-            <button class="secondary-button" id="openDataBtn">显示数据目录</button>
-            <button class="secondary-button" id="openLogsBtn">显示日志目录</button>
-            <button class="secondary-button" id="openDiagnosticsBtn">打开诊断中心</button>
-          </div>
-        </article>
-
-        <article class="prefs-card">
-          <div class="card-title">实验功能</div>
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">启用实验功能</div>
-              <div class="toggle-copy">为未来的 Mac 集成功能预留开关。</div>
-            </div>
-            <input id="enableExperimentalFeatures" type="checkbox" />
-          </label>
-          <div class="button-stack">
-            <button class="secondary-button" id="openLoginItemsBtn">打开系统登录项设置</button>
-          </div>
-        </article>
+        </div>
+        <p class="tile-meta" id="runtimeNote">排盘用的计算引擎和后台服务</p>
+        <ul class="checks" id="runtimeChecks"></ul>
+        <div class="tile-actions">
+          <button type="button" class="btn hidden" id="sealSharedBtn">收紧共享权限</button>
+          <button type="button" class="btn" id="openRuntimeBtn">在 Finder 中显示</button>
+          <button type="button" class="btn" id="repairRuntimeBtn">重装本机组件</button>
+        </div>
       </section>
 
-      <footer class="prefs-footer">
-        <div class="footer-pill" id="appVersion">星阙</div>
-        <div class="footer-pill" id="supportedArch">Apple Silicon</div>
+      <!-- 更新:只写有依据的事 —— 当前版本、上次检查、最近一次更新;已下载好 / 没查成时换标题 -->
+      <section class="prefs-card tile" id="updateTile" aria-labelledby="updateHeading">
+        <div class="tile-head" id="updateHeading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 11.2A7.5 7.5 0 0 0 6 7.1"/><path d="M4.6 12.8A7.5 7.5 0 0 0 18 16.9"/><path d="M5.6 3.8v3.6h3.6"/><path d="M18.4 20.2v-3.6h-3.6"/></svg>
+          更新
+        </div>
+        <div class="tile-big">
+          <span class="tile-icon" id="updateIcon" aria-hidden="true"></span>
+          <div>
+            <h2 id="updateTitle">正在读取…</h2>
+            <p id="updateSub" class="tile-sub"></p>
+          </div>
+        </div>
+        <ul class="checks" id="updateChecks"></ul>
+        <div class="tile-actions">
+          <button type="button" class="btn" id="checkUpdatesBtn">立即检查更新</button>
+        </div>
+      </section>
+
+      <!-- 偏好:拨了就生效,不用保存 -->
+      <section class="prefs-card tile" aria-labelledby="prefsHeading">
+        <div class="tile-head" id="prefsHeading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h8M17 6.5h2M5 12h2M11 12h8M5 17.5h10"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>
+          偏好
+          <span class="tile-head-note">拨了就生效</span>
+          <span class="saved-chip" id="savedChip" role="status" aria-live="polite"></span>
+        </div>
+        <div class="switch-row">
+          <div class="switch-text">
+            <div class="switch-title" id="autoCheckLabel">自动检查更新</div>
+            <div class="switch-copy" id="autoCheckCopy">打开星阙后，在后台查有没有新版本。</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="autoCheckLabel" aria-describedby="autoCheckCopy" data-key="autoCheckUpdates"></button>
+        </div>
+        <div class="switch-row">
+          <div class="switch-text">
+            <div class="switch-title" id="notifyLabel">显示状态通知</div>
+            <div class="switch-copy" id="notifyCopy">更新完成等时刻，用 macOS 通知告诉你。</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="notifyLabel" aria-describedby="notifyCopy" data-key="showStatusNotifications"></button>
+        </div>
+        <div class="switch-row">
+          <div class="switch-text">
+            <div class="switch-title" id="compactLabel">启动窗口更紧凑</div>
+            <div class="switch-copy" id="compactCopy">启动时那个窗口少留白、字小一号；窗口本来就小时会自动紧凑。</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="compactLabel" aria-describedby="compactCopy" data-key="compactLauncherLayout"></button>
+        </div>
+      </section>
+
+      <!-- 数据:两个目录 + 诊断中心 -->
+      <section class="prefs-card tile" aria-labelledby="dataHeading">
+        <div class="tile-head" id="dataHeading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 7.4c0-1 .8-1.8 1.8-1.8h4l2 2.2h6.8c1 0 1.8.8 1.8 1.8v7.2c0 1-.8 1.8-1.8 1.8H5.6c-1 0-1.8-.8-1.8-1.8V7.4Z"/></svg>
+          数据
+        </div>
+        <div class="path-row">
+          <div class="path-name">数据目录</div>
+          <code class="path-value" id="appDataDir">读取中…</code>
+          <button type="button" class="btn btn--small" id="openDataBtn" aria-label="在 Finder 中显示数据目录">显示</button>
+        </div>
+        <div class="path-row">
+          <div class="path-name">日志目录</div>
+          <code class="path-value" id="logsDir">读取中…</code>
+          <button type="button" class="btn btn--small" id="openLogsBtn" aria-label="在 Finder 中显示日志目录">显示</button>
+        </div>
+        <div class="tile-actions">
+          <button type="button" class="btn" id="openDiagnosticsBtn">打开诊断中心</button>
+        </div>
+      </section>
+
+      <footer class="prefs-about">
+        <span class="about-mark" aria-hidden="true"><span class="about-glyph"></span></span>
+        <b>星阙</b>
+        <span class="about-version" id="appVersion"></span>
+        <span class="about-arch" id="supportedArch"></span>
+        <span class="about-note">命盘、事盘和设置都存在「数据目录」里</span>
       </footer>
-      <div id="statusToast" class="status-toast hidden"></div>
+      <div id="statusToast" class="status-toast" role="status" aria-live="polite"></div>
     </main>
     <script src="./shell_errors.js"></script>
     <script src="./shell_bridge.js"></script>
+    <script src="./shell_history.js"></script>
     <script src="./settings.js"></script>
   </body>
 </html>

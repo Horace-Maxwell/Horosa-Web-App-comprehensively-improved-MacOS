@@ -635,7 +635,8 @@ fi
 }
 
 seg_297() {
-# [${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻:一、二月出生与节气窗里的立春(ord == 0 的节)比较,不按固定下标
+# [${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻:与节气窗里离生辰最近的立春(ord == 0 的节)比较,不按固定下标
+#       (儒略历相对季节约 128 年漂一天,公元前 3200 年以前立春漂到二月底以后;按纬度调整节气还会再挪 ±63 天,不能按月份猜)
 #       (节气窗会在生辰前补项以包住生辰,二月立春前出生时立春不在 [2]);不再「换算跨立春另进一年」;
 #       月令 / 交节距离(起运)拿出生的钟表时刻(oldBirthJdn)比交节 —— 交节是天文瞬间,真太阳时 / 平太阳时只改日柱、时柱,
 #       远离时区中央经线处交节前后年柱、月柱、起运不随时间算法变。锚住防回潮。
@@ -646,8 +647,8 @@ S297_B="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/
 S297_J="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/controller/JieQiController.java"
 S297_T="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/test/java/spacex/astrostudycn/model/BaZiLichunWindowTest.java"
 grep -q "static Map<String, Object> findLichun(Map<String, Object>\[\] jieqi, double birthJdn)" "${S297_H}" 2>/dev/null \
-  && grep -q "if(m == Calendar.JANUARY || m == Calendar.FEBRUARY) {" "${S297_H}" 2>/dev/null \
-  && grep -q "Map<String, Object> lichun = findLichun(jieqi, jdn);" "${S297_H}" 2>/dev/null || { bad "[${PF_NO}] 🔴 年柱未按窗口里的立春本身判定(一、二月)"; S297_BAD=1; }
+  && grep -q "nextflag = jdn >= lichunJdn;" "${S297_H}" 2>/dev/null \
+  && grep -q "Map<String, Object> lichun = findLichun(jieqi, jdn);" "${S297_H}" 2>/dev/null || { bad "[${PF_NO}] 🔴 年柱未按窗口里的立春本身判定(不按月份猜;远古立春在三~五月、调整节气可挪进上一年十二月)"; S297_BAD=1; }
 grep -q "Map<String, Object> map = jieqi\[2\];" "${S297_H}" 2>/dev/null && { bad "[${PF_NO}] 🔴 年柱又按固定下标 jieqi[2] 取立春"; S297_BAD=1; }
 grep -q "nextYear" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 BaZi 又出现跨立春另进一年(年柱已按出生的绝对时刻对立春判定,再进 = 多算一年)"; S297_BAD=1; }
 # 同一口径的另两处:八字直推(BaZiDirect,两个构造路径)与只排四柱(OnlyFourColumns)的交运时刻同样从出生的绝对时刻起算,起运年按钟表上的出生年
@@ -663,7 +664,7 @@ grep -q "private int locateBirthJie() {" "${S297_B}" 2>/dev/null \
 grep -q "if(jdn <= this.birthJdn) {" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 交节定位又拿换算后的视时比(真太阳时 / 平太阳时会挪动月柱、年柱、起运)"; S297_BAD=1; }
 s297_rev="$(grep -oE 'JieQiYearCacheRev = "jieqi_year_bazi_v[0-9]+"' "${S297_J}" 2>/dev/null | grep -oE '[0-9]+"$' | tr -d '"')"
 [ "${s297_rev:-0}" -ge 6 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 节气年表缓存代次低于 v6(旧年缓存 180 天返旧四柱)"; S297_BAD=1; }
-for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeDoesNotMoveLichun farWestSolarTimeKeepsAbsoluteJie; do
+for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeDoesNotMoveLichun farWestSolarTimeKeepsAbsoluteJie farBcLichunDriftsPastFebruary latitudeAdjustedLichunYear; do
   grep -q "${s297_m}" "${S297_T}" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺 ${s297_m}"; S297_BAD=1; }
 done
 S297_FAT="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
@@ -877,7 +878,7 @@ grep -qF 'def cnTimeRounded(tm):' "${S302_PY}/astrostudy/jieqi/jieqiconst.py" 2>
 [ "$(grep -cF 'params.put("_v", "w5");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 1 ] \
   && [ "$(grep -cF 'params.put("_v", "w6");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 2 ] \
   && [ "$(grep -cF 'params.put("_v", "w6");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/BaZiHelper.java" 2>/dev/null)" -ge 2 ] \
-  && [ "$(grep -cF 'w6", date, zone);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroCacheHelper.java" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气 / 农历请求缓存代次未升级(老缓存会返回晚 12 秒的交节)"; S302_BAD=1; }
+  && [ "$(grep -cE 'w(6|7|8|9)", date, zone\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroCacheHelper.java" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气 / 农历请求缓存代次未升级(老缓存会返回晚 12 秒的交节)"; S302_BAD=1; }
 # ④ 农历按北京时间编算的农历表、以出生地日期查;月末换月东八区原逻辑、其他时区只比日期;朔时刻标北京时间
 [ "$(grep -cF 'getNongliMonths(year, NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null)" = "1" ] \
   && grep -qF 'getNongliMonths(nexty + "", NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null \

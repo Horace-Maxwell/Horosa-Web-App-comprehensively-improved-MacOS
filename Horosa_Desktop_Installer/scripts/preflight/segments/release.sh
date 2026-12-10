@@ -89,7 +89,7 @@ if [ -f "${S6_SRV}" ]; then
     bad "[6] 需服务金标登记不一致:$(tr '\n' ' ' <<< "${S6_LINT}")"
   fi
   if grep -qE 'HOROSA_REQUIRE_SRV=1[^#]*-m pytest' "${S6_BL}" && grep -qE 'check_srv_required_tests\.py|SRV_TESTS_CHECK' "${S6_BL}" \
-     && grep -qE '"\$\{SRV_TESTS_CHECK\}" junit' "${S6_BL}" && grep -qE '^if ! srv8899_gate; then|^  if ! srv8899_gate; then' "${S6_BL}"; then
+     && grep -qE '"\$\{SRV_TESTS_CHECK\}" junit' "${S6_BL}" && grep -qE '^[[:space:]]*if ! srv8899_gate; then' "${S6_BL}"; then
     ok "[6] 基线 pytest 带 HOROSA_REQUIRE_SRV=1 + 服务门 + 逐文件核 0 skip"
   else
     bad "[6] 基线 pytest 没设 HOROSA_REQUIRE_SRV=1 / 没过服务门 / 没核需服务金标的 skip —— 服务不在线时整模块 skip 照样记绿"
@@ -156,10 +156,43 @@ S74_LOCK="${REPO_ROOT}/Horosa_Desktop_Installer/dist/components/components-lock.
 echo "[${PF_NO}] 增量更新制度(部件化 runtime)"
 # 打包端:部件段结构 + 部件名单锚(改边界必须同步 SOP 文档与本哨兵)+ 内建校验 + lock 进全量 tar
 grep -q "HOROSA_BUILD_COMPONENTS" "${S74_PKG}" 2>/dev/null || { bad "[${PF_NO}] 打包脚本缺部件切分段"; S74_BAD=1; }
-for comp in "py-runtime" "jdk-runtime" "ephe-data" "xuanshi-data" "web-app" "java-lib" "java-app"; do
+for comp in "py-runtime" "jdk-runtime" "ephe-data" "xuanshi-data" "dianji-data" "web-app" "java-lib" "java-app"; do
   grep -q "'${comp}'" "${S74_PKG}" 2>/dev/null || { bad "[${PF_NO}] 部件名单缺 ${comp}(边界漂移:脚本/SOP/哨兵三处须 lockstep)"; S74_BAD=1; }
 done
 grep -q "component split drift" "${S74_PKG}" 2>/dev/null || { bad "[${PF_NO}] 打包脚本缺零遗漏零重叠内建校验"; S74_BAD=1; }
+# 稳定部件清单五处一致:打包脚本 WEB_DATA_PARTS(数据子树单源)⊆ publish 差分门 = 签名种子 = 包内对拍;
+#   可复现性自证 = 同一清单去掉 java-lib(三方 jar 随依赖升级而变,不进连打两次的判据)。漏同步一处 = 新数据部件
+#   不受差分门 / 种子 / 对拍看守,或可复现性自证漏测它。
+S74_STABLE="$(python3 - "${S74_PKG}" "${S74_PUB}" "${REPO_ROOT}/Horosa_Desktop_Installer/scripts" 2>&1 <<'PY74S'
+import pathlib, re, sys
+pkg, pub, sc = (pathlib.Path(x) for x in sys.argv[1:4])
+def grab(path, pat):
+    m = re.search(pat, path.read_text(encoding='utf-8'), re.S)
+    if not m:
+        raise SystemExit(f'{path.name} 找不到稳定部件清单')
+    return set(re.findall(r"[a-z]+(?:-[a-z]+)+", m.group(1)))
+data = grab(pkg, r"WEB_DATA_PARTS = \[(.*?)\n\]")
+data = {n for n in data if n.endswith('-data')}
+pubs = grab(pub, r"stable = \{(.*?)\}")
+seed = grab(sc / 'prepare_sign_seed.py', r"STABLE_PARTS = \((.*?)\)")
+verify = grab(sc / 'verify_stable_parts_headers.py', r"STABLE_PARTS = \((.*?)\)")
+repro = grab(sc / 'verify_component_reproducibility.sh', r"STABLE_PARTS=\((.*?)\)")
+errs = []
+if not data:
+    errs.append('打包脚本 WEB_DATA_PARTS 解析为空')
+if not (pubs == seed == verify):
+    errs.append(f'publish={sorted(pubs)} seed={sorted(seed)} verify={sorted(verify)} 不一致')
+if data - pubs:
+    errs.append(f'数据部件 {sorted(data - pubs)} 不在稳定部件清单里')
+if repro != pubs - {'java-lib'}:
+    errs.append(f'可复现性自证 {sorted(repro)} ≠ 稳定部件去 java-lib {sorted(pubs - {"java-lib"})}')
+print('; '.join(errs) if errs else 'OK ' + ' '.join(sorted(pubs)))
+PY74S
+)"
+case "${S74_STABLE}" in
+  OK*) ok "[${PF_NO}] 稳定部件清单五处一致(${S74_STABLE#OK })" ;;
+  *) bad "[${PF_NO}] 稳定部件清单漂移: ${S74_STABLE}"; S74_BAD=1 ;;
+esac
 grep -qF "(stage / 'components-lock.json').write_text(lock_text)" "${S74_PKG}" 2>/dev/null || { bad "[${PF_NO}] components-lock 未写入全量 tar(增量本地基准会缺失)"; S74_BAD=1; }
 # 发布端:manifest v2 + asset 复用
 grep -q "componentsLockUrl" "${S74_BUILD}" 2>/dev/null || { bad "[${PF_NO}] build 脚本缺 manifest v2 部件字段"; S74_BAD=1; }
@@ -171,14 +204,27 @@ for anchor in "plan_component_diff" "download_component_updates" "apply_componen
 done
 # 产物自洽(仅当本地已构建部件时;发版构建必产):lock 结构 + 部件文件在位 + sha 实测一致
 if [ -f "${S74_LOCK}" ]; then
-  S74_VERIFY="$(python3 - "${S74_LOCK}" 2>&1 <<'PY74'
-import hashlib, json, pathlib, sys
+  # 部件定义的时间 = 打包脚本最后一次提交(工作树里改着 = 现在):本地 dist 早于它 = 旧切分的产物,集合不同属预期
+  S74_DEF_TS="$(git -C "${REPO_ROOT}" log -1 --format=%ct -- Horosa_Desktop_Installer/scripts/package_runtime_payload.sh 2>/dev/null)"
+  git -C "${REPO_ROOT}" diff --quiet HEAD -- Horosa_Desktop_Installer/scripts/package_runtime_payload.sh 2>/dev/null || S74_DEF_TS="$(date +%s)"
+  S74_VERIFY="$(python3 - "${S74_LOCK}" "${S74_DEF_TS:-0}" 2>&1 <<'PY74'
+import hashlib, json, pathlib, sys, time
 lock_path = pathlib.Path(sys.argv[1])
+def_ts = int(sys.argv[2] or 0)
 lock = json.loads(lock_path.read_text())
 names = sorted(c['name'] for c in lock['components'])
-expect = sorted(['py-runtime', 'jdk-runtime', 'ephe-data', 'xuanshi-data', 'web-app', 'java-lib', 'java-app'])
+expect = sorted(['py-runtime', 'jdk-runtime', 'ephe-data', 'xuanshi-data', 'dianji-data', 'web-app', 'java-lib', 'java-app'])
+note = ''
 if names != expect:
-    raise SystemExit(f'部件集合漂移: {names}')
+    try:
+        built_ts = time.mktime(time.strptime(lock.get('builtAt', ''), '%Y-%m-%d %H:%M:%S'))
+    except ValueError:
+        built_ts = None
+    if built_ts is not None and def_ts and built_ts < def_ts:
+        note = (f"STALE 本地部件产物({lock.get('builtAt')})早于当前部件定义,集合 {names} 与现行 {expect} 不同属预期;"
+                f"重打包后按现行集合严判")
+    else:
+        raise SystemExit(f'部件集合漂移: {names}(现行 {expect})')
 for c in lock['components']:
     f = lock_path.parent / c['file']
     if not f.is_file():
@@ -193,11 +239,13 @@ for c in lock['components']:
         raise SystemExit(f"tree 部件缺 paths: {c['name']}")
     if c['type'] == 'files' and not c.get('files'):
         raise SystemExit(f"files 部件缺 files: {c['name']}")
-print('OK')
+print(note or 'OK')
 PY74
 )"
   if [ "${S74_VERIFY}" = "OK" ]; then
-    ok "[${PF_NO}] 本地部件产物自洽(7 部件 sha 全核)"
+    ok "[${PF_NO}] 本地部件产物自洽(8 部件 sha 全核)"
+  elif [ "${S74_VERIFY#STALE }" != "${S74_VERIFY}" ]; then
+    warn "[${PF_NO}] ${S74_VERIFY#STALE }(各部件 sha 与实物一致)"
   else
     bad "[${PF_NO}] 部件产物自检失败: ${S74_VERIFY}"; S74_BAD=1
   fi
@@ -300,7 +348,14 @@ for zombie in "UPDATE_MANIFEST_PUBKEY_HEX" "verify_manifest_signature" "HOROSA_U
   fi
 done
 grep -q "horosa-update-manifest-sign" "${INSTALLER_ROOT}/scripts/build_desktop_release.sh" 2>/dev/null && { bad "[84] build 脚本残留签名段(制度已取消)"; S84_BAD=1; }
-[ "${S84_BAD}" = "0" ] && ok "[84] 事件镜像+假release隔离 全在位(签名制度已取消且拆净)"
+# 假 release 剧本三处曾让它「测了等于没测」:改部件清单不重算 manifest 里的清单 sha(客户端校验不过 → 增量降级全量,
+#   而 S1 只看 incremental + ready 判过)/ 篡改目标按旧档名找不到 / --stop 杀的是子 shell、服务成孤儿占端口
+S84_FAKE="${INSTALLER_ROOT}/scripts/verify_update_experience_local.sh"
+grep -qF "entry['componentsLockSha256'] = lock_sha" "${S84_FAKE}" 2>/dev/null || { bad "[84] 假 release 改了部件清单却不重算 componentsLockSha256(S1 实际走降级全量)"; S84_BAD=1; }
+grep -qF 'FAIL[s1]: 出现全量模式事件' "${S84_FAKE}" 2>/dev/null || { bad "[84] S1 断言不拒降级全量(增量失败自动降级后照样 ready,会被判过)"; S84_BAD=1; }
+grep -qF '*comp-web-app*.tar.gz' "${S84_FAKE}" 2>/dev/null || { bad "[84] S2 篡改目标档名过时(找不到部件,剧本测不到东西)"; S84_BAD=1; }
+grep -qF '&& exec python3 -m http.server' "${S84_FAKE}" 2>/dev/null || { bad "[84] 假 release 服务 PID 记的不是服务本身(--stop 后成孤儿占端口)"; S84_BAD=1; }
+[ "${S84_BAD}" = "0" ] && ok "[84] 事件镜像+假release隔离 全在位(签名制度已取消且拆净;假 release 剧本三处判据真)"
 }
 
 seg_86() {
@@ -851,6 +906,7 @@ grep -qF -- "'/usr/bin/tar', '--disable-copyfile', '--no-xattrs', '--no-acls', '
 grep -qF 'filter="fully_trusted"' "${S306_SC}/prepare_sign_seed.py" 2>/dev/null || { bad "[${PF_NO}]③ 种子解包未按 tar 头权限(fully_trusted)"; S306_BAD=1; }
 grep -qF 'def dump_prev_headers(' "${S306_SC}/prepare_sign_seed.py" 2>/dev/null || { bad "[${PF_NO}]③ 种子准备未留档上一版部件头部"; S306_BAD=1; }
 grep -qF 'mode=ro&immutable=1' "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/xuanshi/db.py" 2>/dev/null || { bad "[${PF_NO}]④ 天象库未以 immutable=1 只读打开(剥了边车会打不开)"; S306_BAD=1; }
+grep -qF 'mode=ro&immutable=1' "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/dianji/db.py" 2>/dev/null || { bad "[${PF_NO}]④ 典籍书库未以 immutable=1 只读打开(运行期写边车 = dianji-data 部件随机器漂)"; S306_BAD=1; }
 grep -qF 'TransLogRules.normalizeTransCodes(' "${S306_SRV}/boundless/src/main/java/boundless/spring/help/TransLogMongoHelper.java" 2>/dev/null \
   && grep -qF 'shouldSkipTransLog(path)' "${S306_SRV}/boundless/src/main/java/boundless/spring/help/TransLogMongoHelper.java" 2>/dev/null || { bad "[${PF_NO}]⑤ 交易日志排除表仍精确串匹配"; S306_BAD=1; }
 grep -qF 'head = SecretRedactor.redactRecord(head, RemovedParams);' "${S306_SRV}/boundless/src/main/java/boundless/spring/help/interceptor/TransData.java" 2>/dev/null || { bad "[${PF_NO}]⑤ 交易日志请求头未经脱敏单源(名字不分大小写 / 下划线 / 连字符)"; S306_BAD=1; }
@@ -863,7 +919,7 @@ for S306_T in test_sign_payload_cached.py test_sign_runtime_payload_native_cache
   /usr/bin/python3 "${S306_SC}/${S306_T}" >/dev/null 2>&1 || { bad "[${PF_NO}]⑦ ${S306_T} 失败"; S306_BAD=1; }
 done
 /usr/bin/python3 "${S306_SC}/verify_stable_parts_headers.py" --self-test >/dev/null 2>&1 || { bad "[${PF_NO}]⑦ verify_stable_parts_headers 自证失败"; S306_BAD=1; }
-[ -f "${REPO_ROOT}/Horosa-Web/astropy/tests/test_xuanshi_db_immutable_readonly.py" ] || { bad "[${PF_NO}]⑦ 缺 sqlite immutable 只读测试"; S306_BAD=1; }
+[ -f "${REPO_ROOT}/Horosa-Web/astropy/tests/test_xuanshi_db_immutable_readonly.py" ] && [ -f "${REPO_ROOT}/Horosa-Web/astropy/tests/test_dianji_db_immutable_readonly.py" ] || { bad "[${PF_NO}]⑦ 缺 sqlite immutable 只读测试(天象库 / 典籍书库)"; S306_BAD=1; }
 [ -f "${S306_SRV}/boundless/src/test/java/boundless/spring/help/TransLogRulesTest.java" ] && [ -f "${S306_SRV}/astrostudy/src/test/java/spacex/astrostudy/helper/ParamHashPersistPolicyTest.java" ] || { bad "[${PF_NO}]⑦ 缺 JUnit(TransLogRulesTest / ParamHashPersistPolicyTest)"; S306_BAD=1; }
 grep -qF 'public void entryLeftByAnotherRuntimeVersionIsNotServed()' "${S306_SRV}/astrostudy/src/test/java/spacex/astrostudy/helper/ParamHashCacheGetTest.java" 2>/dev/null || { bad "[${PF_NO}]⑦ 缺 JUnit(别的运行时版本留下的缓存不得命中)"; S306_BAD=1; }
 grep -qF '上下文读完即从地址栏摘掉 firstLaunch / boot' "${S306_UI}/utils/__tests__/backendBootGate.test.js" 2>/dev/null && grep -qF '温启快照的页签 = 上次停留' "${S306_UI}/utils/__tests__/bootChartRestore.test.js" 2>/dev/null || { bad "[${PF_NO}]⑦ 缺 jest(一次性上下文 / 切页签快照)"; S306_BAD=1; }
@@ -986,9 +1042,10 @@ case "${RUNTIME_VERSION}" in "${VERSION}-runtime"*) ok "release_config runtimeVe
 # 运行时版本闸字面量单源已迁 basecomm RuntimeWire(各控制器只引用不手抄);须与 runtimeVersion lockstep(改后须按聚合 pom 重编 mvn -f Horosa-Web/astrostudysrv/pom.xml clean install)
 S1_RW="${REPO_ROOT}/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/RuntimeWire.java"
 grep -q "RUNTIME_VERSION = \"${RUNTIME_VERSION}\"" "${S1_RW}" 2>/dev/null && ok "RuntimeWire.RUNTIME_VERSION=${RUNTIME_VERSION}" || bad "RuntimeWire.RUNTIME_VERSION != ${RUNTIME_VERSION}(改后须按聚合 pom 重编 mvn -f Horosa-Web/astrostudysrv/pom.xml clean install)"
-# verify_launcher_console_states.py 硬编码 launcher 的 "来源 pkg <VERSION>" 断言(launcher 用 APP_VERSION 渲染该行)——
+# verify_launcher_console_states.py 硬编码 launcher 离线就绪态的组件版本断言「本机组件 <VERSION> 来自离线包」
+# (启动页从载荷取版本,取不到用 APP_VERSION;2026-12 启动页改版前这一句是「来源 pkg <VERSION>」)——
 # 每版必须同步,否则 verify_desktop_packaging 在「编译+签名+公证」之后才报 ready-state 失败(v2.1.8 复盘:白白跑完一次签名公证)。
-grep -q "来源 pkg ${VERSION}" "${INSTALLER_ROOT}/scripts/verify_launcher_console_states.py" && ok "verify_launcher_console_states.py(launcher 版本断言)" || bad "verify_launcher_console_states.py 仍断言旧版本 —— 改 '来源 pkg ${VERSION}' 及注入 detail 的 '本机组件版本 ${VERSION}'"
+grep -q "本机组件 ${VERSION} 来自离线包" "${INSTALLER_ROOT}/scripts/verify_launcher_console_states.py" && ok "verify_launcher_console_states.py(launcher 版本断言)" || bad "verify_launcher_console_states.py 仍断言旧版本 —— 改 '本机组件 ${VERSION} 来自离线包' 及注入 detail 的 '本机组件版本 ${VERSION}'"
 # 同文件另有一处 offline_ready 夹具串「本机组件版本 <VERSION>」—— 历版皆随版本改,却一直靠人记得。
 # 2026-08-12 v3.9.1 lockstep 时发现它是唯一没被守住的一处,补进本闸。
 grep -q "本机组件版本 ${VERSION} 已可直接使用" "${INSTALLER_ROOT}/scripts/verify_launcher_console_states.py" && ok "verify_launcher_console_states.py(offline_ready 夹具版本)" || bad "verify_launcher_console_states.py 的 offline_ready 夹具版本 != ${VERSION}"
@@ -1178,4 +1235,52 @@ grep -qF 'HOROSA_BASELINE_JEST_FULL' "${S330_BL}" 2>/dev/null || { bad "[${PF_NO
 [ -f "${S330_UI}/src/utils/__tests__/mountSettingsDiffAllPlan.test.js" ] && [ -f "${S330_UI}/src/utils/__tests__/mountSettingsDiffAllPlan.js" ] \
   || { bad "[${PF_NO}] 🔴 差分闸分片计划或其覆盖合同测试缺位(mountSettingsDiffAllPlan.js / .test.js)"; S330_BAD=1; }
 [ "${S330_BAD}" = "0" ] && ok "[${PF_NO}] 重套件复用:判据自证 23 向 + 登记表合同 + 基线接线 + 差分闸分片计划合同全在位"
+}
+
+seg_339() {
+echo "[${PF_NO}] 发版提速件看守:端口原子占位 / pytest 分片 / 基线套件并行 / 差分闸走真实加密快路"
+# 为什么(2026-12-09):一次发版的墙钟大半耗在「能并行的却在排队」:基线套件串行、pytest 单进程、
+#   差分闸在 jsdom 里退到慢加密、几个本地服务写死端口让两条流水线没法同时跑。这里看守提速件不回退:
+#   ① port_claim 自证(占位互斥 / 死持有者回收 / 8 路并发 / bind_http 首选口被占退到退路区间)
+#   ② pytest_sharded 自证(分片计划不漏不重 / 合并 junit 去重 / 摘要行格式)
+#   ③ 起本地服务的审计与打包核验一律经 port_claim,不许写死口直接绑
+#   ④ 基线套件并行 + pytest 分片接线 + 基线戳写入带文件锁
+#   ⑤ 差分闸挂 node WebCrypto 并先过会话钥匙自证(走产品真实的 AES-GCM 快路,不许悄悄退回慢路)
+S339_BAD=0
+S339_SC="${REPO_ROOT}/Horosa_Desktop_Installer/scripts"
+S339_PC="${S339_SC}/port_claim.py"
+S339_PS="${S339_SC}/pytest_sharded.py"
+if [ ! -f "${S339_PC}" ]; then bad "[${PF_NO}]① 缺 scripts/port_claim.py(端口原子占位)"; S339_BAD=1
+else
+  S339_OUT="$(/usr/bin/python3 "${S339_PC}" --self-test 2>&1)" || { printf '%s\n' "${S339_OUT}" | tail -4 | sed 's/^/      /' >&2; bad "[${PF_NO}]① port_claim 自证失败(见上)"; S339_BAD=1; }
+fi
+if [ ! -f "${S339_PS}" ]; then bad "[${PF_NO}]② 缺 scripts/pytest_sharded.py(pytest 分片并行)"; S339_BAD=1
+else
+  S339_OUT="$(python3 "${S339_PS}" --self-test 2>&1)" || { printf '%s\n' "${S339_OUT}" | tail -4 | sed 's/^/      /' >&2; bad "[${PF_NO}]② pytest_sharded 自证失败(见上)"; S339_BAD=1; }
+fi
+for S339_F in audit_app_layout.py audit_shell_pages.py audit_popup_geometry.py; do
+  S339_P="${S339_SC}/${S339_F}"
+  [ -f "${S339_P}" ] || continue
+  grep -q 'port_claim.bind_http' "${S339_P}" || { bad "[${PF_NO}]③ ${S339_F} 起静态服务没经 port_claim.bind_http(写死口:两条预检 / 基线同时跑会撞)"; S339_BAD=1; }
+  grep -qE 'TCPServer\(\("127\.0\.0\.1", *PORT\)' "${S339_P}" && { bad "[${PF_NO}]③ ${S339_F} 仍直接按固定 PORT 绑定"; S339_BAD=1; }
+done
+for S339_F in verify_packaged_frontend.sh verify_runtime_backend_boot.sh; do
+  grep -q '"${PORT_CLAIM_PY}" claim' "${S339_SC}/${S339_F}" 2>/dev/null && grep -q 'PORT_CLAIM_PY=.*port_claim.py"' "${S339_SC}/${S339_F}" 2>/dev/null \
+    || { bad "[${PF_NO}]③ ${S339_F} 挑口没经 port_claim 占位"; S339_BAD=1; }
+done
+grep -q 'CDS_TRAIN_PORT="$(/usr/bin/python3 "${INSTALLER_ROOT}/scripts/port_claim.py" claim' "${S339_SC}/package_runtime_payload.sh" 2>/dev/null || { bad "[${PF_NO}]③ CDS 预训练口没经 port_claim 占位(两条打包同时跑会静默少预置档)"; S339_BAD=1; }
+S339_BL="${S339_SC}/run_release_baseline.sh"
+grep -q 'HOROSA_BASELINE_SERIAL' "${S339_BL}" 2>/dev/null && grep -q 'pytest_sharded.py' "${S339_BL}" 2>/dev/null && grep -q 'HOROSA_BASELINE_PYTEST_SHARDS' "${S339_BL}" 2>/dev/null \
+  || { bad "[${PF_NO}]④ run_release_baseline.sh 缺套件并行 / pytest 分片接线"; S339_BAD=1; }
+grep -q 'fcntl.flock' "${S339_SC}/release_baseline_stamp.py" 2>/dev/null || { bad "[${PF_NO}]④ 基线戳写入没加文件锁(套件并行写同一戳文件会丢更新)"; S339_BAD=1; }
+grep -q 'HOROSA_PYTEST_SHARD' "${REPO_ROOT}/Horosa-Web/astropy/tests/conftest.py" 2>/dev/null || { bad "[${PF_NO}]④ astropy/tests/conftest.py 缺分片插件"; S339_BAD=1; }
+S339_UT="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/__tests__"
+[ -f "${REPO_ROOT}/Horosa-Web/astrostudyui/test/nodeWebCrypto.js" ] || { bad "[${PF_NO}]⑤ 缺 astrostudyui/test/nodeWebCrypto.js"; S339_BAD=1; }
+S339_WC="mountSettingsDiffAllSuite.js pageOptionsDiffAll.direction.test.js"
+for S339_F in ${S339_WC}; do
+  [ -f "${S339_UT}/${S339_F}" ] || continue
+  grep -q 'installNodeWebCrypto()' "${S339_UT}/${S339_F}" || { bad "[${PF_NO}]⑤ ${S339_F} 没挂 node WebCrypto(在线跑会退到逐响应 RSA 慢路)"; S339_BAD=1; }
+done
+grep -q '__awaitGcmSelfTestForTest' "${S339_UT}/mountSettingsDiffAllSuite.js" 2>/dev/null || { bad "[${PF_NO}]⑤ 差分闸开跑前没核会话钥匙自证(快路坏了会悄悄退回慢路)"; S339_BAD=1; }
+[ "${S339_BAD}" = "0" ] && ok "[${PF_NO}] 端口原子占位 + pytest 分片 + 基线并行 + 戳文件锁 + 差分闸走 AES-GCM 快路 全部在位"
 }

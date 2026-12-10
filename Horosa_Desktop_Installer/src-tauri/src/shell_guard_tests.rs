@@ -304,6 +304,57 @@ fn backup_file_name_validation_vectors() {
 }
 
 #[test]
+fn preferences_window_save_keeps_keys_it_does_not_own() {
+    // 偏好窗提交的载荷只有它自己的开关(旧偏好窗还少缩放档):缩放、助手、外部智能体等一律保留现值
+    let mut current = AppPreferences::default();
+    current.zoom_level = 0.9;
+    current.agent_enabled = true;
+    current.mcp_server_enabled = true;
+    current.mcp_calls_per_minute = 240;
+    let incoming: AppPreferences = serde_json::from_value(serde_json::json!({
+        "autoCheckUpdates": false,
+        "showStatusNotifications": false,
+        "compactLauncherLayout": true
+    }))
+    .expect("偏好窗只给三个开关也能读");
+    assert!(
+        (incoming.zoom_level - 0.9).abs() > 1e-9,
+        "前提:载荷不带缩放时 serde 给的是缺省值"
+    );
+    let next = merge_window_preferences(&current, incoming);
+    assert!((next.zoom_level - 0.9).abs() < 1e-9, "缩放档被冲回了缺省值");
+    assert!(next.agent_enabled && next.mcp_server_enabled);
+    assert_eq!(next.mcp_calls_per_minute, 240);
+    assert!(
+        !next.auto_check_updates && !next.show_status_notifications,
+        "偏好窗自己的开关照提交的值"
+    );
+    // 旧偏好文件里还留着已删的两个死开关键:照常能读
+    let old: AppPreferences = serde_json::from_value(serde_json::json!({
+        "autoCheckUpdates": true, "showStatusNotifications": true, "compactLauncherLayout": false,
+        "enableExperimentalFeatures": true, "alwaysReviewBeforeReplace": false, "zoomLevel": 1.1
+    }))
+    .expect("带旧键的偏好文件能读");
+    assert!((old.zoom_level - 1.1).abs() < 1e-9);
+    // 写回去时两个旧键仍在(旧版这两个字段没有缺省值;少了它们,退回旧版会整份偏好读不出来)
+    let written = serde_json::to_value(&old).unwrap();
+    assert_eq!(
+        written["enableExperimentalFeatures"],
+        serde_json::json!(true)
+    );
+    assert_eq!(
+        written["alwaysReviewBeforeReplace"],
+        serde_json::json!(false)
+    );
+    let fresh = serde_json::to_value(AppPreferences::default()).unwrap();
+    assert_eq!(
+        fresh["enableExperimentalFeatures"],
+        serde_json::json!(false)
+    );
+    assert_eq!(fresh["alwaysReviewBeforeReplace"], serde_json::json!(true));
+}
+
+#[test]
 fn preferences_default_calls_per_minute_and_roundtrip() {
     // 旧偏好文件没有该键 ⇒ serde 缺省 60(不改旧用户行为)
     let mut v: serde_json::Value = serde_json::to_value(AppPreferences::default()).unwrap();

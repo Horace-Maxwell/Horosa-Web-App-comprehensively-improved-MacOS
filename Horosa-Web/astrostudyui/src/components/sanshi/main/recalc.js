@@ -9,6 +9,7 @@ import { needJieqiYearSeed, jieqiSeedYears, jieqiSeedSignature } from '../../dun
 import { getNongliLocalCache, setNongliLocalCache } from '../../../utils/localCalcCache';
 import { fetchPreciseNongli, completeNongliLocalFields } from '../../../utils/preciseCalcBridge';
 import { normalizeTaiyiSchool } from '../../taiyi/core/taiyiSchool';
+import { taiyiFailReason } from '../../taiyi/TaiYiCalc';
 import { buildLiuRengReferenceBundle } from '../../lrzhan/LiuRengMain';
 import { safe, getNongliKey } from '../../dunjia/qimenPageShared';
 import { SANSHI_FAST_BUDGET_MS, SANSHI_CAST_CHART_WAIT_MS, SANSHI_RECALC_HELD, SANSHI_RECALC_DEFER_MS, SANSHI_SNAPSHOT_DEFER_MS } from './options';
@@ -146,6 +147,7 @@ export const recalcMethods = {
 			liureng: this.state.liureng,
 			dunjia: this.state.dunjia,
 			taiyi: this.state.taiyi,
+			taiyiUnavailable: this.state.taiyiUnavailable || '',
 			keData: this.state.keData,
 			sanChuan: this.state.sanChuan,
 			lrLayout: this.state.lrLayout,
@@ -340,14 +342,22 @@ export const recalcMethods = {
 		);
 		const taiyiPromise = taiyiCached
 			? Promise.resolve(taiyiCached)
-			: this.getKintaiyiPan(flds, nongli, mergedOptions);
+			: this.getKintaiyiPan(flds, nongli, mergedOptions).catch((e)=>{
+				// 太乙所选流派 / 计式在这一天没有积数(计算服务说明了原因,如太乙局日计在书中起点之前):
+				// 只是太乙这一块不排、写明原因 —— 奇门 / 六壬照出;此前整次重算被拒,屏上停在旧盘、无提示
+				if(e && e.reason === 'accum_before_epoch'){
+					return { taiyiUnavailable: taiyiFailReason(e) };
+				}
+				throw e;
+			});
 		const [dunjia, taiyiResolved] = await Promise.all([dunjiaPromise, taiyiPromise]);
 		if(this.unmounted || seq !== this._recalcSeq){
 			return false;
 		}
 		// 太乙缓存未命中 → 落缓存(LRU 上限 48);命中则 taiyiResolved===缓存值,无需重写。
-		const taiyi = taiyiResolved;
-		if(!taiyiCached){
+		const taiyiUnavailable = taiyiResolved && taiyiResolved.taiyiUnavailable ? `${taiyiResolved.taiyiUnavailable}` : '';
+		const taiyi = taiyiUnavailable ? null : taiyiResolved;
+		if(!taiyiCached && !taiyiUnavailable){
 			this.taiyiCache.set(taiyiCacheKey, taiyi);
 			if(this.taiyiCache.size > 48){
 				const firstKey = this.taiyiCache.keys().next().value;
@@ -443,6 +453,7 @@ export const recalcMethods = {
 				liureng,
 				dunjia,
 				taiyi,
+				taiyiUnavailable,
 				liurengRefBundle,
 			keData: lrBundle.keData,
 			sanChuan: lrBundle.sanChuan,
@@ -471,6 +482,7 @@ export const recalcMethods = {
 			liureng,
 			dunjia,
 			taiyi,
+			taiyiUnavailable,
 			castChart: chartWrap,
 			lessonSig: castKey,
 			liurengRefBundle,
@@ -496,7 +508,7 @@ export const recalcMethods = {
 		this.lastRecalcSignature = '';
 		this._lastSnapshotPayload = null;
 		this.setState({
-			loading: false, nongli: null, liureng: null, dunjia: null, taiyi: null, castChart: null, lessonSig: '',
+			loading: false, nongli: null, liureng: null, dunjia: null, taiyi: null, taiyiUnavailable: '', castChart: null, lessonSig: '',
 			liurengRefBundle: null, liurengSnapshotInput: null, lrLayout: null, keData: null, sanChuan: null,
 		});
 		clearModuleAISnapshot(this.props.techniqueScope || 'sanshiunited');

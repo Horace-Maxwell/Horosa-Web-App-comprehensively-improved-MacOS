@@ -30,8 +30,11 @@
       var sp = layoutSpace();
       // 量不到时退物理读数:缩放≠1 会偏保守(更早切紧凑),但绝不会排爆版面。
       var w = sp ? sp.w : d.clientWidth, h = sp ? sp.h : d.clientHeight;
+      // 仪器大小按实测布局空间缩放(CSS 里 calc(var(--lx-vh) * k)),同样是直接量、不经缩放换算。
+      d.style.setProperty('--lx-vw', w + 'px');
+      d.style.setProperty('--lx-vh', h + 'px');
       // 阀值按实测定:1180×760 窗口在 1.5 倍缩放下布局高 507px,刚好卡在 500 外而走不到 micro,
-      // 侧栏就差那一点放不下 —— 提到 530 后 0.7–1.8 全 12 档均无需滚动。
+      // 提到 530 后 0.7–1.8 全 12 档均无需滚动。
       var mode = (h < 530 || w < 800) ? 'micro' : ((h < 640 || w < 1000) ? 'compact' : 'normal');
       if (mode !== LAST) { d.setAttribute('data-density', mode); LAST = mode; }
     } catch (e) {}
@@ -44,103 +47,83 @@
 })();
 
 (function () {
+  const armHost = document.getElementById('armHost');
   const progressFill = document.getElementById('progressFill');
   const progressTrack = progressFill.parentElement;
-  const progressText = document.getElementById('progressText');
   const progressPct = document.getElementById('progressPct');
-  const sessionInline = document.getElementById('sessionInline');
-  const phaseLabel = document.getElementById('phaseLabel');
-  const statusLog = document.getElementById('statusLog');
-  const stepItems = Array.from(document.querySelectorAll('[data-step]'));
-  const heroBadgePrimary = document.getElementById('heroBadgePrimary');
-  const heroBadgeSecondary = document.getElementById('heroBadgeSecondary');
-  const heroBadgeTertiary = document.getElementById('heroBadgeTertiary');
-  const heroModeTag = document.getElementById('heroModeTag');
-  const heroModeHint = document.getElementById('heroModeHint');
-  const heroTitle = document.getElementById('heroTitle');
-  const heroCopy = document.getElementById('heroCopy');
-  const sceneTitle = document.getElementById('sceneTitle');
-  const sceneCopy = document.getElementById('sceneCopy');
-  const summarySessionType = document.getElementById('summarySessionType');
-  const summaryRuntimeStrategy = document.getElementById('summaryRuntimeStrategy');
-  const summaryThirdLabel = document.getElementById('summaryThirdLabel');
-  const summaryBackendMode = document.getElementById('summaryBackendMode');
-  const summaryOutcome = document.getElementById('summaryOutcome');
   const progressSubtitle = document.getElementById('progressSubtitle');
-  const primaryCtaBtn = document.getElementById('primaryCtaBtn');
-  const primaryCtaLabel = document.getElementById('primaryCtaLabel');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const heroModeTag = document.getElementById('heroModeTag');
+  const heroTitle = document.getElementById('heroTitle');
+  const enterMainBtn = document.getElementById('enterMainBtn');
+  const stepItems = Array.from(document.querySelectorAll('[data-step]'));
   const diagnosticDot = document.getElementById('diagnosticDot');
-  const milestones = Array.from(document.querySelectorAll('[data-milestone]'));
-  const phaseItems = Array.from(document.querySelectorAll('[data-phase-step]'));
   const openPreferencesBtn = document.getElementById('openPreferencesBtn');
   const openDiagnosticsBtn = document.getElementById('openDiagnosticsBtn');
-  const openDataBtn = document.getElementById('openDataBtn');
-  const openRuntimeBtn = document.getElementById('openRuntimeBtn');
-  const retryBtn = document.getElementById('retryBtn');
-  const retryActionTitle = document.getElementById('retryActionTitle');
-  const retryActionCopy = document.getElementById('retryActionCopy');
+  const footerNote = document.getElementById('footerNote');
   const toggleLogBtn = document.getElementById('toggleLogBtn');
+  const toggleLogLabel = document.getElementById('toggleLogLabel');
+  const logDrawer = document.getElementById('logDrawer');
   const logSummaryNote = document.getElementById('logSummaryNote');
+  const statusLog = document.getElementById('statusLog');
   const assetReviewPanel = document.getElementById('assetReviewPanel');
+  const reviewKicker = document.getElementById('reviewKicker');
   const reviewIntro = document.getElementById('reviewIntro');
   const reviewBlocking = document.getElementById('reviewBlocking');
   const reviewItems = document.getElementById('reviewItems');
+  const reviewAdminNote = document.getElementById('reviewAdminNote');
   const reviewContinueBtn = document.getElementById('reviewContinueBtn');
   const reviewCancelBtn = document.getElementById('reviewCancelBtn');
-  const statePanel = document.getElementById('statePanel');
-  const stateBadge = document.getElementById('stateBadge');
-  const stateInstallSource = document.getElementById('stateInstallSource');
-  const stateTitle = document.getElementById('stateTitle');
-  const stateSummary = document.getElementById('stateSummary');
-  const stateDetail = document.getElementById('stateDetail');
-  const stateRecommendation = document.getElementById('stateRecommendation');
   const recoveryPanel = document.getElementById('recoveryPanel');
   const recoveryBadge = document.getElementById('recoveryBadge');
-  const recoveryInstallSource = document.getElementById('recoveryInstallSource');
   const recoveryTitle = document.getElementById('recoveryTitle');
+  const recoveryStatus = document.getElementById('recoveryStatus');
   const recoverySummary = document.getElementById('recoverySummary');
   const recoveryDetail = document.getElementById('recoveryDetail');
   const recoveryRecommendation = document.getElementById('recoveryRecommendation');
+  const recoveryInstallSource = document.getElementById('recoveryInstallSource');
+  const primaryCtaBtn = document.getElementById('primaryCtaBtn');
+  const primaryCtaLabel = document.getElementById('primaryCtaLabel');
   const recoveryPrimaryBtn = document.getElementById('recoveryPrimaryBtn');
   const recoverySecondaryActions = document.getElementById('recoverySecondaryActions');
   const recoveryDetails = document.getElementById('recoveryDetails');
   const recoveryRawError = document.getElementById('recoveryRawError');
-  const guardKeyOne = document.getElementById('guardKeyOne');
-  const guardValueOne = document.getElementById('guardValueOne');
-  const guardKeyTwo = document.getElementById('guardKeyTwo');
-  const guardValueTwo = document.getElementById('guardValueTwo');
-  const guardKeyThree = document.getElementById('guardKeyThree');
-  const guardValueThree = document.getElementById('guardValueThree');
-  const guardKeyFour = document.getElementById('guardKeyFour');
-  const guardValueFour = document.getElementById('guardValueFour');
-  const footerNote = document.getElementById('footerNote');
+  const noticeLine = document.getElementById('noticeLine');
+  const openDataBtn = document.getElementById('openDataBtn');
+  const openRuntimeBtn = document.getElementById('openRuntimeBtn');
   const lines = [];
   let currentMode = 'launch';
+  let currentTone = 'launch';
+  let currentPanel = 'none';
+  let currentPct = 8;
+  let activeStep = 1;
+  let progressIsIndeterminate = false;
   let currentReviewPayload = null;
   let currentReviewDecisions = {};
   let currentStatePayload = null;
   let hasExplicitState = false;
   let currentErrorPayload = null;
-  let showFullLog = false;
+  let showLog = false;
   let retryActionKind = 'repair_runtime';
-  let progressIsIndeterminate = false;
-  const APP_VERSION = '3.16.0';
-  let currentTone = 'launch';
+  let primaryActionKind = null;
+  let retryPending = false;
+  let noticeTimer = null;
+  const APP_VERSION = '3.16.1';
 
   const invoke = window.HorosaShellBridge.invoke;
 
+  // 引号写成 \x22 / \x27:字表生成器按引号配对剥注释,正则里落单的引号会把后面整段注释当成界面文字收进字表
   function escapeHtml(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+      .replace(/\x22/g, '&quot;')
+      .replace(/\x27/g, '&#39;');
   }
 
-  function nowTime(offsetSeconds = 0) {
-    const date = new Date(Date.now() + offsetSeconds * 1000);
-    return date.toLocaleTimeString('zh-CN', {
+  function nowTime() {
+    return new Date().toLocaleTimeString('zh-CN', {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -148,158 +131,43 @@
     });
   }
 
-  function setProgressNumber(value) {
-    // 进度不可测时这里放的是状态词而非数字。原先只硬认「接收中」一个词,加了别的词就会
-    // 被当成数字算成 0% —— 改为「非数字一律原样显示」。
-    if (typeof value === 'string' && !/^-?\d/.test(value)) {
-      progressPct.textContent = value;
-      return;
-    }
-    const clamped = Math.max(0, Math.min(100, Number(value) || 0));
-    progressPct.innerHTML = `${Math.round(clamped)}<span class="pct-sign">%</span>`;
-  }
-
-  // 🔴 进度不可测时的措辞必须分路(2026-08-27 用户实报:离线安装启动本地服务时大字写着
-  // 「接收中」——那一刻什么都没在接收,该词只在联网下载路径成立)。
-  //   下载路径(安装/更新/修复)→ 接收中
-  //   本机路径(离线/普通启动)→ 请稍候(此时在等本地服务就绪,badge 已另写「启动中」,不重复)
-  function indeterminateLabel() {
-    return (currentMode === 'install' || currentMode === 'update' || currentMode === 'repair')
-      ? '接收中'
-      : '请稍候';
-  }
-  // 读屏用的完整说法(#phaseLabel 是 visually-hidden,只给辅助技术)
-  function indeterminateA11yLabel() {
-    return indeterminateLabel() === '接收中' ? '正在接收组件' : '正在启动本机服务';
-  }
-
-  function setProgressCopy(prefix, emphasis, suffix = '') {
-    const parts = [];
-    if (prefix) parts.push(escapeHtml(prefix));
-    if (emphasis) parts.push(`<span>${escapeHtml(emphasis)}</span>`);
-    if (suffix) parts.push(escapeHtml(suffix));
-    progressSubtitle.innerHTML = parts.join(' · ');
-  }
-
-  function statusIcon(kind) {
-    if (kind === 'ready') return '<svg aria-hidden="true"><use href="#xq-check"></use></svg>';
-    if (kind === 'failed') return '<svg aria-hidden="true"><use href="#xq-x"></use></svg>';
-    return '<span class="status-dot" aria-hidden="true"></span>';
-  }
-
-  function setStatusPill(kind, label) {
-    heroBadgeTertiary.className = `progress-status hero-badge hero-badge--${kind}`;
-    heroBadgeTertiary.innerHTML = `${statusIcon(kind)}${escapeHtml(label)}`;
-  }
-
-  function setPrimaryCta(visible, label) {
-    primaryCtaLabel.textContent = label || '进入主界面';
-    primaryCtaBtn.classList.toggle('hidden', !visible);
-  }
-
-  function applyLauncherTone(tone) {
-    currentTone = tone || 'launch';
-    document.body.dataset.launcherTone = currentTone;
-    diagnosticDot.classList.toggle('hidden', currentTone !== 'error');
-    toggleLogBtn.textContent = currentTone === 'error' ? '展开错误' : '展开详情';
-    if (currentTone === 'ready') {
-      setStatusPill('ready', '已就绪');
-      setPrimaryCta(true, '进入主界面');
-    } else if (currentTone === 'error') {
-      setStatusPill('failed', '未完成');
-      setPrimaryCta(true, '重建 Runtime');
-    } else {
-      setStatusPill('live', '进行中');
-      setPrimaryCta(false, '进入主界面');
-    }
-  }
-
+  // ── 各模式的说法:标题、四步、底下那句安心话 ──
   const MODE_CONFIG = {
     launch: {
       tag: '日常启动',
-      hint: '复用本机组件',
-      title: '正在检查本机环境',
-      copy: '完成后将自动进入主界面，无需手动操作',
-      sceneTitle: '正在检查本机环境',
-      sceneCopy: '完成后将自动进入主界面，无需手动操作',
-      summarySessionType: '日常启动',
-      summaryRuntimeStrategy: '复用本机组件',
-      summaryBackendMode: '后台启动',
-      summaryOutcome: '待进入主界面',
-      sessionInline: '日常启动',
-      phases: ['安装检查', '本机组件', '后台服务', '主界面'],
-      badges: ['日常启动', '复用本机组件', 'LIVE']
+      title: '正在打开星阙',
+      steps: ['检查程序', '本机组件', '排盘服务', '进入主界面'],
+      footer: '只做检查，不改动你的命盘、事盘和设置。'
     },
     offline: {
       tag: '离线安装',
-      hint: '本次不会联网下载',
       title: '离线安装已完成',
-      copy: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-      sceneTitle: '离线安装已完成',
-      sceneCopy: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-      summarySessionType: '离线安装完成',
-      summaryRuntimeStrategy: '来自离线包的本机组件',
-      summaryBackendMode: '下次启动直接复用',
-      summaryOutcome: '已完成',
-      sessionInline: '离线安装已完成',
-      phases: ['安装检查', '本机组件', '后台服务', '完成'],
-      badges: ['离线安装', '离线包已校验', '已就绪']
+      steps: ['检查程序', '本机组件', '排盘服务', '进入主界面'],
+      footer: '组件都来自离线包，这次不会联网下载。'
     },
     install: {
       tag: '首次准备',
-      hint: '部署本机组件',
-      title: '准备本机组件',
-      copy: '校验离线包 · 写入本机组件 · 启动服务',
-      sceneTitle: '首次准备',
-      sceneCopy: '正在部署排盘所需的本机组件。',
-      summarySessionType: '首次准备',
-      summaryRuntimeStrategy: '部署并校验组件',
-      summaryBackendMode: '部署后启动',
-      summaryOutcome: '进入主界面',
-      sessionInline: '首次准备',
-      phases: ['检查安装', '部署组件', '启动服务', '进入主界面']
+      title: '正在为这台 Mac 准备星阙',
+      steps: ['检查程序', '部署组件', '排盘服务', '进入主界面'],
+      footer: '只准备需要的组件，不会删除你的数据。'
     },
     repair: {
       tag: '组件修复',
-      hint: '重建本机组件',
-      title: '修复本机组件',
-      copy: '清理异常标记 · 重建本机组件 · 保留个人数据',
-      sceneTitle: '本机组件修复',
-      sceneCopy: '只处理损坏或不完整组件。',
-      summarySessionType: '组件修复',
-      summaryRuntimeStrategy: '重建异常组件',
-      summaryBackendMode: '修复后启动',
-      summaryOutcome: '返回主界面',
-      sessionInline: '组件修复',
-      phases: ['检查安装', '修复组件', '启动服务', '进入主界面']
+      title: '正在修复本机组件',
+      steps: ['检查程序', '修复组件', '排盘服务', '进入主界面'],
+      footer: '只替换损坏的部分，命盘、事盘和设置不受影响。'
     },
     update: {
       tag: '版本更新',
-      hint: '下载并重开',
-      title: '更新星阙',
-      copy: '下载 · 校验 · 替换程序 · 重新打开',
-      sceneTitle: '应用更新',
-      sceneCopy: '按更新清单替换程序与组件。',
-      summarySessionType: '版本更新',
-      summaryRuntimeStrategy: '按更新清单校验',
-      summaryBackendMode: '替换后重开',
-      summaryOutcome: '进入新版本',
-      sessionInline: '版本更新',
-      phases: ['准备更新', '下载资产', '替换应用', '重开星阙']
+      title: '正在更新星阙',
+      steps: ['准备更新', '下载部件', '替换应用', '重开星阙'],
+      footer: '校验完成后自动重开，命盘、事盘和设置不受影响。'
     },
     error: {
       tag: '需要处理',
-      hint: '等待恢复动作',
-      title: '启动中断',
-      copy: '查看诊断 · 保留日志 · 执行恢复',
-      sceneTitle: '需要处理',
-      sceneCopy: '优先显示可执行恢复动作。',
-      summarySessionType: '流程中断',
-      summaryRuntimeStrategy: '保留现场',
-      summaryBackendMode: '服务未就绪',
-      summaryOutcome: '恢复后重试',
-      sessionInline: '需要处理',
-      phases: ['检查安装', '流程中断', '等待恢复', '等待重试']
+      title: '启动没有完成',
+      steps: ['检查程序', '本机组件', '排盘服务', '进入主界面'],
+      footer: '命盘、事盘、设置和日志都还在。'
     }
   };
 
@@ -310,12 +178,20 @@
     reveal_runtime: '显示本机组件'
   };
 
+  const ASSET_STATE_LABELS = {
+    healthy: '可以复用',
+    outdated: '版本较旧',
+    broken: '损坏或不完整',
+    pending: '待处理',
+    cache_only: '待清理缓存'
+  };
+
   function sourceLabel(source) {
     return (
       {
-        pkg_offline: '当前安装来源：离线安装包',
-        pkg_online: '当前安装来源：在线安装包',
-        dmg_online: '当前安装来源：DMG 安装'
+        pkg_offline: '安装来源：离线安装包',
+        pkg_online: '安装来源：在线安装包',
+        dmg_online: '安装来源：DMG 安装'
       }[source] || ''
     );
   }
@@ -328,625 +204,256 @@
     return match?.[1] || APP_VERSION;
   }
 
-  function toTitleCase(value) {
-    const map = {
-      installed_app: '已安装 App',
-      shared_runtime: '共享本机组件',
-      user_runtime: '当前用户本机组件',
-      pending_marker: '待处理安装标记',
-      cached_runtime_archive: '本机组件缓存',
-      cached_app_update: 'App 更新缓存',
-      healthy: '可复用',
-      outdated: '版本旧',
-      broken: '损坏或不完整',
-      pending: '待处理',
-      cache_only: '待清理缓存'
-    };
-    return map[value] || value;
+  function stepName(step) {
+    const names = (MODE_CONFIG[currentMode] || MODE_CONFIG.launch).steps;
+    return names[Math.max(1, Math.min(4, step)) - 1];
   }
 
-  function modeToLabel(mode) {
-    return (
-      {
-        install: '安装审查',
-        repair: '修复审查',
-        update: '更新审查'
-      }[mode] || '安装审查'
-    );
+  // ── 浑天仪(静态仪器只画一次,进度靠改叠层属性) ──
+  const ARM_C = `${window.HorosaArmillary.VIEW.cx} ${window.HorosaArmillary.VIEW.cy}`;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+  let armArc = null;
+  let armHead = null;
+  let armStop = null;
+  let armOrbit = null;
+  let orbiting = false;
+
+  // 环色从 style.css 的 --arm-rn / --arm-rf 读(远近渐变在引擎里混好,不靠 CSS color-mix)
+  function drawArmillary() {
+    const root = getComputedStyle(document.documentElement);
+    armHost.innerHTML = window.HorosaArmillary.render({
+      uid: 'lx',
+      palette: { rn: root.getPropertyValue('--arm-rn'), rf: root.getPropertyValue('--arm-rf') }
+    });
+    armArc = armHost.querySelector('.lx-arc');
+    armHead = armHost.querySelector('.lx-head');
+    armStop = armHost.querySelector('.lx-stop');
+    armOrbit = armHost.querySelector('.lx-orbit');
+    orbiting = false;
+  }
+  drawArmillary();
+
+  function setArc(pct) {
+    // 等待态只亮一小段(由 setOrbit 带着转);否则亮到当前进度
+    armArc.style.strokeDasharray = progressIsIndeterminate && currentTone !== 'error' ? '20 100' : `${pct} 100`;
+    // 旋转写 SVG 属性(用户坐标 + 圆心),不走 CSS transform:WebKit 在 CSS zoom≠1 时算错 transform-origin
+    const turn = `rotate(${(pct * 3.6).toFixed(2)} ${ARM_C})`;
+    armHead.setAttribute('transform', turn);
+    armStop.setAttribute('transform', turn);
+    document.body.classList.toggle('is-full', pct >= 100 || pct <= 0);
   }
 
-  function fallbackStateForMode(mode) {
-    switch (mode) {
-      case 'install':
-        return {
-          kind: 'launch_ready',
-          badge: '首次准备',
-          title: '部署本机组件',
-          summary: '排盘所需组件将写入本机共享位置。',
-          detail: '完成后启动后台服务与排盘引擎。',
-          recommendation: null,
-          installSource: null
-        };
-      case 'repair':
-        return {
-          kind: 'repair_in_progress',
-          badge: '组件修复',
-          title: '重建异常组件',
-          summary: '保留用户数据与日志。',
-          detail: '只替换损坏或不完整的组件内容。',
-          recommendation: null,
-          installSource: null
-        };
-      case 'update':
-        return {
-          kind: 'update_in_progress',
-          badge: '版本更新',
-          title: '按更新清单更新',
-          summary: '下载、校验、替换、重开。',
-          detail: '用户数据不参与替换。',
-          recommendation: null,
-          installSource: null
-        };
-      case 'offline':
-        return {
-          kind: 'offline_ready',
-          badge: '已就绪',
-          title: '离线安装已完成',
-          summary: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-          detail: '当前步骤：—',
-          recommendation: null,
-          installSource: 'pkg_offline'
-        };
-      default:
-        return {
-          kind: 'launch_checking',
-          badge: '日常启动',
-          title: '正在检查本机环境',
-          summary: '完成后将自动进入主界面，无需手动操作',
-          detail: '当前步骤：检查 程序签名',
-          recommendation: null,
-          installSource: null
-        };
+  // 算不出百分比:外圈一段金光绕圈流动(SMIL,用户坐标);系统设了「减少动态效果」就停在原处
+  function setOrbit(on) {
+    const want = on && !reduceMotion.matches;
+    if (want === orbiting) return;
+    orbiting = want;
+    if (want) armOrbit.beginElement();
+    else armOrbit.endElement();
+  }
+
+  // ── 进度主文 ──
+  function setProgressNumber(value) {
+    // 进度不可测时这里放的是状态词而非数字:「非数字一律原样显示」。
+    if (typeof value === 'string' && !/^-?\d/.test(value)) {
+      progressPct.textContent = value;
+      return;
     }
+    const clamped = Math.max(0, Math.min(100, Number(value) || 0));
+    progressPct.innerHTML = `${Math.round(clamped)}<span class="pct-sign">%</span>`;
   }
 
-  function defaultSupportContentForMode(mode) {
-    switch (mode) {
-      case 'install':
-        return {
-          modeTag: '首次准备',
-          modeHint: '仅在需要时准备本机组件',
-          brandTitle: '正在为这台 Mac 准备 星阙',
-          brandCopy: '首次准备会在程序内安静完成，无需你了解任何内部细节。',
-          sceneTitleText: '首次准备',
-          sceneCopyText: '如果本机缺少所需内容，星阙会自动完成准备、校验与切换。',
-          sessionInlineText: '首次准备',
-          summarySessionTypeText: '首次准备',
-          summaryRuntimeStrategyText: '按需准备并接管本机组件',
-          summaryBackendModeText: '准备完成后自动启动所需服务',
-          summaryOutcomeText: '直接进入主界面',
-          heroBadges: ['首次准备在程序内完成', '只在需要时准备组件', '普通用户无需手工处理'],
-          guards: [
-            ['准备方式', '只有确认需要的内容才会被准备或替换。'],
-            ['安装审查', '先看清这次会处理什么，再决定是否继续。'],
-            ['技术细节', '过程摘要默认收起，避免技术信息抢占主视图。'],
-            ['数据目录', '用户数据与运行日志不会在准备时被删除。']
-          ],
-          footer: '首次准备会尽量贴近标准的 Mac 应用体验，而不是工程安装器。',
-          retry: {
-            title: '重装本机组件',
-            copy: '当组件损坏或准备不完整时，重新准备本机组件',
-            action: 'repair_runtime'
-          }
-        };
-      case 'repair':
-        return {
-          modeTag: '组件修复',
-          modeHint: '保留当前数据，重新整理本机组件',
-          brandTitle: '正在恢复这台 Mac 上的 星阙',
-          brandCopy: '当前流程会优先保留数据和诊断入口，把修复动作集中在 app 内完成。',
-          sceneTitleText: '本机组件修复',
-          sceneCopyText: '修复会先整理已安装内容，再按需替换真正需要重建的部分。',
-          sessionInlineText: '组件修复',
-          summarySessionTypeText: '组件修复',
-          summaryRuntimeStrategyText: '尽量保留可复用内容，仅重建需要修复的部分',
-          summaryBackendModeText: '修复完成后自动启动所需服务',
-          summaryOutcomeText: '完成后返回主界面',
-          heroBadges: ['修复在程序内完成', '日志与诊断入口已保留', '修复后自动回到主界面'],
-          guards: [
-            ['首选动作', '主界面会优先显示下一步建议，而不是直接铺满原始错误。'],
-            ['安装审查', '只有你明确勾选替换的项目才会被处理。'],
-            ['已安装内容', '可随时在 Finder 查看数据目录与本机组件位置。'],
-            ['数据安全', '修复不会主动删除用户数据。']
-          ],
-          footer: '修复流程会优先展示恢复动作，把技术细节放回第二层。',
-          retry: {
-            title: '重装本机组件',
-            copy: '当组件损坏或更新不完整时，重新准备本机组件',
-            action: 'repair_runtime'
-          }
-        };
-      case 'update':
-        return {
-          modeTag: '版本更新',
-          modeHint: '下载、校验并自动重开',
-          brandTitle: '正在更新 星阙',
-          brandCopy: '新版本会先完成下载和校验，再替换应用并自动重开，不需要额外操作。',
-          sceneTitleText: '应用更新',
-          sceneCopyText: '更新过程会尽量保持安静，只在确实需要替换的内容上继续处理。',
-          sessionInlineText: '版本更新',
-          summarySessionTypeText: '版本更新',
-          summaryRuntimeStrategyText: '按清单校验并替换本次更新资产',
-          summaryBackendModeText: '替换成功后自动重开',
-          summaryOutcomeText: '自动进入新版本',
-          heroBadges: ['后台下载与校验', '替换完成后自动重开', '当前数据保持不变'],
-          guards: [
-            ['应用更新', '先替换 `.app`，再回到新的 星阙。'],
-            ['更新审查', '开始下载前先确认这次要替换哪些项目。'],
-            ['技术细节', '完整日志仍然保留，但默认不会压过当前状态。'],
-            ['数据目录', '用户数据与运行日志不会在更新时被删除。']
-          ],
-          footer: '更新流程会更像正式 Mac app：下载、校验、替换和重开都在 app 内完成。',
-          retry: {
-            title: '重装本机组件',
-            copy: '如果更新后本机组件不完整，可重新准备本机组件',
-            action: 'repair_runtime'
-          }
-        };
-      case 'update_review':
-        return {
-          modeTag: '版本更新',
-          modeHint: '先检查，再由你决定是否继续',
-          brandTitle: '已发现可用更新，等待你确认',
-          brandCopy: '这次先只展示更新结果，不会立刻开始下载；只有你明确确认后，才会进入下载、校验和替换流程。',
-          sceneTitleText: '更新待确认',
-          sceneCopyText: '当前版本会保持不动，直到你明确选择继续本次更新。',
-          sessionInlineText: '等待确认更新',
-          summarySessionTypeText: '更新待确认',
-          summaryRuntimeStrategyText: '先比对版本与更新摘要，再由你决定是否开始替换',
-          summaryBackendModeText: '确认之前不会开始下载或重开',
-          summaryOutcomeText: '确认后才进入更新事务',
-          heroBadges: ['先检查结果再决定', '确认前不会开始下载', '当前版本保持不变'],
-          guards: [
-            ['更新入口', '“检查更新”现在默认只是检查，不会直接开始下载。'],
-            ['用户确认', '只有你明确选择继续时，才会进入更新事务。'],
-            ['当前状态', '在你确认之前，当前 app 和本机组件都不会被替换。'],
-            ['后续动作', '一旦确认继续，下载、校验、替换和重开会作为同一笔事务执行。']
-          ],
-          footer: '更新检查已经改成两阶段：先展示结果，再由你手动决定要不要开始更新。',
-          retry: {
-            title: '重新检查更新',
-            copy: '如果你暂缓了本次更新，稍后可以再重新检查',
-            action: 'repair_runtime'
-          }
-        };
-      case 'error':
-        return {
-          modeTag: '需要处理',
-          modeHint: '恢复动作优先，技术细节后置',
-          brandTitle: '星阙 还没有准备完成',
-          brandCopy: '当前流程没有顺利完成。主界面会先告诉你下一步该做什么，再决定是否查看技术细节。',
-          sceneTitleText: '需要处理',
-          sceneCopyText: '主视图优先给出恢复动作，完整日志和原始错误会退到第二层。',
-          sessionInlineText: '需要处理',
-          summarySessionTypeText: '流程中断',
-          summaryRuntimeStrategyText: '保留当前状态，等待你决定下一步',
-          summaryBackendModeText: '后台服务尚未完全就绪',
-          summaryOutcomeText: '处理完成后再重试',
-          heroBadges: ['恢复动作优先', '诊断入口仍然保留', '数据与日志已保留'],
-          guards: [
-            ['首选恢复', '先按推荐动作继续，技术细节可以稍后再看。'],
-            ['诊断中心', '需要排查时再展开完整日志和原始错误。'],
-            ['已安装内容', 'Finder 入口仍然保留，方便你核对当前位置。'],
-            ['数据安全', '当前数据和日志都没有被清掉。']
-          ],
-          footer: '启动页会先展示恢复动作，再把工程细节收回第二层。',
-          retry: {
-            title: '重装本机组件',
-            copy: '如果需要重新准备本机组件，可从这里开始',
-            action: 'repair_runtime'
-          }
-        };
-      default:
-        return {
-          modeTag: '日常启动',
-          modeHint: '复用本机组件',
-          brandTitle: '正在检查本机环境',
-          brandCopy: '完成后将自动进入主界面，无需手动操作',
-          sceneTitleText: '正在检查本机环境',
-          sceneCopyText: '完成后将自动进入主界面，无需手动操作',
-          sessionInlineText: '日常启动',
-          summarySessionTypeText: '日常启动',
-          summaryRuntimeStrategyText: '复用本机组件',
-          summaryBackendModeText: '后台服务待启动',
-          summaryOutcomeText: '待进入主界面',
-          heroBadges: ['日常启动', '复用本机组件', 'LIVE'],
-          guards: [
-            ['程序本体', '签名校验后替换。'],
-            ['本机组件', '损坏或版本不符才重建。'],
-            ['运行日志', '失败时保留。'],
-            ['个人数据', '更新不删除用户数据。']
-          ],
-          footer: '窗口大小会随上次关闭状态恢复。',
-          retry: {
-            title: '重装本机组件',
-            copy: '当组件损坏或更新不完整时，重新准备本机组件',
-            action: 'repair_runtime'
-          }
-        };
-    }
+  // 🔴 进度不可测时的措辞必须分路(2026-08-27 用户实报:离线安装启动本地服务时大字写着
+  // 「接收中」——那一刻什么都没在接收,该词只在联网下载路径成立)。
+  //   下载路径(安装/更新/修复)→ 接收中
+  //   本机路径(离线/普通启动)→ 请稍候(此时在等本地服务就绪)
+  function indeterminateLabel() {
+    return (currentMode === 'install' || currentMode === 'update' || currentMode === 'repair')
+      ? '接收中'
+      : '请稍候';
+  }
+  function indeterminateWhy() {
+    return indeterminateLabel() === '接收中'
+      ? '这一步算不出百分比，收完会自动继续。'
+      : '这一步算不出百分比，好了会自动进入。';
+  }
+  // 读屏用的完整说法(#phaseLabel 是 visually-hidden,只给辅助技术)
+  function indeterminateA11yLabel() {
+    return indeterminateLabel() === '接收中' ? '正在接收组件' : '正在启动本机服务';
   }
 
-  function supportContentForPayload(payload) {
-    const modeDefaults = defaultSupportContentForMode(currentMode);
-    switch (payload?.kind) {
-      case 'offline_ready':
-        return {
-          ...modeDefaults,
-          modeTag: '离线安装',
-          modeHint: '离线包已校验',
-          brandTitle: '离线安装已完成',
-          brandCopy: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-          sceneTitleText: '离线安装已完成',
-          sceneCopyText: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-          sessionInlineText: '离线安装已完成',
-          summarySessionTypeText: '离线安装完成',
-          summaryRuntimeStrategyText: '来自离线包的本机组件',
-          summaryBackendModeText: '下次启动直接复用',
-          summaryOutcomeText: '已完成',
-          heroBadges: ['离线安装', '离线包已校验', '已就绪'],
-          guards: [
-            ['程序本体', '签名校验后替换。'],
-            ['本机组件', '离线包组件已校验。'],
-            ['运行日志', '失败时保留。'],
-            ['个人数据', '安装更新不删除用户数据。']
-          ],
-          footer: '离线安装完成后，下次打开会直接复用本机组件并进入主界面。',
-          retry: {
-            title: '重新安装离线包',
-            copy: '用离线包重装一次',
-            action: 'reinstall_offline_package'
-          }
-        };
-      case 'offline_review':
-        return {
-          ...modeDefaults,
-          modeTag: '离线安装',
-          modeHint: '先确认再替换',
-          brandTitle: '请确认这次要替换的内容',
-          brandCopy: '这台 Mac 已经有相关内容；离线路径下只会处理你明确勾选为替换的项目。',
-          sceneTitleText: '离线安装审查',
-          sceneCopyText: '已发现本机已有内容，继续前请先确认这次真正要替换哪些项目。',
-          sessionInlineText: '等待安装审查',
-          summarySessionTypeText: '离线路径审查',
-          summaryRuntimeStrategyText: '尽量复用已可用内容，只替换你勾选的项目',
-          summaryBackendModeText: '确认后再继续后续处理',
-          summaryOutcomeText: '审查完成后自动继续',
-          heroBadges: ['离线安装来源', '先确认再替换', '不会自动联网准备'],
-          guards: [
-            ['安装审查', '只有勾选为“替换”的内容才会被处理。'],
-            ['离线路径', '即使继续审查，也不会自动转成联网准备。'],
-            ['已安装内容', '共享本机组件、当前用户内容和缓存都会先列出来。'],
-            ['恢复入口', '如需彻底重新接管，也可以直接重新安装离线包。']
-          ],
-          footer: '离线路径下的安装审查会优先复用可用内容，不会因为发现旧资产就自动联网。',
-          retry: {
-            title: '重新安装离线包',
-            copy: '如果你想直接重新接管离线路径，可以重新运行离线安装包',
-            action: 'reinstall_offline_package'
-          }
-        };
-      case 'update_review':
-        return {
-          ...defaultSupportContentForMode('update_review')
-        };
-      case 'offline_repair_required':
-        return {
-          ...defaultSupportContentForMode('error'),
-          modeTag: '离线路径修复',
-          modeHint: '首选重新安装离线包',
-          brandTitle: '需要重新安装离线包',
-          brandCopy: '当前共享本机组件不完整。建议直接重新运行离线安装包，而不是转成联网修复。',
-          sceneTitleText: '离线修复',
-          sceneCopyText: '主界面会把恢复动作放在最前面，诊断中心和技术细节保留在第二层。',
-          sessionInlineText: '离线路径需要修复',
-          summarySessionTypeText: '离线路径修复',
-          summaryRuntimeStrategyText: '优先重新接管离线安装已放置的本机组件',
-          summaryBackendModeText: '当前不会转为联网准备',
-          summaryOutcomeText: '重新安装后再进入主界面',
-          heroBadges: ['离线路径需要修复', '首选重新安装离线包', '诊断信息已保留'],
-          guards: [
-            ['首选恢复', '重新安装离线包是最稳妥的恢复方式。'],
-            ['诊断中心', '如需排查，可以再展开日志和原始错误。'],
-            ['已安装内容', 'Finder 入口仍然保留，方便你确认 app 与本机组件位置。'],
-            ['联网策略', '当前不会自动转去联网下载，也不会把在线修复当作首选路径。']
-          ],
-          footer: '离线路径损坏时，启动页会优先引导你重新安装离线包，而不是把你带回工程修复流程。',
-          retry: {
-            title: '重新安装离线包',
-            copy: '重新运行离线安装包，重新接管共享本机组件',
-            action: 'reinstall_offline_package'
-          }
-        };
-      default:
-        return modeDefaults;
-    }
+  function setSubtitle(text) {
+    progressSubtitle.textContent = text || '';
   }
 
-  function compactSupportContent(content, payload) {
-    const key = payload?.kind || currentMode;
-    const commonGuards = [
-      ['程序本体', '签名校验后替换。'],
-      ['本机组件', '损坏或版本不符才重建。'],
-      ['运行日志', '失败时保留。'],
-      ['个人数据', '更新不删除用户数据。']
-    ];
-    const variants = {
-      launch: {
-        tone: 'launch',
-        modeTag: '日常启动',
-        modeHint: '复用本机组件',
-        brandTitle: '检查本机环境',
-        brandCopy: '完成后自动进入主界面',
-        sceneTitleText: '正在检查本机环境',
-        sceneCopyText: '完成后将自动进入主界面，无需手动操作',
-        sessionInlineText: '日常启动',
-        summarySessionTypeText: '日常启动',
-        summaryRuntimeStrategyText: '复用本机组件',
-        summaryThirdLabelText: '预计',
-        summaryBackendModeText: '~ 4s',
-        summaryOutcomeText: '待进入主界面',
-        heroBadges: ['日常启动', '复用本机组件', 'LIVE'],
-        statusLabel: '进行中',
-        progressPrefix: '当前步骤',
-        progressEmphasis: '检查 程序签名',
-        progressSuffix: '',
-        primaryCtaLabel: '进入主界面',
-        guards: commonGuards,
-        footer: '窗口大小会随上次关闭状态恢复。',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      launch_ready: {
-        tone: 'ready',
-        modeTag: '日常启动',
-        modeHint: '复用本机组件',
-        brandTitle: '已完成启动检查',
-        brandCopy: '正在进入主界面。',
-        sceneTitleText: '已完成启动检查',
-        sceneCopyText: 'App、本机组件和后台服务均已完成检查。',
-        sessionInlineText: '日常启动',
-        summarySessionTypeText: '日常启动',
-        summaryRuntimeStrategyText: '复用本机组件',
-        summaryThirdLabelText: '结果',
-        summaryBackendModeText: '已就绪',
-        summaryOutcomeText: '准备进入主界面',
-        heroBadges: ['日常启动', '复用本机组件', '已就绪'],
-        statusLabel: '已就绪',
-        progressPrefix: '启动检查已完成',
-        progressEmphasis: '正在进入主界面',
-        progressSuffix: '',
-        primaryCtaLabel: '进入主界面',
-        guards: commonGuards,
-        footer: '窗口大小会随上次关闭状态恢复。',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      install: {
-        modeTag: '首次准备',
-        modeHint: '部署本机组件',
-        brandTitle: '准备本机组件',
-        brandCopy: '校验离线包 · 写入共享 runtime · 启动服务',
-        sceneTitleText: '首次准备',
-        sceneCopyText: '部署 runtime、jar、python。',
-        sessionInlineText: '首次准备',
-        summarySessionTypeText: '首次准备',
-        summaryRuntimeStrategyText: '部署并校验 runtime',
-        summaryBackendModeText: '部署后启动',
-        summaryOutcomeText: '进入主界面',
-        heroBadges: ['离线包', '共享组件', '无需命令行'],
-        guards: commonGuards,
-        footer: '离线包内置 runtime，安装后可无网启动。',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      repair: {
-        modeTag: '组件修复',
-        modeHint: '重建 runtime',
-        brandTitle: '修复本机组件',
-        brandCopy: '清理异常标记 · 重建 runtime · 保留数据',
-        sceneTitleText: '组件修复',
-        sceneCopyText: '只处理损坏或不完整组件。',
-        sessionInlineText: '组件修复',
-        summarySessionTypeText: '组件修复',
-        summaryRuntimeStrategyText: '重建异常组件',
-        summaryBackendModeText: '修复后启动',
-        summaryOutcomeText: '返回主界面',
-        heroBadges: ['修复', '保留数据', '保留日志'],
-        guards: commonGuards,
-        footer: '修复不删除用户数据。',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      update: {
-        modeTag: '版本更新',
-        modeHint: '下载并重开',
-        brandTitle: '更新星阙',
-        brandCopy: '下载 · 校验 · 替换程序 · 重新打开',
-        sceneTitleText: '应用更新',
-        sceneCopyText: '按更新清单替换程序与组件。',
-        sessionInlineText: '版本更新',
-        summarySessionTypeText: '版本更新',
-        summaryRuntimeStrategyText: '按更新清单校验',
-        summaryBackendModeText: '替换后重开',
-        summaryOutcomeText: '进入新版本',
-        heroBadges: ['更新清单', '签名校验', '重新启动'],
-        guards: commonGuards,
-        footer: '更新只替换清单资产。',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      error: {
-        tone: 'error',
-        modeTag: '需要处理',
-        modeHint: '需要重建',
-        brandTitle: '组件校验未通过',
-        brandCopy: '本机组件损坏或不完整，重建一次即可恢复，个人数据不受影响',
-        sceneTitleText: '需要处理',
-        sceneCopyText: '优先显示可执行恢复动作。',
-        sessionInlineText: '需要处理',
-        summarySessionTypeText: '日常启动',
-        summaryRuntimeStrategyText: 'Runtime 异常',
-        summaryThirdLabelText: '结果',
-        summaryBackendModeText: '等待修复',
-        summaryOutcomeText: '恢复后重试',
-        heroBadges: ['出错', '本机组件', '未完成'],
-        statusLabel: '未完成',
-        progressPrefix: '本机组件',
-        progressEmphasis: 'runtime jar 哈希不符',
-        progressSuffix: 'pipeline 已暂停',
-        primaryCtaLabel: '重建 Runtime',
-        guards: commonGuards,
-        footer: '日志已保留 · 重建不会影响用户数据',
-        retry: { title: '重装组件', copy: '修复本机组件', action: 'repair_runtime' }
-      },
-      offline_ready: {
-        tone: 'ready',
-        modeTag: '离线安装',
-        modeHint: '未联网',
-        brandTitle: '已就绪',
-        brandCopy: '组件均来自离线包，下次打开直接进入主界面',
-        sceneTitleText: '离线安装已完成',
-        sceneCopyText: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-        sessionInlineText: '离线安装已完成',
-        summarySessionTypeText: '离线安装',
-        summaryRuntimeStrategyText: '复用本机组件',
-        summaryThirdLabelText: '来源',
-        summaryBackendModeText: `pkg ${APP_VERSION}`,
-        summaryOutcomeText: '已完成',
-        heroBadges: ['离线安装', '离线包已校验', '已就绪'],
-        statusLabel: '已就绪',
-        progressPrefix: '离线安装已完成',
-        progressEmphasis: `组件 ${APP_VERSION}`,
-        progressSuffix: '下次打开直接进入',
-        primaryCtaLabel: '进入主界面',
-        guards: commonGuards,
-        footer: '离线安装包已自带全部组件 · 窗口大小会沿用上次关闭时的状态',
-        retry: { title: '重新安装离线包', copy: '用离线包重装一次', action: 'reinstall_offline_package' }
-      },
-      offline_review: {
-        modeTag: '安装审查',
-        modeHint: '先确认再替换',
-        brandTitle: '选择替换项',
-        brandCopy: '逐项选择替换或保留，确认后再开始',
-        sceneTitleText: '离线安装审查',
-        sceneCopyText: '只处理勾选为替换的资产。',
-        sessionInlineText: '等待审查',
-        summarySessionTypeText: '离线审查',
-        summaryRuntimeStrategyText: '保留可复用资产',
-        summaryBackendModeText: '确认后继续',
-        summaryOutcomeText: '按选择执行',
-        heroBadges: ['Review', 'Replace', 'Keep'],
-        guards: commonGuards,
-        footer: '未勾选资产保持不动。',
-        retry: { title: '重新安装离线包', copy: '用离线包重装一次', action: 'reinstall_offline_package' }
-      },
-      offline_repair_required: {
-        tone: 'error',
-        modeTag: '需要处理',
-        modeHint: '需要重建',
-        brandTitle: '组件校验未通过',
-        brandCopy: '本机组件损坏或不完整，重建一次即可恢复，个人数据不受影响',
-        sceneTitleText: '离线修复',
-        sceneCopyText: '首选重新运行离线安装包。',
-        sessionInlineText: '需要修复',
-        summarySessionTypeText: '离线安装',
-        summaryRuntimeStrategyText: 'Runtime 异常',
-        summaryThirdLabelText: '结果',
-        summaryBackendModeText: '等待修复',
-        summaryOutcomeText: '重装后启动',
-        heroBadges: ['离线修复', '本机组件', '未完成'],
-        statusLabel: '未完成',
-        progressPrefix: '本机组件',
-        progressEmphasis: 'runtime jar 哈希不符',
-        progressSuffix: 'pipeline 已暂停',
-        primaryCtaLabel: '重建 Runtime',
-        guards: commonGuards,
-        footer: '日志已保留 · 重建不会影响用户数据',
-        retry: { title: '重新安装离线包', copy: '用离线包重装一次', action: 'reinstall_offline_package' }
-      },
-      update_review: {
-        modeTag: '更新确认',
-        modeHint: '确认后下载',
-        brandTitle: '发现新版本',
-        brandCopy: '已比对更新清单，确认后开始替换',
-        sceneTitleText: '更新待确认',
-        sceneCopyText: '确认前不下载、不替换、不重开。',
-        sessionInlineText: '等待确认',
-        summarySessionTypeText: '更新确认',
-        summaryRuntimeStrategyText: '比对更新清单',
-        summaryBackendModeText: '确认后执行',
-        summaryOutcomeText: '进入更新事务',
-        heroBadges: ['Check only', 'Confirm', 'Update'],
-        guards: commonGuards,
-        footer: '检查更新不再自动替换。',
-        retry: { title: '重新检查更新', copy: '重新比对更新清单', action: 'repair_runtime' }
+  // ── 四步 ──
+  function resolvePhase(pct) {
+    if (pct >= 100) return { step: 4, complete: true };
+    if (pct >= 90) return { step: 4 };
+    if (pct >= 65) return { step: 3 };
+    if (pct >= 25) return { step: 2 };
+    return { step: 1 };
+  }
+
+  function renderSteps(active, { completeAll = false, failedStep = null, pendingStep = null } = {}) {
+    stepItems.forEach((item) => {
+      const step = Number(item.dataset.step || 0);
+      const isFailed = failedStep === step;
+      const isPending = !failedStep && pendingStep === step;
+      const stopAt = failedStep || pendingStep;
+      const isComplete = completeAll || (stopAt ? step < stopAt : step < active);
+      const isActive = !completeAll && !stopAt && step === active;
+      const isHighlight = completeAll && step === 4;
+      item.classList.toggle('is-active', isActive);
+      item.classList.toggle('is-complete', isComplete);
+      item.classList.toggle('is-failed', isFailed);
+      item.classList.toggle('is-pending', isPending);
+      item.classList.toggle('is-highlight', isHighlight);
+      if (isActive || isPending || isFailed) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+      const marker = item.querySelector('.step-marker');
+      if (isComplete || isHighlight) marker.innerHTML = '<svg aria-hidden="true"><use href="#xq-check"></use></svg>';
+      else if (isFailed) marker.textContent = '!';
+      else if (isPending) marker.textContent = '?';
+      else marker.textContent = '';
+      const desc = item.querySelector('.step-desc');
+      if (isComplete || isHighlight) desc.textContent = '已完成';
+      else if (isFailed) desc.textContent = '没有通过';
+      else if (isPending) desc.textContent = '等你确认';
+      else if (isActive) desc.textContent = '进行中';
+      else if (stopAt && step > stopAt) desc.textContent = '未执行';
+      else desc.textContent = '等待';
+    });
+  }
+
+  // ── 模式 / 语气 / 两栏 ──
+  function applyMode(mode) {
+    const nextMode = MODE_CONFIG[mode] ? mode : 'launch';
+    const config = MODE_CONFIG[nextMode];
+    currentMode = nextMode;
+    document.body.dataset.mode = nextMode;
+    heroModeTag.textContent = config.tag;
+    heroTitle.textContent = config.title;
+    footerNote.textContent = config.footer;
+    stepItems.forEach((item, index) => {
+      item.querySelector('.step-name').textContent = config.steps[index];
+    });
+    phaseLabel.textContent = progressIsIndeterminate ? indeterminateA11yLabel() : stepName(activeStep);
+  }
+
+  function applyTone(tone) {
+    currentTone = tone || 'launch';
+    document.body.dataset.launcherTone = currentTone;
+    diagnosticDot.classList.toggle('hidden', currentTone !== 'error');
+    enterMainBtn.classList.toggle('hidden', currentTone !== 'ready');
+  }
+
+  function setPanel(panel) {
+    currentPanel = panel;
+    document.body.dataset.panel = panel;
+    assetReviewPanel.classList.toggle('hidden', panel !== 'review');
+    recoveryPanel.classList.toggle('hidden', panel !== 'error');
+  }
+
+  // ── 出错 ──
+  function repairActionLabel() {
+    return retryActionKind === 'reinstall_offline_package' ? '重新安装离线包' : '重建本机组件';
+  }
+
+  async function runRepairAction() {
+    retryPending = true;
+    try {
+      if (retryActionKind === 'reinstall_offline_package') {
+        await runLauncherAction('reinstall_offline_package');
+      } else {
+        await invoke('trigger_runtime_repair_command');
       }
-    };
-    return { ...content, ...(variants[key] || variants[currentMode] || variants.launch) };
+    } catch (error) {
+      retryPending = false;
+      throw error;
+    }
   }
 
-  function applySupportContent(payload) {
-    const content = compactSupportContent(supportContentForPayload(payload), payload);
-    if (payload?.kind === 'offline_ready') {
-      const runtimeVersion = runtimeVersionForPayload(payload);
-      content.summaryBackendModeText = `pkg ${runtimeVersion}`;
-      content.progressEmphasis = `runtime ${runtimeVersion}`;
-    }
-    const inferredTone =
-      content.tone ||
-      (payload?.kind === 'offline_ready' || payload?.kind === 'launch_ready'
-        ? 'ready'
-        : payload?.kind === 'offline_repair_required' || payload?.recoveryKind || currentMode === 'error'
-          ? 'error'
-          : 'launch');
-    applyLauncherTone(inferredTone);
-    heroModeTag.innerHTML = `<span class="mode-dot mode-dot--live"></span>${escapeHtml(content.modeTag)}`;
-    heroModeHint.textContent = content.modeHint;
-    heroTitle.textContent = content.brandTitle;
-    heroCopy.textContent = content.brandCopy;
-    sceneTitle.textContent = content.sceneTitleText;
-    sceneCopy.textContent = content.sceneCopyText;
-    sessionInline.textContent = content.sessionInlineText;
-    summarySessionType.textContent = content.summarySessionTypeText;
-    summaryRuntimeStrategy.textContent = content.summaryRuntimeStrategyText;
-    summaryThirdLabel.textContent = content.summaryThirdLabelText || '预计';
-    summaryBackendMode.textContent = content.summaryBackendModeText;
-    summaryOutcome.textContent = content.summaryOutcomeText;
-    heroBadgePrimary.textContent = content.heroBadges[0];
-    heroBadgeSecondary.textContent = content.heroBadges[1];
-    if (inferredTone === 'ready') {
-      setStatusPill('ready', content.statusLabel || content.heroBadges[2] || '已就绪');
-    } else if (inferredTone === 'error') {
-      setStatusPill('failed', content.statusLabel || content.heroBadges[2] || '未完成');
-    } else {
-      setStatusPill('live', content.statusLabel || content.heroBadges[2] || '进行中');
-    }
-    setPrimaryCta(inferredTone !== 'launch', content.primaryCtaLabel);
-    if (content.progressPrefix || content.progressEmphasis || content.progressSuffix) {
-      setProgressCopy(content.progressPrefix, content.progressEmphasis, content.progressSuffix);
-    }
-    guardKeyOne.textContent = content.guards[0][0];
-    guardValueOne.textContent = content.guards[0][1];
-    guardKeyTwo.textContent = content.guards[1][0];
-    guardValueTwo.textContent = content.guards[1][1];
-    guardKeyThree.textContent = content.guards[2][0];
-    guardValueThree.textContent = content.guards[2][1];
-    guardKeyFour.textContent = content.guards[3][0];
-    guardValueFour.textContent = content.guards[3][1];
-    footerNote.textContent = content.footer;
-    retryActionTitle.textContent = content.retry.title;
-    retryActionCopy.textContent = content.retry.copy;
-    retryActionKind = content.retry.action;
-    retryBtn.classList.toggle('action-card--secondary', retryActionKind === 'reinstall_offline_package');
-    renderLog();
+  async function runLauncherAction(action) {
+    if (!action) return;
+    await invoke('perform_launcher_action', { action });
   }
 
+  function setText(el, text) {
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+  }
+
+  function showErrorPanel(payload) {
+    currentErrorPayload = payload;
+    retryActionKind = payload.kind === 'offline_repair_required' || payload.primaryAction === 'reinstall_offline_package'
+      ? 'reinstall_offline_package'
+      : 'repair_runtime';
+    const failedStep = payload.kind === 'offline_repair_required' ? 2 : Math.max(1, activeStep);
+    applyTone('error');
+    setPanel('error');
+    retryPending = false;
+    progressIsIndeterminate = false;
+    setOrbit(false);
+    document.body.classList.remove('is-indeterminate');
+    progressTrack.removeAttribute('aria-valuetext');
+    setProgressNumber(currentPct);
+    recoveryBadge.textContent = payload.badge || '需要处理';
+    recoveryTitle.textContent = payload.title || '启动没有完成';
+    recoveryStatus.textContent = `卡在「${stepName(failedStep)}」这一步`;
+    setText(recoverySummary, payload.summary);
+    setText(recoveryDetail, payload.detail);
+    setText(recoveryRecommendation, payload.recommendation);
+    setText(recoveryInstallSource, payload.installSource ? sourceLabel(payload.installSource) : '');
+    // 首选动作:载荷点名的优先;没点名就是重建 / 重装。另一个退为次要按钮,不重复。
+    primaryActionKind = payload.primaryAction || null;
+    primaryCtaLabel.textContent = primaryActionKind ? ACTION_LABELS[primaryActionKind] || '继续处理' : repairActionLabel();
+    const repairIsPrimary = !primaryActionKind || (primaryActionKind === 'reinstall_offline_package' && retryActionKind === 'reinstall_offline_package');
+    recoveryPrimaryBtn.textContent = repairActionLabel();
+    recoveryPrimaryBtn.classList.toggle('hidden', repairIsPrimary);
+    recoverySecondaryActions.innerHTML = '';
+    (payload.secondaryActions || [])
+      .filter((action) => action !== primaryActionKind)
+      .forEach((action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'lx-btn lx-btn--ghost';
+        button.textContent = ACTION_LABELS[action] || action;
+        bindAction(button, () => runLauncherAction(action));
+        recoverySecondaryActions.appendChild(button);
+      });
+    recoveryRawError.textContent = payload.rawError || '没有额外的技术细节。';
+    recoveryDetails.open = false;
+    renderSteps(failedStep, { failedStep });
+    setArc(currentPct);
+    footerNote.textContent = MODE_CONFIG.error.footer;
+    hideNotice();
+    phaseLabel.textContent = `出错：${recoveryTitle.textContent}。${recoveryStatus.textContent}。`;
+    primaryCtaBtn.focus({ preventScroll: true });
+  }
+
+  function hideErrorPanel() {
+    currentErrorPayload = null;
+    primaryActionKind = null;
+    recoverySecondaryActions.innerHTML = '';
+    recoveryRawError.textContent = '没有额外的技术细节。';
+    recoveryDetails.open = false;
+    if (currentPanel === 'error') setPanel(currentReviewPayload ? 'review' : 'none');
+  }
+
+  // 出错之后又开始新的一轮(壳切了模式、发来非出错的状态、要你确认、或你点了重建后进度动了):
+  // 收起出错面板、语气回到进行中,四步与进度从这里重新走。
+  function exitError(mode) {
+    if (currentTone !== 'error') return;
+    hideErrorPanel();
+    applyTone('launch');
+    retryPending = false;
+    applyMode(MODE_CONFIG[mode] && mode !== 'error' ? mode : 'repair');
+    renderSteps(activeStep);
+  }
+
+  // ── 状态载荷 ──
   function preferredModeForState(payload) {
     switch (payload?.kind) {
       case 'offline_ready':
@@ -965,104 +472,37 @@
     }
   }
 
-  function inferLogLevel(message) {
-    const text = String(message || '').toLowerCase();
-    if (/错误|失败|未通过|不符|损坏|error|failed|mismatch|invalid/.test(text)) return 'error';
-    if (/警告|warn|偏好读取失败/.test(text)) return 'warn';
-    if (/完成|就绪|通过|ok|ready|成功/.test(text)) return 'ok';
-    return 'info';
-  }
-
-  function normalizeLogEntry(entry) {
-    if (entry && typeof entry === 'object') {
-      return {
-        time: entry.time || nowTime(),
-        level: entry.level || inferLogLevel(entry.message),
-        message: entry.message || ''
-      };
-    }
-    return {
-      time: nowTime(),
-      level: inferLogLevel(entry),
-      message: String(entry || '')
-    };
-  }
-
-  function defaultLogEntries() {
-    if (currentTone === 'ready') {
-      return [
-        { time: nowTime(-32), level: 'info', message: '离线包校验通过' },
-        { time: nowTime(-16), level: 'ok', message: '本机组件全部就位' },
-        { time: nowTime(-1), level: 'ok', message: '后台服务启动完成' }
-      ];
-    }
-    if (currentTone === 'error') {
-      return [
-        { time: nowTime(-3), level: 'info', message: '启动页已加载' },
-        { time: nowTime(-1), level: 'info', message: '开始校验本机组件' },
-        { time: nowTime(), level: 'error', message: 'runtime jar 哈希不符' }
-      ];
-    }
-    return [
-      { time: nowTime(-2), level: 'info', message: '启动页已加载' },
-      { time: nowTime(-1), level: 'info', message: '校验 程序签名' },
-      { time: nowTime(), level: 'info', message: '准备检查本机组件' }
-    ];
-  }
-
-  function renderLog() {
-    document.body.classList.toggle('show-full-log', showFullLog);
-    const recordedEntries = lines.map(normalizeLogEntry);
-    const entries =
-      recordedEntries.length >= 3
-        ? recordedEntries
-        : [...defaultLogEntries().slice(0, Math.max(0, 3 - recordedEntries.length)), ...recordedEntries];
-    const visibleEntries = showFullLog ? entries : entries.slice(-8);
-    statusLog.innerHTML = visibleEntries
-      .map((entry) => {
-        const level = entry.level || 'info';
-        return `
-          <div class="log-row ${level === 'error' ? 'log-row--error' : ''}">
-            <span class="log-time">${escapeHtml(entry.time)}</span>
-            <span class="log-level log-level--${escapeHtml(level)}">${escapeHtml(level)}</span>
-            <span class="log-message">${escapeHtml(entry.message)}</span>
-          </div>
-        `;
-      })
-      .join('');
-    statusLog.scrollTop = statusLog.scrollHeight;
-    const hiddenCount = Math.max(0, entries.length - visibleEntries.length);
-    toggleLogBtn.textContent = showFullLog
-      ? currentTone === 'error'
-        ? '收起错误'
-        : '收起详情'
-      : currentTone === 'error'
-        ? '展开错误'
-        : '展开详情';
-    toggleLogBtn.disabled = entries.length <= 8;
-    logSummaryNote.textContent = showFullLog
-      ? '完整日志'
-      : hiddenCount > 0
-        ? `最近 8 条 / 已收起 ${hiddenCount} 条`
-        : `最近 ${visibleEntries.length} 条`;
-  }
-
-  function pushLine(line) {
-    lines.push(normalizeLogEntry(line));
-    while (lines.length > 40) lines.shift();
-    renderLog();
-  }
-
-  function renderBlockingIssues(issues) {
-    if (!issues?.length) {
-      reviewBlocking.classList.add('hidden');
-      reviewBlocking.innerHTML = '';
+  function setLauncherState(payload) {
+    if (!payload) return;
+    currentStatePayload = payload;
+    hasExplicitState = true;
+    const preferredMode = preferredModeForState(payload);
+    if (payload.kind === 'offline_repair_required' || payload.recoveryKind) {
+      applyMode('error');
+      showErrorPanel(payload);
       return;
     }
-    reviewBlocking.classList.remove('hidden');
-    reviewBlocking.innerHTML = issues
-      .map((issue) => `<div class="review-blocking-item">${issue}</div>`)
-      .join('');
+    exitError(preferredMode || 'launch');
+    if (preferredMode) applyMode(preferredMode);
+    // 离线来源每次启动都会先报一次「离线组件已就位」,随后才启动服务 —— 这只是一条信息,
+    // 不是「可以进主界面了」:不亮进入按钮、不把进度拉满(真就绪只经 __horosaReady)。
+    if (payload.kind === 'offline_ready') {
+      setSubtitle(`本机组件 ${runtimeVersionForPayload(payload)} 来自离线包，这次不会联网下载。`);
+      return;
+    }
+    if (payload.kind === 'launch_ready') {
+      applyTone('ready');
+      heroTitle.textContent = '已准备好';
+      setProgress(100, payload.currentStep || '正在进入主界面');
+      return;
+    }
+    if (currentTone !== 'ready') applyTone('launch');
+  }
+
+  // ── 替换前确认 ──
+  function renderBlockingIssues(issues) {
+    reviewBlocking.innerHTML = (issues || []).map((issue) => `<div>${escapeHtml(issue)}</div>`).join('');
+    reviewBlocking.classList.toggle('hidden', !issues?.length);
   }
 
   function collectReviewDecisions() {
@@ -1072,288 +512,153 @@
     }, {});
   }
 
-  function renderReviewItems(payload) {
-    reviewItems.innerHTML = '';
-    payload.items.forEach((item) => {
-      const row = document.createElement('label');
-      row.className = 'review-item';
-      const selected = (currentReviewDecisions[item.kind] || payload.defaultSelections[item.kind]) === 'replace';
-      row.innerHTML = `
-        <div class="review-item-main">
-          <div class="review-item-topline">
-            <div class="review-item-title">${item.label}</div>
-            <div class="review-item-badges">
-              <span class="review-badge review-badge--state">${toTitleCase(item.state)}</span>
-              ${item.replaceRecommended ? '<span class="review-badge review-badge--accent">推荐替换</span>' : '<span class="review-badge">建议保留</span>'}
-              ${item.requiresAdmin ? '<span class="review-badge">需要管理员</span>' : ''}
-            </div>
-          </div>
-          <div class="review-item-copy">${item.details}</div>
-          <pre class="review-item-path">${item.path}</pre>
-        </div>
-        <div class="review-item-choice">
-          <span>替换</span>
-          <input type="checkbox" data-review-kind="${item.kind}" ${selected ? 'checked' : ''} />
-        </div>
-      `;
-      reviewItems.appendChild(row);
-    });
-    reviewItems.querySelectorAll('[data-review-kind]').forEach((input) => {
-      input.addEventListener('change', () => {
-        currentReviewDecisions = collectReviewDecisions();
-      });
-    });
+  function syncReviewChoice() {
     currentReviewDecisions = collectReviewDecisions();
-  }
-
-  function hideRecoveryPanel() {
-    currentErrorPayload = null;
-    recoveryPanel.classList.add('hidden');
-    delete recoveryPanel.dataset.stateKind;
-    recoveryPrimaryBtn.classList.add('hidden');
-    recoverySecondaryActions.innerHTML = '';
-    recoveryRecommendation.classList.add('hidden');
-    recoveryInstallSource.classList.add('hidden');
-    recoveryRawError.textContent = '当前没有额外技术细节。';
-    recoveryDetails.open = false;
-  }
-
-  function renderStatePanel(payload, { explicit = false } = {}) {
-    currentStatePayload = payload;
-    hasExplicitState = explicit;
-    statePanel.classList.remove('hidden');
-    statePanel.dataset.stateKind = payload.kind || '';
-    stateBadge.textContent = payload.badge || MODE_CONFIG[currentMode]?.tag || '状态';
-    stateTitle.textContent = payload.title || '这台 Mac 会在准备完成后自动进入主界面';
-    stateSummary.textContent = payload.summary || '';
-    stateDetail.textContent = payload.detail || '';
-    if (payload.installSource) {
-      stateInstallSource.textContent = sourceLabel(payload.installSource);
-      stateInstallSource.classList.remove('hidden');
-    } else {
-      stateInstallSource.classList.add('hidden');
-      stateInstallSource.textContent = '';
-    }
-    if (payload.recommendation) {
-      stateRecommendation.textContent = payload.recommendation;
-      stateRecommendation.classList.remove('hidden');
-    } else {
-      stateRecommendation.classList.add('hidden');
-      stateRecommendation.textContent = '';
-    }
-  }
-
-  async function runLauncherAction(action) {
-    if (!action) return;
-    await invoke('perform_launcher_action', { action });
-  }
-
-  function renderRecoveryPanel(payload) {
-    currentErrorPayload = payload;
-    recoveryPanel.classList.remove('hidden');
-    recoveryPanel.dataset.stateKind = payload.kind || '';
-    recoveryBadge.textContent = payload.badge || '需要处理';
-    recoveryTitle.textContent = payload.title || '这次准备没有按预期完成';
-    recoverySummary.textContent = payload.summary || '';
-    recoveryDetail.textContent = payload.detail || '';
-    if (payload.installSource) {
-      recoveryInstallSource.textContent = sourceLabel(payload.installSource);
-      recoveryInstallSource.classList.remove('hidden');
-    } else {
-      recoveryInstallSource.classList.add('hidden');
-      recoveryInstallSource.textContent = '';
-    }
-    if (payload.recommendation) {
-      recoveryRecommendation.textContent = payload.recommendation;
-      recoveryRecommendation.classList.remove('hidden');
-    } else {
-      recoveryRecommendation.classList.add('hidden');
-      recoveryRecommendation.textContent = '';
-    }
-    if (payload.primaryAction) {
-      recoveryPrimaryBtn.textContent = ACTION_LABELS[payload.primaryAction] || '继续处理';
-      recoveryPrimaryBtn.classList.remove('hidden');
-      recoveryPrimaryBtn.onclick = () => runLauncherAction(payload.primaryAction);
-    } else {
-      recoveryPrimaryBtn.classList.add('hidden');
-      recoveryPrimaryBtn.onclick = null;
-    }
-    recoverySecondaryActions.innerHTML = '';
-    (payload.secondaryActions || []).forEach((action) => {
-      const button = document.createElement('button');
-      button.className = 'toolbar-button toolbar-button--ghost';
-      button.textContent = ACTION_LABELS[action] || action;
-      button.addEventListener('click', () => {
-        runLauncherAction(action);
-      });
-      recoverySecondaryActions.appendChild(button);
+    const items = currentReviewPayload?.items || [];
+    let replaceCount = 0;
+    let needsAdmin = false;
+    reviewItems.querySelectorAll('[data-review-kind]').forEach((input) => {
+      const row = input.closest('.review-item');
+      row.classList.toggle('is-on', input.checked);
+      row.querySelector('.rv-act').textContent = input.checked ? '替换' : '保留';
+      if (input.checked) {
+        replaceCount += 1;
+        const item = items.find((it) => it.kind === input.dataset.reviewKind);
+        if (item?.requiresAdmin) needsAdmin = true;
+      }
     });
-    recoveryRawError.textContent = payload.rawError || '当前没有额外技术细节。';
+    reviewAdminNote.classList.toggle('hidden', !needsAdmin);
+    if (currentReviewPayload?.mode === 'update') {
+      reviewContinueBtn.textContent = '开始更新';
+    } else {
+      reviewContinueBtn.textContent = replaceCount > 0 ? `替换 ${replaceCount} 项并继续` : '全部保留并继续';
+    }
   }
 
-  function setLauncherState(payload) {
-    if (!payload) {
-      const fallback = fallbackStateForMode(currentMode);
-      renderStatePanel(fallback, { explicit: false });
-      applySupportContent(fallback);
-      return;
-    }
-    if (payload.kind === 'offline_ready') {
-      payload = {
-        ...payload,
-        badge: '已就绪',
-        title: '离线安装已完成',
-        summary: '本次未联网，所有组件来自离线包；下次打开将直接进入主界面',
-        detail: '当前步骤：—',
-        recommendation: null,
-        installSource: payload.installSource || 'pkg_offline'
-      };
-    }
-    const preferredMode = preferredModeForState(payload);
-    if (preferredMode) {
-      const previousExplicit = hasExplicitState;
-      hasExplicitState = false;
-      applyMode(preferredMode);
-      hasExplicitState = previousExplicit;
-    }
-    currentStatePayload = payload;
-    if (payload.kind === 'offline_repair_required' || payload.recoveryKind) {
-      applyMode('error');
-      renderStatePanel(payload, { explicit: true });
-      currentErrorPayload = payload;
-      hideRecoveryPanel();
-      applySupportContent(payload);
-      setProgress(26, payload.rawError || payload.detail || 'runtime jar 哈希不符');
-      return;
-    }
-    hideRecoveryPanel();
-    renderStatePanel(payload, { explicit: true });
-    applySupportContent(payload);
-    if (payload.kind === 'offline_ready') {
-      setProgress(100, '—');
-    } else if (payload.kind === 'launch_ready') {
-      setProgress(100, payload.currentStep || '准备进入主界面');
-    }
+  function renderReviewItems(payload) {
+    reviewItems.innerHTML = (payload.items || [])
+      .map((item) => {
+        const selected = (currentReviewDecisions[item.kind] || payload.defaultSelections?.[item.kind]) === 'replace';
+        const stateTag = ASSET_STATE_LABELS[item.state] || item.state;
+        const tags = [
+          `<span class="rv-tag${item.state === 'healthy' ? ' rv-tag--good' : item.state === 'outdated' || item.state === 'broken' ? ' rv-tag--warn' : ''}">${escapeHtml(stateTag)}</span>`,
+          item.replaceRecommended ? '<span class="rv-tag rv-tag--good">建议替换</span>' : '<span class="rv-tag">建议保留</span>',
+          item.requiresAdmin ? '<span class="rv-tag">需要管理员权限</span>' : ''
+        ].join('');
+        return `<label class="review-item">
+          <input class="rv-cb" type="checkbox" data-review-kind="${escapeHtml(item.kind)}" ${selected ? 'checked' : ''} />
+          <span class="rv-box" aria-hidden="true"><svg><use href="#xq-check"></use></svg></span>
+          <span class="rv-main">
+            <span class="rv-name">${escapeHtml(item.label)}<span class="rv-act"></span></span>
+            <span class="rv-meta">${escapeHtml(item.details)}</span>
+            <span class="rv-path">${escapeHtml(item.path)}</span>
+            <span class="rv-tags">${tags}</span>
+          </span>
+        </label>`;
+      })
+      .join('');
+    reviewItems.querySelectorAll('[data-review-kind]').forEach((input) => {
+      input.addEventListener('change', syncReviewChoice);
+    });
+    syncReviewChoice();
   }
 
   function presentReview(payload) {
+    const mode = payload.mode === 'update' ? 'update' : payload.mode === 'repair' ? 'repair' : 'install';
+    exitError(mode);
     currentReviewPayload = payload;
     currentReviewDecisions = { ...(payload.defaultSelections || {}) };
-    assetReviewPanel.classList.remove('hidden');
-    reviewIntro.textContent = `${modeToLabel(payload.mode)}已就绪。勾选你想替换的资产，未勾选的内容会尽量保留。`;
-    reviewCancelBtn.textContent = payload.mode === 'update' ? '稍后再说' : '取消';
-    reviewContinueBtn.textContent = payload.mode === 'update' ? '开始更新' : '继续';
+    applyMode(mode);
+    reviewKicker.textContent = mode === 'update' ? '更新前确认' : mode === 'repair' ? '修复前确认' : '替换前确认';
+    // 取消 = 这一轮停下(壳层会报「已取消本次…」),不是「保留并继续」:如实写
+    reviewIntro.textContent = '勾选要替换的项目，没勾选的原样保留。点「取消」就停在这里，什么都不会改动。';
+    reviewCancelBtn.textContent = '取消';
     renderBlockingIssues(payload.blockingIssues || []);
     renderReviewItems(payload);
-    applyMode(payload.mode);
-    setProgress(12, `等待你确认${modeToLabel(payload.mode)}`);
-    pushLine(`已打开${modeToLabel(payload.mode)}，等待你确认要替换的资产。`);
+    setPanel('review');
+    renderSteps(activeStep, { pendingStep: mode === 'update' ? 1 : 2 });
+    setArc(currentPct);
+    pushLine('已打开替换前确认，等你选择要替换的项目。');
+    phaseLabel.textContent = '停在这里，等你确认要替换的项目。';
+    reviewContinueBtn.focus({ preventScroll: true });
   }
 
   function clearReview() {
     currentReviewPayload = null;
     currentReviewDecisions = {};
-    assetReviewPanel.classList.add('hidden');
     reviewItems.innerHTML = '';
-    reviewCancelBtn.textContent = '取消';
-    reviewContinueBtn.textContent = '继续';
     renderBlockingIssues([]);
+    reviewAdminNote.classList.add('hidden');
+    if (currentPanel === 'review') setPanel('none');
+    if (currentTone !== 'error') renderSteps(activeStep);
   }
 
-  function resolvePhase(pct) {
-    const phases = MODE_CONFIG[currentMode]?.phases || MODE_CONFIG.launch.phases;
-    if (pct >= 100) return { step: 4, label: currentMode === 'offline' ? '完成' : '完成', complete: true };
-    if (pct >= 90) return { step: 4, label: phases[3], complete: false };
-    if (pct >= 65) return { step: 3, label: phases[2] };
-    if (pct >= 25) return { step: 2, label: phases[1] };
-    return { step: 1, label: phases[0] };
+  // ── 过程记录 ──
+  function inferLogLevel(message) {
+    const text = String(message || '').toLowerCase();
+    if (/错误|失败|未通过|不符|损坏|error|failed|mismatch|invalid/.test(text)) return 'error';
+    if (/警告|warn|偏好读取失败/.test(text)) return 'warn';
+    if (/完成|就绪|通过|ok|ready|成功/.test(text)) return 'ok';
+    return 'info';
   }
 
-  function renderSteps(activeStep, completeAll = false, failedStep = null) {
-    stepItems.forEach((item) => {
-      const step = Number(item.dataset.step || 0);
-      const isFailed = failedStep === step;
-      const isComplete = completeAll || (!failedStep && step < activeStep) || (failedStep && step < failedStep);
-      const isActive = !completeAll && !failedStep && step === activeStep;
-      const isHighlight = completeAll && step === 4;
-      item.classList.toggle('is-active', isActive);
-      item.classList.toggle('is-complete', isComplete);
-      item.classList.toggle('is-failed', isFailed);
-      item.classList.toggle('is-highlight', isHighlight);
-      const marker = item.querySelector('.step-marker');
-      if (marker) {
-        if (isComplete || isHighlight) {
-          marker.innerHTML = '<svg aria-hidden="true"><use href="#xq-check"></use></svg>';
-        } else if (isFailed) {
-          marker.innerHTML = '<svg aria-hidden="true"><use href="#xq-x"></use></svg>';
-        } else {
-          marker.innerHTML = '';
-        }
-      }
-      const desc = item.querySelector('.step-desc');
-      if (desc) {
-        if (completeAll) {
-          desc.textContent = step === 4 ? 'handoff 就绪' : '已完成';
-        } else if (isFailed) {
-          desc.textContent = 'jar hash mismatch';
-        } else if (isComplete) {
-          desc.textContent = '已完成';
-        } else if (isActive) {
-          desc.textContent = '进行中';
-        } else if (failedStep && step > failedStep) {
-          desc.textContent = '未执行';
-        } else {
-          desc.textContent = '等待';
-        }
-      }
-    });
-  }
+  const LEVEL_LABELS = { info: '进行', ok: '完成', warn: '提醒', error: '出错' };
 
-  function renderMilestones(pct, failedStep = null, completeAll = false) {
-    milestones.forEach((item) => {
-      const step = Number(item.dataset.milestone || 0);
-      const complete = completeAll || (!failedStep && pct >= [0, 33, 66, 100][step - 1]) || (failedStep && step < failedStep);
-      item.classList.toggle('is-complete', complete);
-      item.classList.toggle('is-active', !completeAll && !failedStep && step === resolvePhase(pct).step);
-      item.classList.toggle('is-failed', failedStep === step);
-    });
-    phaseItems.forEach((item) => {
-      const step = Number(item.dataset.phaseStep || 0);
-      const complete = completeAll || (!failedStep && pct >= [0, 33, 66, 100][step - 1]) || (failedStep && step < failedStep);
-      item.classList.toggle('is-complete', complete);
-      item.classList.toggle('is-active', !completeAll && !failedStep && step === resolvePhase(pct).step);
-      item.classList.toggle('is-failed', failedStep === step);
-    });
-  }
-
-  function applyMode(mode) {
-    const nextMode = MODE_CONFIG[mode] ? mode : 'launch';
-    const config = MODE_CONFIG[nextMode];
-    currentMode = nextMode;
-    document.body.dataset.mode = nextMode;
-    heroModeTag.textContent = config.tag;
-    heroModeHint.textContent = config.hint;
-    heroTitle.textContent = config.title;
-    heroCopy.textContent = config.copy;
-    sceneTitle.textContent = config.sceneTitle;
-    sceneCopy.textContent = config.sceneCopy;
-    summarySessionType.textContent = config.summarySessionType;
-    summaryRuntimeStrategy.textContent = config.summaryRuntimeStrategy;
-    summaryBackendMode.textContent = config.summaryBackendMode;
-    summaryOutcome.textContent = config.summaryOutcome;
-    sessionInline.textContent = config.sessionInline;
-    const currentPct = Number(progressPct.textContent.replace('%', '')) || 0;
-    const phase = resolvePhase(currentPct);
-    phaseLabel.textContent = progressIsIndeterminate
-      ? indeterminateA11yLabel()
-      : phase.label;
-    renderSteps(phase.step, Boolean(phase.complete));
-    applySupportContent(currentStatePayload && hasExplicitState ? currentStatePayload : fallbackStateForMode(nextMode));
-    if (!hasExplicitState) {
-      renderStatePanel(fallbackStateForMode(nextMode), { explicit: false });
+  function normalizeLogEntry(entry) {
+    if (entry && typeof entry === 'object') {
+      return { time: entry.time || nowTime(), level: entry.level || inferLogLevel(entry.message), message: entry.message || '' };
     }
+    return { time: nowTime(), level: inferLogLevel(entry), message: String(entry || '') };
   }
 
+  function renderLog() {
+    statusLog.innerHTML = lines.length
+      ? lines
+          .map((entry) => `<div class="log-row${entry.level === 'error' ? ' log-row--error' : ''}">
+            <span class="log-time">${escapeHtml(entry.time)}</span>
+            <span class="log-level log-level--${escapeHtml(entry.level)}">${escapeHtml(LEVEL_LABELS[entry.level] || entry.level)}</span>
+            <span class="log-message">${escapeHtml(entry.message)}</span>
+          </div>`)
+          .join('')
+      : '<div class="log-row"><span class="log-message">还没有记录。</span></div>';
+    statusLog.scrollTop = statusLog.scrollHeight;
+    logSummaryNote.textContent = lines.length ? `共 ${lines.length} 条` : '';
+  }
+
+  function setLogOpen(open) {
+    showLog = open;
+    logDrawer.classList.toggle('hidden', !open);
+    toggleLogBtn.setAttribute('aria-expanded', String(open));
+    toggleLogLabel.textContent = open ? '收起记录' : '过程记录';
+    if (open) statusLog.scrollTop = statusLog.scrollHeight;
+  }
+
+  function hideNotice() {
+    clearTimeout(noticeTimer);
+    noticeLine.classList.add('hidden');
+    document.body.classList.remove('has-notice');
+  }
+
+  function showNotice(entry) {
+    noticeLine.textContent = entry.message;
+    noticeLine.classList.toggle('lx-notice--error', entry.level === 'error');
+    noticeLine.classList.remove('hidden');
+    document.body.classList.add('has-notice');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(hideNotice, 8000);
+  }
+
+  function pushLine(line, { always = false } = {}) {
+    const entry = normalizeLogEntry(line);
+    lines.push(entry);
+    while (lines.length > 60) lines.shift();
+    renderLog();
+    // 出错面板已经把原因写在右栏,不再重复;其余的失败 / 提醒在底栏亮一行。
+    // always:用户点的按钮自己失败了(如出错面板上的「重建本机组件」)—— 这条右栏里没有,必须亮出来,否则看着像点了没反应
+    if ((entry.level === 'error' || entry.level === 'warn') && (always || currentTone !== 'error')) showNotice(entry);
+  }
+
+  // ── 由状态消息推断模式 ──
   function inferMode(message) {
     const text = String(message || '');
     if (!text) return null;
@@ -1382,44 +687,39 @@
     return null;
   }
 
+  // ── 进度 ──
   function setProgress(pct, text, options = {}) {
     const indeterminate = Boolean(options.indeterminate);
     const numericPct = Number(pct);
-    const basePct = Number(progressPct.textContent.replace('%', '')) || 0;
-    const clamped = Number.isFinite(numericPct)
-      ? Math.max(0, Math.min(100, numericPct))
-      : basePct;
+    const clamped = Number.isFinite(numericPct) ? Math.max(0, Math.min(100, numericPct)) : currentPct;
+    // 出错面板亮着时停在断点不动(重试开始时 __horosaProgress 会先退出出错再进来)
+    if (currentTone === 'error') return;
     const inferredMode = inferMode(text);
     if (inferredMode) applyMode(inferredMode);
+    currentPct = clamped;
     const phase = resolvePhase(clamped);
-    const failedStep = currentTone === 'error' ? 2 : null;
-    // indeterminate=正在等本地服务就绪(心跳每秒刷新此态)。此刻服务尚未真就绪,绝不能把流水线全标完成
-    // 或亮 Ready —— 否则用户看到「全绿+✓Ready+进入主界面」却进不去(真就绪只经 __horosaReady 的
-    // 非 indeterminate setProgress(100) 路径)。故 indeterminate 时强制「进行中」展示。
+    // indeterminate = 正在等本地服务就绪(心跳每秒刷新此态)。此刻服务尚未真就绪,绝不能把四步全标完成
+    // 或亮「进入主界面」—— 真就绪只经 __horosaReady 的非 indeterminate setProgress(100) 路径。
     const completeAll = !indeterminate && (currentTone === 'ready' || Boolean(phase.complete));
-    if (indeterminate && currentTone !== 'error') {
-      setStatusPill('live', '启动中');
-    }
     progressIsIndeterminate = indeterminate;
+    document.body.classList.toggle('is-indeterminate', indeterminate);
+    setOrbit(indeterminate);
     progressTrack.classList.toggle('is-indeterminate', indeterminate);
-    progressFill.style.width = indeterminate ? '38%' : `${clamped}%`;
+    progressFill.style.width = `${clamped}%`;
+    progressTrack.setAttribute('aria-valuenow', String(Math.round(clamped)));
+    if (indeterminate) progressTrack.setAttribute('aria-valuetext', indeterminateA11yLabel());
+    else progressTrack.removeAttribute('aria-valuetext');
     setProgressNumber(indeterminate ? indeterminateLabel() : clamped);
-    phaseLabel.textContent = indeterminate ? indeterminateA11yLabel() : phase.label;
-    renderSteps(failedStep || phase.step, completeAll, failedStep);
-    renderMilestones(clamped, failedStep, completeAll);
-    if (currentTone === 'ready' && clamped >= 100) {
-      const runtimeVersion = runtimeVersionForPayload(currentStatePayload);
-      setProgressCopy('离线安装已完成', currentMode === 'offline' ? `runtime ${runtimeVersion}` : text || '准备进入主界面', currentMode === 'offline' ? '下次打开直接进入' : '');
-    } else if (currentTone === 'error') {
-      const message = text && text !== '这次准备没有按预期完成' ? text : 'runtime jar 哈希不符';
-      setProgressCopy('本机组件', message, 'pipeline 已暂停');
-    } else if (text) {
-      progressText.textContent = text;
-      setProgressCopy('当前步骤', text, '');
-    } else if (!indeterminate && clamped >= 100 && currentMode === 'offline') {
-      const runtimeVersion = runtimeVersionForPayload(currentStatePayload);
-      setProgressCopy('离线安装已完成', `runtime ${runtimeVersion}`, '下次打开直接进入');
+    setArc(clamped);
+    activeStep = phase.step;
+    phaseLabel.textContent = indeterminate ? indeterminateA11yLabel() : stepName(phase.step);
+    if (currentPanel === 'review') {
+      renderSteps(activeStep, { pendingStep: currentReviewPayload?.mode === 'update' ? 1 : 2 });
+    } else {
+      renderSteps(activeStep, { completeAll });
     }
+    const message = text && text !== '—' ? text : '';
+    setSubtitle(indeterminate ? [message, indeterminateWhy()].filter(Boolean).join('\n') : message);
   }
 
   function bindAction(button, handler) {
@@ -1427,7 +727,7 @@
       try {
         await handler();
       } catch (error) {
-        pushLine(`操作失败：${window.HorosaShellErrors ? window.HorosaShellErrors.plain(error) : error.message || error}`);
+        pushLine({ level: 'error', message: `操作失败：${window.HorosaShellErrors ? window.HorosaShellErrors.plain(error) : error.message || error}` }, { always: true });
       }
     });
   }
@@ -1435,10 +735,7 @@
   async function bootstrapPreferences() {
     try {
       const payload = await invoke('load_preferences_payload');
-      document.body.classList.toggle(
-        'compact-layout',
-        Boolean(payload?.preferences?.compactLauncherLayout)
-      );
+      document.body.classList.toggle('compact-layout', Boolean(payload?.preferences?.compactLauncherLayout));
     } catch (error) {
       if (window.HorosaShellBridge.available()) {
         pushLine({ level: 'warn', message: '无法读取偏好设置，继续使用默认布局。' });
@@ -1446,7 +743,12 @@
     }
   }
 
+  // ── 壳层调用的入口(名字与参数是壳 ↔ 页面的合同,不能改) ──
   window.__horosaMode = function (mode) {
+    if (currentTone === 'error' && mode !== 'error') {
+      exitError(mode);
+      return;
+    }
     applyMode(mode);
   };
 
@@ -1455,12 +757,15 @@
   };
 
   window.__horosaStatus = function (message) {
-    const inferredMode = inferMode(message);
-    if (inferredMode) applyMode(inferredMode);
+    if (currentTone !== 'error') {
+      const inferredMode = inferMode(message);
+      if (inferredMode) applyMode(inferredMode);
+    }
     pushLine(message);
   };
 
   window.__horosaProgress = function (pct, message, indeterminate) {
+    if (currentTone === 'error' && retryPending) exitError(inferMode(message) || 'repair');
     setProgress(pct, message, { indeterminate: Boolean(indeterminate) });
     if (message) pushLine(message);
   };
@@ -1470,10 +775,10 @@
       typeof payload === 'string'
         ? {
             badge: '需要处理',
-            title: '这次准备没有按预期完成',
-            summary: '星阙 还没有准备好，但当前数据和诊断入口都已经保留。',
-            detail: '你可以先查看诊断信息，必要时再重新准备本机组件。',
-            recommendation: '完整错误已经放到技术细节里，避免直接打断当前恢复流程。',
+            title: '这次启动没有完成',
+            summary: '星阙还没有准备好，你的数据和诊断记录都还在。',
+            detail: '',
+            recommendation: '先打开诊断中心看看；需要时再重建本机组件。',
             recoveryKind: 'generic_failure',
             primaryAction: 'open_diagnostics',
             secondaryActions: ['reveal_data', 'reveal_runtime'],
@@ -1489,24 +794,14 @@
   };
 
   window.__horosaReady = function (url) {
-    currentErrorPayload = null;
-    hideRecoveryPanel();
+    hideErrorPanel();
     currentStatePayload = null;
     hasExplicitState = false;
     applyMode('launch');
-    setProgress(100, '准备进入主界面');
-    const readyPayload = {
-      kind: 'launch_ready',
-      badge: '已就绪',
-      title: '已准备进入主界面',
-      summary: 'App、本机组件和后台服务均已完成检查。',
-      detail: '正在切换到主界面。',
-      recommendation: null,
-      installSource: null
-    };
-    renderStatePanel(readyPayload, { explicit: false });
-    applySupportContent(readyPayload);
-    pushLine('星阙 已准备完成，正在进入主界面…');
+    applyTone('ready');
+    heroTitle.textContent = '已准备好';
+    setProgress(100, '正在进入主界面');
+    pushLine('星阙已准备完成，正在进入主界面…');
     setTimeout(() => {
       window.location.replace(url);
     }, 450);
@@ -1553,32 +848,31 @@
   }
 
   bindAction(openPreferencesBtn, () => invoke('open_preferences_window_command'));
-  bindAction(openDiagnosticsBtn, () => invoke('open_diagnostics_window_command'));
   bindAction(openDataBtn, () => invoke('reveal_special_path', { kind: 'data' }));
   bindAction(openRuntimeBtn, () => invoke('reveal_special_path', { kind: 'runtime' }));
-  bindAction(primaryCtaBtn, () => {
-    if (currentTone === 'error') {
-      if (retryActionKind === 'reinstall_offline_package') {
-        return runLauncherAction('reinstall_offline_package');
-      }
-      return invoke('trigger_runtime_repair_command');
-    }
+  bindAction(openDiagnosticsBtn, () => invoke('open_diagnostics_window_command'));
+  bindAction(enterMainBtn, () => {
     if (window.__horosaPendingReadyUrl) {
       window.location.replace(window.__horosaPendingReadyUrl);
       return Promise.resolve();
     }
-    pushLine({ level: 'ok', message: '主界面切换已就绪' });
+    pushLine({ level: 'ok', message: '主界面马上就好' });
     return Promise.resolve();
   });
-  bindAction(retryBtn, () => {
-    if (retryActionKind === 'reinstall_offline_package') {
-      return runLauncherAction('reinstall_offline_package');
-    }
-    return invoke('trigger_runtime_repair_command');
+  bindAction(primaryCtaBtn, () => {
+    if (!primaryActionKind) return runRepairAction();
+    if (primaryActionKind === 'reinstall_offline_package') retryPending = true;
+    return runLauncherAction(primaryActionKind);
   });
+  bindAction(recoveryPrimaryBtn, () => runRepairAction());
   bindAction(toggleLogBtn, async () => {
-    showFullLog = !showFullLog;
-    renderLog();
+    setLogOpen(!showLog);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && showLog) {
+      setLogOpen(false);
+      toggleLogBtn.focus();
+    }
   });
   bindAction(reviewCancelBtn, () =>
     invoke('commit_asset_review', {
@@ -1600,12 +894,27 @@
     });
     renderBlockingIssues(result?.blockingIssues || []);
     if (result?.allowed) {
-      pushLine('安装审查已确认，正在继续执行。');
+      pushLine('已确认要替换的项目，继续执行。');
     }
   });
 
+  darkScheme.addEventListener('change', () => {
+    drawArmillary();
+    setArc(currentPct);
+    setOrbit(progressIsIndeterminate && currentTone !== 'error');
+  });
+  reduceMotion.addEventListener('change', () => {
+    if (orbiting) {
+      armOrbit.endElement();
+      orbiting = false;
+    }
+    setOrbit(progressIsIndeterminate && currentTone !== 'error');
+  });
+
   applyMode('launch');
-  setProgress(8, '检查 程序签名');
+  applyTone('launch');
+  setPanel('none');
+  setProgress(8, '检查程序签名');
   renderLog();
   bootstrapPreferences();
   replayPendingState();

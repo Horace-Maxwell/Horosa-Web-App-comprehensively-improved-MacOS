@@ -202,7 +202,10 @@ rm -f "${STAGE_BOOT_JAR}"
 # 逃生阀:HOROSA_SKIP_CDS_PRESEED=1。
 if [ "${HOROSA_SKIP_CDS_PRESEED:-0}" != "1" ]; then
   STAGE_JAVA="${STAGE_ROOT}/runtime/mac/java/bin/java"
-  CDS_TRAIN_PORT=39993
+  # 训练口:多条打包流水线(各自的检出)可同时跑 —— 固定口会让后起的一条绑不上、心跳却打到另一条的训练进程上,
+  #   最后静默产不出 .jsa(包里少了预置档)。改为经 port_claim 原子占一个空口(首选 39993),收尾放掉。
+  CDS_TRAIN_PORT="$(/usr/bin/python3 "${INSTALLER_ROOT}/scripts/port_claim.py" claim 39993 40092 --owner "$$" 2>/dev/null || true)"
+  [ -n "${CDS_TRAIN_PORT}" ] || CDS_TRAIN_PORT=39993
   if [ -x "${STAGE_JAVA}" ] && [ -s "${STAGE_ROOT}/runtime/mac/java/lib/server/classes.jsa" ]; then
     echo "cds preseed: training dynamic archive (~40s)…"
     CDS_TMP_JSA="${STAGE_BOOT_EXPLODED}/.app-cds.jsa.train.$$"
@@ -232,6 +235,7 @@ if [ "${HOROSA_SKIP_CDS_PRESEED:-0}" != "1" ]; then
       CDS_WAITED=$((CDS_WAITED + 1)); sleep 1
     done
     wait "${CDS_TRAIN_PID}" 2>/dev/null || true
+    /usr/bin/python3 "${INSTALLER_ROOT}/scripts/port_claim.py" release --owner "$$" >/dev/null 2>&1 || true
     if [ -s "${CDS_TMP_JSA}" ]; then
       mv -f "${CDS_TMP_JSA}" "${STAGE_BOOT_EXPLODED}/.app-cds.jsa"
       echo "cds preseed ready: $(du -h "${STAGE_BOOT_EXPLODED}/.app-cds.jsa" | cut -f1)"
@@ -341,12 +345,13 @@ PYSCRUB
   _scrub_n=$((_scrub_n + 1))
 done < <(find "${STAGE_ROOT}/runtime/mac/python" -type f \( -path '*/bin/*' \) 2>/dev/null)
 echo "[scrub] console_scripts shebang 脱敏 ${_scrub_n} 个(去构建机绝对路径,改 \$(dirname \$0) 相对定位)"
-# 天象库 sqlite 边车文件(-shm / -wal / -journal)不进包:它们是本机后端打开 WAL 库时留下的运行痕迹,字节随打包机
-#   状态变(xuanshi-data 部件 sha 因此依赖打包机);引擎已改为 immutable=1 只读打开(astrostudy/xuanshi/db.py),不需要它们。
+# 天象库 / 典籍书库 sqlite 边车文件(-shm / -wal / -journal)不进包:它们是本机后端打开 WAL 库时留下的运行痕迹,字节随打包机
+#   状态变(xuanshi-data / dianji-data 部件 sha 因此依赖打包机);两处引擎都是 immutable=1 只读打开(astrostudy/xuanshi/db.py、
+#   astrostudy/dianji/db.py),不需要它们。
 #   实测:不带 -shm 的 WAL 库在不可写目录下 mode=ro 打不开、immutable=1 可打开 —— 两处必须一起改,故引擎侧有 pytest 钉住。
 _side_n=0
-while IFS= read -r -d '' _f; do rm -f "${_f}"; _side_n=$((_side_n+1)); done < <(find "${STAGE_ROOT}/Horosa-Web/astropy/astrostudy/xuanshi/data" \( -name '*.sqlite-shm' -o -name '*.sqlite-wal' -o -name '*.sqlite-journal' \) -type f -print0 2>/dev/null)
-echo "[stage] 剥离天象库 sqlite 边车文件 ${_side_n} 个(-shm / -wal / -journal;只读 immutable 打开不需要它们)"
+while IFS= read -r -d '' _f; do rm -f "${_f}"; _side_n=$((_side_n+1)); done < <(find "${STAGE_ROOT}/Horosa-Web/astropy/astrostudy/xuanshi/data" "${STAGE_ROOT}/Horosa-Web/astropy/astrostudy/dianji/data" \( -name '*.sqlite-shm' -o -name '*.sqlite-wal' -o -name '*.sqlite-journal' \) -type f -print0 2>/dev/null)
+echo "[stage] 剥离天象库 / 典籍书库 sqlite 边车文件 ${_side_n} 个(-shm / -wal / -journal;只读 immutable 打开不需要它们)"
 find "${STAGE_ROOT}" -type d -name '_CodeSignature' -prune -exec rm -rf {} + 2>/dev/null || true
 find "${STAGE_ROOT}" \( -name '._*' -o -name '.DS_Store' \) -exec rm -rf {} + 2>/dev/null || true
 # 注:此行曾含 '*.pyc' —— 会把上方 compileall 刚预编译的 pyc 全部删光(预编译白做,
@@ -469,7 +474,7 @@ path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
 INNERPY
 
 # ══════════════════════════════════════════════════════════════════════════
-# 部件化产物(增量更新):在全量 tar 之外,把 stage 树按稳定性切 7 个部件 tar,
+# 部件化产物(增量更新):在全量 tar 之外,把 stage 树按稳定性切 8 个部件 tar,
 # 客户端只下载 sha 变化的部件(常规版本更新 ~350MB → ~70-90MB)。
 # 制度:部件边界 = 本段 COMPONENT 定义(唯一真值源);SOP 文档与 preflight 哨兵
 # 与之 lockstep(新增/调整部件须三处同改)。全量 tar 永远照旧产出(首装/离线/回退)。
@@ -512,14 +517,22 @@ def rel_files(root: pathlib.Path):
 JDK_CDS_REL = 'runtime/mac/java/lib/server/classes.jsa'
 _jdk_excludes = [] if os.environ.get('HOROSA_CDS_IN_COMPONENTS', '0') == '1' else [JDK_CDS_REL]
 
+# Horosa-Web 里单列成部件的数据子树(唯一真值源):web-app 的 excludes 与 preserve 都由它派生,
+#   新增一项 = 多一个稳定部件(publish 差分门 / 签名种子 / 包内对拍 / 可复现性自证的稳定部件清单要同步,preflight[74] 对拍)。
+#   dianji-data:典籍书库 sqlite(~21MB,极少变);此前随 web-app 每版重下。
+WEB_DATA_PARTS = [
+    ('ephe-data',    'Horosa-Web/flatlib-ctrad2/flatlib/resources'),
+    ('xuanshi-data', 'Horosa-Web/astropy/astrostudy/xuanshi'),
+    ('dianji-data',  'Horosa-Web/astropy/astrostudy/dianji/data'),
+]
+WEB_DATA_PATHS = [pth for _, pth in WEB_DATA_PARTS]
+
 tree_components = [
     ('py-runtime',   ['runtime/mac/python'], []),
     ('jdk-runtime',  ['runtime/mac/java'], _jdk_excludes),
-    ('ephe-data',    ['Horosa-Web/flatlib-ctrad2/flatlib/resources'], []),
-    ('xuanshi-data', ['Horosa-Web/astropy/astrostudy/xuanshi'], []),
-    # web-app:Horosa-Web 整树,但排除上面两个数据子树(应用时 preserve 放回)
-    ('web-app',      ['Horosa-Web'], ['Horosa-Web/flatlib-ctrad2/flatlib/resources',
-                                       'Horosa-Web/astropy/astrostudy/xuanshi']),
+] + [(name, [pth], []) for name, pth in WEB_DATA_PARTS] + [
+    # web-app:Horosa-Web 整树,但排除上面的数据子树(应用时 preserve 放回)
+    ('web-app',      ['Horosa-Web'], list(WEB_DATA_PATHS)),
 ]
 
 # 文件级部件:java-lib=三方 jar;java-app=bundle 其余 + stage 根散文件
@@ -676,8 +689,7 @@ for name, paths, excludes in tree_components:
     entry = {'name': name, 'type': 'tree', 'paths': paths,
              'file': out.name, 'sha256': sha256(out), 'size': out.stat().st_size}
     if name == 'web-app':
-        entry['preserve'] = ['Horosa-Web/flatlib-ctrad2/flatlib/resources',
-                             'Horosa-Web/astropy/astrostudy/xuanshi']
+        entry['preserve'] = list(WEB_DATA_PATHS)
     components.append(entry)
 
 for name, files in (('java-lib', java_lib_files), ('java-app', java_app_files)):

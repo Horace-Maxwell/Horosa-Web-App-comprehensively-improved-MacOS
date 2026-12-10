@@ -149,3 +149,21 @@ describe('antd 栅格视口断点白名单(同病:按物理视口 matchMedia)', 
 			.toEqual({ 'g.js|useBreakpoint': 1, 'g.js|Row md': 1 });
 	});
 });
+
+// 壳内三页(启动 / 偏好设置 / 诊断中心,Horosa_Desktop_Installer/web)同病且更直接:壳把缩放写在每个 document 的
+// documentElement.style.zoom 上,页面里的宽度媒体查询看的仍是物理窗口。偏好 / 诊断两页曾按 720 / 900 / 620 断点换列,
+// 760 宽窗口 1.7 档布局宽只剩 447,却仍排两栏,路径被挤成逐字竖排。现在两页都按内容可用宽度换列(flex-wrap + basis),
+// 这三页一处视口宽高媒体查询都不许有(空白名单)。
+describe('壳内三页零视口宽高媒体查询', ()=>{
+	const WEB = path.resolve(__dirname, '../../../../../Horosa_Desktop_Installer/web');
+	it('web/ 下的 css / html / js 没有一处宽高媒体查询', ()=>{
+		const found = {};
+		fs.readdirSync(WEB).filter((f)=>/\.(css|html|js)$/.test(f) && f !== 'shell_hant_table.js').forEach((f)=>{
+			Object.assign(found, countsIn(fs.readFileSync(path.join(WEB, f), 'utf8'), f));
+		});
+		expect(Object.keys(found)).toEqual([]);
+	});
+	it('扫描范围确实含偏好 / 诊断 / 启动三页的样式', ()=>{
+		['settings.css', 'diagnostics.css', 'style.css'].forEach((f)=>expect(fs.existsSync(path.join(WEB, f))).toBe(true));
+	});
+});

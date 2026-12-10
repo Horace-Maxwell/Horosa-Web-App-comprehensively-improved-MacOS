@@ -1035,15 +1035,22 @@ rm -rf "${s319_tmp}"
 # ③ 合同真跑:假运行时真 HTTP(门 / MCP / 事件流 / 取消 / REST / 管理口 / 终端命令 / Ctrl-C)
 if command -v node >/dev/null 2>&1 && [ -d "${REPO_ROOT}/Horosa-Web/astrostudyui/node_modules" ]; then
   # 合同(假运行时)+ 落盘层与会话生命周期(真运行时、临时数据目录、零窗口)
-  S319_T="$(node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/server.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/runtime.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/version.test.js" 2>&1)" || { printf '%s\n' "${S319_T}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 无头服务 / 终端命令 / 落盘层合同(node --test)不过"; S319_BAD=1; }
+  # 四组合同互相独立(各自临时数据目录 / 回环随机口)→ 同时起、收齐再判(串行时本段占整轮预检的大头)
+  S319_D="$(mktemp -d "${PF_TMP}/s319_run.XXXXXX")"; S319_P=""
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/server.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/runtime.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/version.test.js" > "${S319_D}/T.out" 2>&1; echo $? > "${S319_D}/T.rc" ) & S319_P="${S319_P} $!"
   # 批量验证(约 30 秒;不要计算服务:假 Python 服务 + 关着的 Java 口):输入归一 / 一行一例 / 坏行 / 续跑与半行 / 补技法 / 本地技法批量 == 单例逐值 /
   #   单技法超时只落一格 / 只用 Python 时要 Java 的就地失败 / Ctrl-C 后续跑 / 入口等输出写完再退。要真计算服务的逐值对拍(batchParity)不在这里跑
-  S319_B="$(node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/batch.test.js" 2>&1)" || { printf '%s\n' "${S319_B}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 批量验证合同(node --test headless/test/batch.test.js)不过"; S319_BAD=1; }
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/batch.test.js" > "${S319_D}/B.out" 2>&1; echo $? > "${S319_D}/B.rc" ) & S319_P="${S319_P} $!"
   # 命题验证(约 25 秒;同样不要计算服务):精确检验与朴素求和逐例相同 / 判据三值逻辑 / 三种命题与校正 / 两层复核 / 端到端出凭据、复核、认出改过的凭据 / 运行包文件齐全
-  S319_V="$(node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/verify.test.js" 2>&1)" || { printf '%s\n' "${S319_V}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 命题验证合同(node --test)失败"; S319_BAD=1; }
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/verify.test.js" > "${S319_D}/V.out" 2>&1; echo $? > "${S319_D}/V.rc" ) & S319_P="${S319_P} $!"
   # 写入面三入口矩阵(真运行时子进程、临时数据目录、回环随机端口、后端根指向已关的随机口;约 2 分钟):写入工具 × MCP / REST / 终端命令,
   #   审批(只读 / 每次确认)/ 账本 / 撤销还原 / 幂等键回放与冲突 / 管理口提案采纳·拒绝·撤销采纳;行由工具目录生成,新写入工具没配样例即红
-  S319_W="$(node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/writeMatrix.test.js" 2>&1)" || { printf '%s\n' "${S319_W}" | grep -aE '✖|not ok|^\s+\+ ' | head -8 | sed 's/^/    /'; bad "[${PF_NO}]③ 无头写入面三入口矩阵(node --test headless/test/writeMatrix.test.js)不过"; S319_BAD=1; }
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/writeMatrix.test.js" > "${S319_D}/W.out" 2>&1; echo $? > "${S319_D}/W.rc" ) & S319_P="${S319_P} $!"
+  for s319_p in ${S319_P}; do wait "${s319_p}"; done
+  S319_T="$(cat "${S319_D}/T.out" 2>/dev/null)"; [ "$(cat "${S319_D}/T.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_T}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 无头服务 / 终端命令 / 落盘层合同(node --test)不过"; S319_BAD=1; }
+  S319_B="$(cat "${S319_D}/B.out" 2>/dev/null)"; [ "$(cat "${S319_D}/B.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_B}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 批量验证合同(node --test headless/test/batch.test.js)不过"; S319_BAD=1; }
+  S319_V="$(cat "${S319_D}/V.out" 2>/dev/null)"; [ "$(cat "${S319_D}/V.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_V}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 命题验证合同(node --test)失败"; S319_BAD=1; }
+  S319_W="$(cat "${S319_D}/W.out" 2>/dev/null)"; [ "$(cat "${S319_D}/W.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_W}" | grep -aE '✖|not ok|^\s+\+ ' | head -8 | sed 's/^/    /'; bad "[${PF_NO}]③ 无头写入面三入口矩阵(node --test headless/test/writeMatrix.test.js)不过"; S319_BAD=1; }
 else
   warn "[${PF_NO}]③ 本机没有 node 或前端依赖,跳过无头合同真跑(只做了静态锚)"
 fi
