@@ -8,4 +8,4 @@ pub(crate) const APP_NAME: &str = "星阙";
 pub(crate) const APP_IDENTIFIER: &str = "com.horacedong.horosa";
 
 pub(crate) const DEFAULT_REPO_OWNER: &str = "Horace-Maxwell";
-pub(crate) const DEFAULT_REPO_NAME: &str = "Horosa-Web-App-comprehensively-improved-MacOS";
+pub(crate) const DEFAULT_REPO_NAME: &str = "Horosa-MacOS";

@@ -616,6 +616,12 @@ S106_SNPH=$(grep -c 'DsocksNonProxyHosts=localhost' "${S106_START}" 2>/dev/null 
 # 带 useSystemProxies 的每一行都必须同时带两种例外(新加启动路径漏带 = 红)
 S106_USP_BARE=$(grep -a 'Djava.net.useSystemProxies=true' "${S106_START}" 2>/dev/null | grep -av '^[[:space:]]*#' | grep -av 'DsocksNonProxyHosts=localhost' | grep -c . || true)
 [ "${S106_USP_BARE:-0}" = "0" ] || { bad "[106] ${S106_USP_BARE} 条带 useSystemProxies 的启动行缺 socksNonProxyHosts"; S106_BAD=1; }
+# G9:postinstall 的 ERR 兜底网要接得住函数内的失败(-E errtrace;不开时函数里一条命令失败直接 exit 1 → 安装器弹通用
+#     「安装失败」而不是降级到首启),且 -E 会把 trap 继承进命令替换 / 子壳 —— 降级函数在子壳里只能退子壳、交回主流程降级一次
+grep -qE '^set -Eeuo pipefail' "${S106_POST}" || { bad "[106] postinstall 缺 set -E(ERR 兜底网接不住函数内失败)"; S106_BAD=1; }
+awk '/^degrade_to_first_launch\(\) *\{/{f=1} f&&/BASH_SUBSHELL/{g=1} g{print; if(++n>=3) exit}' "${S106_POST}" | pipe_has -F 'builtin exit 1' || { bad "[106] postinstall 降级函数缺子壳守卫(-E 下命令替换里会降级多次)"; S106_BAD=1; }
+# 在 $(...) 里调用、承诺恒返 0 的内容身份函数:-E 下子壳继承 ERR,管道失败不兜住 = 整次安装降级
+awk '/^runtime_content_identity\(\) *\{/{f=1} f&&/shasum/{print; exit}' "${S106_POST}" | pipe_has -F '|| true' || { bad "[106] runtime_content_identity 的 shasum 管道缺 || true(-E 下失败会让安装降级)"; S106_BAD=1; }
 # G8:Translocation 搬迁菜单
 grep -q 'MENU_RELOCATE_APP' "${S106_MAIN}" || { bad "[106] 缺搬迁菜单"; S106_BAD=1; }
 grep -q 'fn relocate_app_to_applications' "${S106_MAIN}" || { bad "[106] 缺搬迁实现"; S106_BAD=1; }
@@ -1091,7 +1097,8 @@ seg_44() {
 echo "[44] 远端隔离白名单 + runtime 内嵌前端闸"
 R44_BAD=0
 # 本仓远端白名单(case 模式,逐个比)
-R44_ALLOW=('*github.com[:/]Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS*')
+# 公开 Mac 仓 2026-12-11 改名 Horosa-MacOS;旧名 GitHub 自动重定向,仍认作同一仓
+R44_ALLOW=('*github.com[:/]Horace-Maxwell/Horosa-MacOS*' '*github.com[:/]Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS*')
 while IFS= read -r R44_URL; do
   R44_HIT=0
   for R44_P in "${R44_ALLOW[@]}"; do
@@ -1116,7 +1123,7 @@ U43_RC="${REPO_ROOT}/Horosa_Desktop_Installer/config/release_config.json"
 U43_MAIN="$(pf_shell_rs_prod)"
 U43_PUBSH="${REPO_ROOT}/Horosa_Desktop_Installer/scripts/publish_github_release.sh"
 # 本仓身份期望值(identifier / 产品名 / 更新源仓名 / 共享安装根)
-U43_W_ID="com.horacedong.horosa"; U43_W_NAME="星阙"; U43_W_REPO="Horosa-Web-App-comprehensively-improved-MacOS"; U43_W_SRN="Horosa"
+U43_W_ID="com.horacedong.horosa"; U43_W_NAME="星阙"; U43_W_REPO="Horosa-MacOS"; U43_W_SRN="Horosa"
 U43_ID="$(python3 -c "import json;print(json.load(open('${U43_TAURI}'))['identifier'])" 2>/dev/null)"
 U43_PN="$(python3 -c "import json;print(json.load(open('${U43_TAURI}'))['productName'])" 2>/dev/null)"
 U43_AN="$(python3 -c "import json;print(json.load(open('${U43_RC}'))['appName'])" 2>/dev/null)"

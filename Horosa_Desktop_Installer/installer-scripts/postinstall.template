@@ -1,5 +1,7 @@
 #!/bin/bash
-set -euo pipefail
+# -E(errtrace):下面的 ERR 兜底网要接得住函数内部的失败(不开时 bash 只在主流程上触发 ERR,
+# 函数里一条命令失败就直接 exit 1 → 安装器弹通用「安装失败」,而不是注释承诺的降级到首启)。
+set -Eeuo pipefail
 
 # 架构兜底守卫:Distribution 层已有 hostArchitectures="arm64" gate(GUI 安装器拒 Intel),
 # 这里防 `installer` CLI 直装组件包绕过 GUI gate —— arm64 runtime 在 Intel 机解压了也只会首启崩。
@@ -68,6 +70,24 @@ resolve_shared_owner() {
   return 0
 }
 resolve_shared_owner
+# 限时跑一个命令(bash 3.2 没有 timeout):超时就杀掉、返回 124。安装脚本里调 App 二进制一律经它 ——
+# 2026-12-10 打包时包后真装在调二进制前被系统挡住近 6 小时、没有超时就一直等;装机时同样会让安装器一直转圈。
+run_with_timeout() {
+  local secs="$1"; shift
+  "$@" &
+  local pid=$! ticks=0
+  while /bin/kill -0 "${pid}" >/dev/null 2>&1; do
+    if [ "${ticks}" -ge $((secs * 10)) ]; then
+      /bin/kill -9 "${pid}" >/dev/null 2>&1 || true
+      wait "${pid}" 2>/dev/null || true
+      return 124
+    fi
+    /bin/sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  wait "${pid}"
+}
+
 seal_shared_root() {
   if [ -n "${SHARED_OWNER_UID}" ]; then
     /usr/sbin/chown -R "${SHARED_OWNER_UID}" "${SHARED_ROOT}" >/dev/null 2>&1 || true
@@ -197,7 +217,8 @@ current_runtime_version() {
 runtime_content_identity() {
   local runtime_dir="$1" built_at=""
   if [ -f "${runtime_dir}/components-lock.json" ]; then
-    /usr/bin/shasum -a 256 "${runtime_dir}/components-lock.json" 2>/dev/null | /usr/bin/awk '{print "lock:" $1}'
+    # 本函数在 $(...) 里调用、承诺恒返 0:set -E 下子壳继承 ERR,这条管道失败不兜住就会让整次安装降级
+    /usr/bin/shasum -a 256 "${runtime_dir}/components-lock.json" 2>/dev/null | /usr/bin/awk '{print "lock:" $1}' || true
   elif [ -f "${runtime_dir}/runtime-manifest.json" ]; then
     built_at="$(/usr/bin/plutil -extract built_at raw -o - "${runtime_dir}/runtime-manifest.json" 2>/dev/null || true)"
     [ -z "${built_at}" ] || printf 'built_at:%s' "${built_at}"
@@ -247,6 +268,11 @@ defer_runtime_install() {
 # + 一键重装),而不是让人对着安装器干瞪眼、误以为「不支持 M1」。
 degrade_to_first_launch() {
   local reason="$1"
+  # 在子壳里(命令替换 / 管道段 / 后台段)被 -E 继承下来的 ERR 触发时,只以失败退出子壳、交回主流程:
+  # 主流程那条赋值 / 管道随之失败 → 在主流程里降级一次。绝不在子壳里写待办、清工作目录(主流程还在往下走)。
+  if [ "${BASH_SUBSHELL:-0}" -gt 0 ]; then
+    builtin exit 1
+  fi
   trap - ERR
   set +e
   log_line "offline runtime bootstrap degraded to first launch: ${reason}"
@@ -450,7 +476,7 @@ seal_shared_root
 # 完整校验/300s 预算档)。任何失败无害:不写=首启照旧完整校验;两文件由安装身份写出,归还给安装者(只属主可写)。
 APP_BIN="$(/usr/bin/find "${APP_PATH}/Contents/MacOS" -maxdepth 1 -type f 2>/dev/null | /usr/bin/head -n 1)"
 if [ -n "${APP_BIN}" ] && [ -x "${APP_BIN}" ]; then
-  if "${APP_BIN}" --horosa-preseed-health "${CURRENT_DIR}" >/dev/null 2>&1; then
+  if run_with_timeout 60 "${APP_BIN}" --horosa-preseed-health "${CURRENT_DIR}" >/dev/null 2>&1; then
     log_line "preseed-health ok: first launch will take trusted fast path"
   else
     log_line "preseed-health skipped (rc=$?): first launch will run full verification"

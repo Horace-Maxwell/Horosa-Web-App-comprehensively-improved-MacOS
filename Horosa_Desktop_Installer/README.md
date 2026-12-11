@@ -9,9 +9,9 @@
 如果你要告诉别人“去哪里下载一键安装包”，优先给这两个地址：
 
 - Release 页面：
-  [https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest)
+  [https://github.com/Horace-Maxwell/Horosa-MacOS/releases/latest](https://github.com/Horace-Maxwell/Horosa-MacOS/releases/latest)
 - 离线安装包（弱网 / 转手分发）：
-  [Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS/releases/latest/download/Horosa-Installer-macos-arm64-offline.pkg)
+  [Horosa-Installer-macos-arm64-offline.pkg](https://github.com/Horace-Maxwell/Horosa-MacOS/releases/latest/download/Horosa-Installer-macos-arm64-offline.pkg)
 
 普通用户不要自己猜文件名，直接下载 `Horosa-Installer-macos-arm64-offline.pkg`：
 
