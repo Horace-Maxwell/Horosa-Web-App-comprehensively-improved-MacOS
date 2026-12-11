@@ -494,9 +494,18 @@ def true_midnight_sun_ra_motion(natal_jd, geolon):
     return _wrap360(_sun_ra(t_after) - _sun_ra(t_before))
 
 
+def sun_lon_motion_next_24h(natal_jd):
+    """出生后 24 小时太阳黄经行度:λ☉(出生 + 1 日) − λ☉(出生)。Kepler / Brahe 的「经典」写法 ——
+    外部参考两名同指此法、输出逐位相同(27 例逐盘反推「每年度数」与此式差值中位数 0.00014°,
+    与真午夜赤经行度差约 0.05°)。改进(缺省)档见 true_midnight_sun_ra_motion。"""
+    jd = float(natal_jd)
+    return _wrap360(_sun_lon(jd + 1.0) - _sun_lon(jd))
+
+
 def true_midnight_sun_ra_motion_next_day(natal_jd, geolon):
-    """真午夜太阳日行(赤经)「经典」写法:出生后第一个真午夜到再下一个真午夜(出生地太阳下中天)之间太阳走过的赤经,
-    即出生之后那一整个真太阳日(改进 = 包含出生时刻的那一个真太阳日,见 true_midnight_sun_ra_motion)。"""
+    """真午夜太阳日行(赤经):出生后第一个真午夜到再下一个真午夜(出生地太阳下中天)之间太阳走过的赤经,
+    即出生之后那一整个真太阳日(改进 = 包含出生时刻的那一个真太阳日,见 true_midnight_sun_ra_motion)。
+    现无钥匙使用(Kepler / Brahe 经典档改按 sun_lon_motion_next_24h),留作对照。"""
     jd = float(natal_jd)
     h = _sun_hour_angle_from_lower(jd, geolon) % 360.0   # 出生距上一个真午夜的时角
     t_first = _sun_lower_culmination_near(jd + (360.0 - h) / 359.0147, geolon)

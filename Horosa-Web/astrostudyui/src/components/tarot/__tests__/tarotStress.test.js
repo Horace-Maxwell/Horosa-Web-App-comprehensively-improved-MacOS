@@ -5,6 +5,7 @@ import { buildReading } from '../engine/reading.js';
 import { listDeckIds, getDeck, getDeckCards } from '../engine/deckRegistry.js';
 import { SPREADS } from '../engine/spreads.js';
 import { yesNo, birthCards, yearCard } from '../engine/verdict.js';
+import { cpuNow } from '../../../test/cpuClock';
 
 const DECK_IDS = listDeckIds();
 const VERDICT_MODES = ['majority', 'orientation', 'single', 'numeric', 'polarity'];
@@ -129,8 +130,8 @@ describe('塔罗穷尽压测 · 全牌组 × 全牌阵 × 全设置', ()=>{
 	});
 
 	test('本地引擎单次耗时<阈值(期望<500ms,>1s 标红):最大牌阵 grand_tableau 计时', ()=>{
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		buildReading('lenormand', 'grand_tableau', 'perf-seed', {});
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

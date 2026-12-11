@@ -218,6 +218,24 @@ describe('ZiweiCalc · WP-H 天地人三盘(中州观察法)', ()=>{
 		expect(deriveSanPan(tian, 'tian')).toBe(tian);
 		expect(deriveSanPan(tian, null)).toBe(tian);
 	});
+	test('三盘命主:缺省 / 固定取天盘 = 天盘命主;随观察盘命宫重取 = 新命宫支的命主;生年支档两档相同', ()=>{
+		const { LIFE_MASTER: LM } = require('../data/ziweiTables');
+		const tian = assembleNatalChart({ ...base });
+		let moved = 0;
+		['di', 'ren'].forEach((anchor)=>{
+			const keep = deriveSanPan(tian, anchor);
+			expect(keep.lifeMaster).toBe(tian.lifeMaster);
+			expect(deriveSanPan(tian, anchor, { lifeMaster: 'tian', lifeMasterBy: 'ming_branch' }).lifeMaster).toBe(tian.lifeMaster);
+			const follow = deriveSanPan(tian, anchor, { lifeMaster: 'follow', lifeMasterBy: 'ming_branch' });
+			const newZhi = follow.houses[follow.lifeHouseIndex].ganzi.charAt(1);
+			expect(follow.lifeMaster).toBe(LM[newZhi]);
+			expect(follow.bodyMaster).toBe(tian.bodyMaster);   // 身主不随三盘
+			if(follow.lifeMaster !== tian.lifeMaster){ moved++; }
+			// 生年支档:命主与命宫无关,选随观察盘也不动
+			expect(deriveSanPan(tian, anchor, { lifeMaster: 'follow', lifeMasterBy: 'year_branch' }).lifeMaster).toBe(tian.lifeMaster);
+		});
+		expect(moved).toBeGreaterThan(0);   // 本例命宫≠身宫≠福德宫,至少一盘的命主真的换了(否则此测无意义)
+	});
 });
 
 describe('ZiweiCalc · WP-C 庙旺数值化 + 大限跨度(局数年)', ()=>{

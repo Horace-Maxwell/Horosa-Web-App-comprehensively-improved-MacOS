@@ -64,7 +64,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 	},
 	{
 		page: 'taiyi', storageKey: 'horosa.taiyi.settings.v1', file: 'components/taiyi/TaiYiMain.js', exportName: 'TAIYI_PAGE_SETTINGS', changeVia: ['optionKey', 'stateKey'],
-		fields: ['style', 'tn', 'timeBasis', 'gameTheory', 'showBoardMark', 'school'],
+		fields: ['style', 'tn', 'yearBound', 'dayConst', 'timeBasis', 'gameTheory', 'showBoardMark', 'school'],
 		exempt: {
 			sex: '命法性别随盘的性别',
 			after23NewDay: '23 点换日归全局设置管',
@@ -73,7 +73,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 	},
 	{
 		page: 'sanshiunited', storageKey: 'horosa.sanshi.settings.v1', file: 'components/sanshi/SanShiUnitedMain.js', exportName: 'SANSHI_PAGE_SETTINGS', changeVia: ['optionKey', 'stateKey'],
-		fields: ['timeAlg', 'guireng', 'paiPanType', 'zhiShiType', 'yueJiaQiJuType', 'qijuMethod', 'school', 'kongMode', 'yimaMode', 'zhirunLeapDays', 'godsPreset', 'jiGongMode', 'anGanMode', 'shiftZhiFuMode', 'yearJiaJu', 'dayJiaJu', 'keJiaFenDun', 'jinhanMenPai', 'mixTian', 'mixXing', 'mixMen', 'mixShen', 'feiXingShun', 'feiMenShun', 'feiShenShun', 'feiMenZhongCan', 'feiMenZhongShow', 'kongMarkBoth', 'showAllKong', 'keZiZhengHuanShi', 'showAnZhi', 'showJiGan', 'showTianQin', 'tuiYanView', 'tuiYanGong', 'showJianChu', 'taiyiStyle', 'taiyiAccum', 'taiyiTimeBasis', 'gameTheory', 'taiyiSchool', 'yueJiangMethod', 'fenZhouYe', 'seHaiMethod', 'seHaiBoundary', 'shiRuKe', 'yearShenShaSort', 'yinyangSystem', 'tuWangShuai', 'outerCoord', 'showWeakSolid', 'ascRaMode'],
+		fields: ['timeAlg', 'guireng', 'paiPanType', 'zhiShiType', 'yueJiaQiJuType', 'qijuMethod', 'school', 'kongMode', 'yimaMode', 'zhirunLeapDays', 'godsPreset', 'jiGongMode', 'anGanMode', 'shiftZhiFuMode', 'yearJiaJu', 'dayJiaJu', 'keJiaFenDun', 'jinhanMenPai', 'mixTian', 'mixXing', 'mixMen', 'mixShen', 'feiXingShun', 'feiMenShun', 'feiShenShun', 'feiMenZhongCan', 'feiMenZhongShow', 'kongMarkBoth', 'showAllKong', 'keZiZhengHuanShi', 'showAnZhi', 'showJiGan', 'showTianQin', 'tuiYanView', 'tuiYanGong', 'showJianChu', 'taiyiStyle', 'taiyiAccum', 'taiyiYearBound', 'taiyiDayConst', 'taiyiTimeBasis', 'gameTheory', 'taiyiSchool', 'yueJiangMethod', 'fenZhouYe', 'seHaiMethod', 'seHaiBoundary', 'shiRuKe', 'yearShenShaSort', 'yinyangSystem', 'tuWangShuai', 'outerCoord', 'showWeakSolid', 'ascRaMode'],
 		exempt: {
 			mode: '命局 / 事局是「这一盘存去哪」的逐盘属性',
 			chartCategory: '盘类是逐盘属性',
@@ -349,7 +349,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		consumers: ['components/astro/IndiaChartMain.js', 'components/astro/indiaMain/IndiaTransitEvents.js'],
 		fields: ['yogaTableVariant', 'yogaTableScope', 'dirahVariant', 'indiaNakshatraCount', 'indiaStageMode', 'indiaOverlayBB', 'transitPlanet', 'transitKind', 'transitDays'],
 		exempt: {
-			...sameReason(['indiaSchool', 'indiaAnnualChartType', 'indiaDashaYearLength', 'indiaKarakaScheme', 'indiaYuddhaCriterion', 'indiaVargaVariantMap', 'vargaSetFractals'],
+			...sameReason(['indiaSchool', 'indiaAnnualChartType', 'indiaDashaYearLength', 'indiaKarakaScheme', 'indiaYuddhaCriterion', 'indiaPanelBasis', 'indiaVargaVariantMap', 'vargaSetFractals'],
 				'印占排盘口径随命盘存进记录字段(INDIA_OPTION_FIELD_STATE_MAP),载入命盘时还原,新命盘按新盘种子'),
 			indiaTripatakiOn: '三旗盘开关随命盘写进记录字段 indiaTripataki',
 			...sameReason(['rectifyWindowMinutes', 'rectifyStepSeconds', 'rectifyRpSource'], '生时校正三偏好早已由 horosa.india.rectify.prefs.v1 保留'),

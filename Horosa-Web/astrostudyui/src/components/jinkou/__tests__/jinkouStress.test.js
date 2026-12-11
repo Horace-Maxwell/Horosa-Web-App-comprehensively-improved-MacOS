@@ -2,6 +2,7 @@
 //   → ①不抛 ②派生层结构完整(四位 rows[4]/太玄[4]/神煞[4]/五动三动/格局/应期) ③本地单次<阈值。
 //   流派纯前端派生(月将换将/贵人昼夜表/起贵神盘/盘式/贵神体系),后端零依赖。
 import { buildJinKouData } from '../JinKouCalc';
+import { cpuNow } from '../../../test/cpuClock';
 
 // mockLiuReng:上游六壬解析占位(同 JinKouCalc.test.js 口径)。可覆盖 nongli/xun/season。
 function mockLiuReng(data){
@@ -26,7 +27,7 @@ const LR_CASES = [
 
 // 流派四维(× 默认外的全枚举值):
 const YUEJIANG = ['zhongqi', 'jiaojie'];
-const GUITABLE = ['shiwu', 'liuren'];
+const GUITABLE = ['shiwu', 'liuren', 'gejue'];
 const GUIPAN = ['di', 'tian'];
 const PANSHI = ['yang', 'yin'];
 const GUIRENG = [0, 1, 2, 3, 4]; // LRConst.GuiRengs 5 体系
@@ -46,7 +47,7 @@ function structOk(d){
 
 describe('金口诀穷尽压测 · 全流派开关 × 全地分 × 多日干时', ()=>{
 	// 主笛卡尔:月将换将(2)×贵人表(2)×起贵神盘(2)×盘式(2) = 16 × 12 地分 = 192,挑 1 占位盘全跑。
-	test('流派4维全组合(16) × 12地分(192):buildJinKouData 不抛 + 派生层结构完整 + 流派回显', ()=>{
+	test('流派4维全组合(24) × 12地分(288):buildJinKouData 不抛 + 派生层结构完整 + 流派回显', ()=>{
 		const lr = LR_CASES[0];
 		let n = 0;
 		YUEJIANG.forEach((yj)=>{
@@ -69,7 +70,7 @@ describe('金口诀穷尽压测 · 全流派开关 × 全地分 × 多日干时'
 				});
 			});
 		});
-		expect(n).toBe(2 * 2 * 2 * 2 * 12); // 192
+		expect(n).toBe(2 * 3 * 2 * 2 * 12); // 288(贵人表三档)
 	});
 
 	// 贵神体系(5) × 12 地分 × 3 占位盘 = 180:贵神落支须合法、人元干须出。
@@ -119,7 +120,7 @@ describe('金口诀穷尽压测 · 全流派开关 × 全地分 × 多日干时'
 		const tian = buildJinKouData(lr, { diFen: '午', schoolGuiPan: 'tian' });
 		expect(di.schools.guiPan).toBe('di');
 		expect(tian.schools.guiPan).toBe('tian');
-		// 贵人表 实务派 vs 大六壬古法:贵神落支可不同(开导/开吓)
+		// 贵人表 实务派 vs 六壬古法:贵神落支可不同(开导/开吓)
 		const shiwu = buildJinKouData(lr, { diFen: '午', schoolGuiTable: 'shiwu' });
 		const liuren = buildJinKouData(lr, { diFen: '午', schoolGuiTable: 'liuren' });
 		expect(shiwu.schools.guiTable).toBe('shiwu');
@@ -143,8 +144,8 @@ describe('金口诀穷尽压测 · 全流派开关 × 全地分 × 多日干时'
 	});
 
 	test('本地引擎单次耗时<阈值(期望<500ms,>1s 标红)', ()=>{
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		buildJinKouData(LR_CASES[0], { diFen: '午', guirengType: 0 });
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

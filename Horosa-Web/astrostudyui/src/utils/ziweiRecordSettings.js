@@ -43,6 +43,7 @@ export const ZIWEI_RECORD_SETTINGS = [
 	{ key: 'tianmaBasis', ls: 'ziweiTianmaBasis', def: 'year', prevDef: { 1: 'month' }, kind: 'str' },
 	{ key: 'starSet', ls: 'ziweiStarSet', def: 'full', kind: 'str' },
 	{ key: 'sanPan', ls: 'ziweiSanPan', def: 'tian', kind: 'str' },
+	{ key: 'sanPanLifeMaster', ls: 'ziweiSanPanLifeMaster', def: 'tian', kind: 'str' },
 	{ key: 'shangShi', ls: 'ziweiShangShi', def: 'fixed', kind: 'str' },
 	{ key: 'leapMonth', ls: 'ziweiLeapMonth', def: 'mid_split', kind: 'str' },
 	{ key: 'lateZi', ls: 'ziweiLateZi', def: 'global', kind: 'str' },

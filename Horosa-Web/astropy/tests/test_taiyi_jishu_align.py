@@ -169,6 +169,35 @@ def test_year_chin_switches_at_lichun():
     assert Taiyi(2026, 6, 1, 12, 0).year_chin() == su[(2026 + 15) % 28 or 28]
 
 
+def test_year_bound_lunar_restores_lunar_year():
+    # 年月计交界 = 按农历(year_bound=lunar,原引擎取法):年计按农历年(正月初一换年)、月计按农历年 + 农历月,
+    # 五福 / 游神 / 阳九 / 百六 / 太岁禽星同用农历年。2026-02-10 已过立春、未到春节:农历仍是乙巳年腊月
+    su = dict(zip(range(1, 29), config.su))
+    t = Taiyi(2026, 2, 10, 12, 0, year_bound="lunar")
+    assert t.accnum(0, 0) == 10153917 + 2025
+    assert t.accnum(1, 0) == (10153917 + 2025 - 1) * 12 + 2 + 12
+    assert t._taiyi_year() == 2025
+    assert t.year_chin() == su[(2025 + 15) % 28 or 28]
+    life = t.taiyi_life("男")
+    assert life["陽九"] == config.yangjiu(2026, 6, 1, 2025)
+    # 春节之后两档相同;缺省档不受影响
+    assert Taiyi(2026, 3, 1, 12, 0, year_bound="lunar").accnum(0, 0) == Taiyi(2026, 3, 1, 12, 0).accnum(0, 0)
+    assert Taiyi(2026, 2, 10, 12, 0).accnum(0, 0) == 10153917 + 2026
+
+
+def test_day_const_literal_restores_school_constants():
+    # 日计积日 = 各派原常数(day_const=literal):统宗 708011105、金镜 708010920、淘金歌 697857188 照字面加日数;
+    # 太乙局两档同锚。与缺省档:金镜逐日相同,统宗差 185 日,淘金歌差 −10153732 日
+    a = Taiyi(2026, 5, 20, 12, 0, day_const="literal")
+    b = Taiyi(2026, 5, 20, 12, 0)
+    assert a.accnum(2, 0) - b.accnum(2, 0) == 185
+    assert a.accnum(2, 1) == b.accnum(2, 1)
+    assert a.accnum(2, 2) - b.accnum(2, 2) == 697857188 - 708010920
+    assert a.accnum(2, 3) == b.accnum(2, 3)
+    # 时计 / 年计不受影响
+    assert a.accnum(3, 0) == b.accnum(3, 0) and a.accnum(0, 0) == b.accnum(0, 0)
+
+
 def parity_rows():
     rows = []
     for (y, m, d, h, mi) in boundary_dates():   # 含 1900 年以前、闰月、23 点
@@ -176,6 +205,11 @@ def parity_rows():
         rec = {"date": "%04d-%02d-%02d" % (y, m, d), "time": "%02d:%02d:00" % (h, mi), "acc": {}}
         for st in (0, 1, 2):
             rec["acc"][str(st)] = [t.accnum(st, tn) for tn in range(4)]
+        # 两个取法开关的非缺省档:年月计交界 = 按农历(年 / 月计)、日计积日 = 各派原常数(日计)
+        tl = Taiyi(y, m, d, h, mi, year_bound="lunar")
+        rec["accLunar"] = {str(st): [tl.accnum(st, tn) for tn in range(4)] for st in (0, 1)}
+        tc = Taiyi(y, m, d, h, mi, day_const="literal")
+        rec["accLiteral"] = {"2": [tc.accnum(2, tn) for tn in range(4)]}
         rows.append(rec)
     return rows
 

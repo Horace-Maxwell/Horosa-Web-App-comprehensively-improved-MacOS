@@ -301,6 +301,9 @@ pub(crate) fn ensure_runtime_installed(
         emit_progress(window, 12, review_mode.progress_copy());
         decisions = wait_for_asset_review(app, window, &review_payload)?
             .ok_or_else(|| anyhow!("已取消本次{}", review_mode.title()))?;
+        // 确认之后、删除 / 替换之前停掉正在跑的旧会话:删掉的可能正是它在用的运行环境(连同 stop 脚本与 pid 文件),
+        // 删完再停就停不掉了(取消复核时上面已返回,旧会话照常在跑)
+        stop_previous_session_backends(app);
         for line in clear_selected_assets_internal(app, &decisions)? {
             emit_status(window, &line);
         }

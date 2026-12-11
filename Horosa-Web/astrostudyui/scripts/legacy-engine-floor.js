@@ -499,6 +499,25 @@ function scanDist(dir, { checkRegistry = true } = {}){
 	return { violations, stats };
 }
 
+// 壳里 Rust 源码内嵌的样式(ui_*.rs 注入主界面的 style.textContent = `…`):不在 web/ 目录里,此前 --shell 扫不到
+//   (更新进度卡的 overflow-wrap: anywhere 没配回退即由此漏过)。format! 宏里的 {{ }} 还原成单括号、${…} 插值换成占位。
+function shellEmbeddedSheets(shellDir){
+	const srcDir = path.join(shellDir, '..', 'src-tauri', 'src');
+	if(!fs.existsSync(srcDir)){ return []; }
+	const sheets = [];
+	fs.readdirSync(srcDir).filter((f)=>/^ui_.*\.rs$/.test(f)).sort().forEach((f)=>{
+		const text = fs.readFileSync(path.join(srcDir, f), 'utf8');
+		const re = /textContent\s*=\s*`([\s\S]*?)`/g;
+		let m; let i = 0;
+		while((m = re.exec(text))){
+			i += 1;
+			const css = m[1].replace(/\{\{/g, '{').replace(/\}\}/g, '}').replace(/\$\{[^}]*\}/g, 'x');
+			sheets.push({ css, file: `src-tauri/src/${f}#内嵌样式${i}` });
+		}
+	});
+	return sheets;
+}
+
 // 源码全集登记表里的 .less 门面(只按序 @import 区段的文件)
 function lessFacades(root){
 	try{
@@ -649,7 +668,11 @@ if(require.main === module){
 	}else if(mode === '--shell'){
 		const dir = path.resolve(args[1] || path.join(UI_ROOT, '..', '..', 'Horosa_Desktop_Installer', 'web'));
 		if(!fs.existsSync(dir)){ console.error(`legacy-engine-floor:壳页面目录不存在 ${dir}`); process.exit(1); }
-		report(`--shell ${path.basename(dir)}`, scanDist(dir, { checkRegistry: false }));
+		const res = scanDist(dir, { checkRegistry: false });
+		const embedded = shellEmbeddedSheets(dir);
+		res.stats.embeddedStyles = embedded.length;
+		res.violations.push(...scanCssMany(embedded, { registryUse: new Set() }));
+		report(`--shell ${path.basename(dir)}`, res);
 	}else if(mode === '--src'){
 		scanSource(args[1] ? path.resolve(args[1]) : UI_ROOT).then((res)=>report('--src', res), (e)=>{ console.error(e); process.exit(1); });
 	}else{

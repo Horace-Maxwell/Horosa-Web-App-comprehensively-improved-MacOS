@@ -144,7 +144,42 @@ fn format_update_check_dialog(
     )
 }
 
+/// 老的阻塞整包更新(只在没有主窗口或 HOROSA_MENU_UPDATE_LEGACY=1 时走到;日常入口见 request_update_check)。
+/// 与增量应用同三条护栏:引导 / 修复 / 恢复在途时拒绝;从停服那一刻起挂忙守卫到返回(看门狗静默;
+/// 之前的联网查询与「已是最新 / 发现更新」对话框期间不挂,免得对话框开着时看门狗与修复全被拒);停过服之后失败立即拉起。
 pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
+    if bootstrap_busy() {
+        return Err(anyhow!("本地服务正在启动或恢复,请稍候片刻再点更新"));
+    }
+    let stopped = AtomicBool::new(false);
+    let result = {
+        let mut busy: Option<BootstrapBusyGuard> = None;
+        check_for_updates_inner(app.clone(), &stopped, &mut busy)
+    };
+    if result.is_err() && stopped.load(Ordering::SeqCst) {
+        restore_services_after_failed_apply(&app);
+    }
+    result
+}
+
+/// 停服(先挂忙守卫、再停、再记「已停服」):两处停服点同走这一条
+fn stop_services_for_update(
+    app: &AppHandle,
+    stopped: &AtomicBool,
+    busy: &mut Option<BootstrapBusyGuard>,
+) {
+    if busy.is_none() {
+        *busy = Some(BootstrapBusyGuard::hold());
+    }
+    cleanup_state(app);
+    stopped.store(true, Ordering::SeqCst);
+}
+
+fn check_for_updates_inner(
+    app: AppHandle,
+    stopped: &AtomicBool,
+    busy: &mut Option<BootstrapBusyGuard>,
+) -> Result<()> {
     let client = build_github_client(90)?;
     let plan = resolve_update_plan(&client, &app)?;
     // 手动检查不受节流,但成功同样计入节流窗
@@ -257,6 +292,22 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
             default_review_issues.join("\n")
         ));
     }
+    // 先判到底有没有要换的:都不换就在停服 / 删资产之前收手(此前先停服再判,这个分支返回 Ok 不恢复,服务停到看门狗来拉)。
+    //   与下面 runtime_should_update 同口径:运行时要换 = 需要更新且共享 / 用户运行时至少一份选了替换(selected_runtime_roots 非空的充要条件)
+    let app_should_update = plan.latest_version > current
+        && decision_for_kind(&decisions, DetectedAssetKind::InstalledApp) == AssetDecision::Replace;
+    let runtime_replace_selected = decision_for_kind(&decisions, DetectedAssetKind::SharedRuntime)
+        == AssetDecision::Replace
+        || decision_for_kind(&decisions, DetectedAssetKind::UserRuntime) == AssetDecision::Replace;
+    if !app_should_update && !(runtime_needs_update && runtime_replace_selected) {
+        MessageDialog::new()
+            .set_level(MessageLevel::Info)
+            .set_title(shell_text("dlg.update_skipped.title"))
+            .set_description(shell_text("dlg.update_skipped.body"))
+            .set_buttons(MessageButtons::Ok)
+            .show();
+        return Ok(());
+    }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         emit_launcher_state(&window, &build_update_in_progress_state());
         emit_mode(&window, "update");
@@ -268,6 +319,8 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
                 admin_update_notice
             ),
         );
+        // 先停服再删:要替换的可能正是正在跑的运行环境(连同 stop 脚本与 pid 文件),删完再停就停不掉、旧后端成孤儿
+        stop_services_for_update(&app, stopped, busy);
         for line in clear_selected_assets_internal(&app, &decisions)? {
             emit_status(&window, &line);
         }
@@ -280,8 +333,6 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
             .show();
     }
 
-    let app_should_update = plan.latest_version > current
-        && decision_for_kind(&decisions, DetectedAssetKind::InstalledApp) == AssetDecision::Replace;
     let runtime_roots = if runtime_needs_update {
         selected_runtime_roots(&app, &decisions)?
     } else {
@@ -289,6 +340,10 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
     };
     let runtime_should_update = runtime_needs_update && !runtime_roots.is_empty();
     if !app_should_update && !runtime_should_update {
+        // 上面已按同口径先判过,正常到不了;万一到了且已停服,按失败同一路径立即拉起(返回 Ok 不会触发外层恢复)
+        if stopped.load(Ordering::SeqCst) {
+            restore_services_after_failed_apply(&app);
+        }
         MessageDialog::new()
             .set_level(MessageLevel::Info)
             .set_title(shell_text("dlg.update_skipped.title"))
@@ -375,7 +430,7 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
             .context("main window missing for runtime-only update")?;
         emit_status(&window, "将只更新本机组件，并在当前 app 内完成重启。");
         emit_progress(&window, 92, "准备切换本机组件");
-        cleanup_state(&app);
+        stop_services_for_update(&app, stopped, busy);
         let runtime_archive = runtime_archive_path
             .as_deref()
             .context("runtime archive missing for runtime-only update")?;

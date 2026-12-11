@@ -222,6 +222,9 @@
     });
     items.sort((a, b) => a.z - b.z);
 
+    // 进度环:周长恰为 100 的圆整体放大到外圈,stroke-dasharray 直接按百分比写 —— 不靠 pathLength
+    // (旧系统内核若不认 <circle pathLength>,按真实周长算,满格只画出约一成)
+    const ARC_UNIT_R = (50 / Math.PI).toFixed(6);
     // 正中星阙标志的净空:圈内不画线(天轴从标志背后穿过)
     const gs = R * 0.46;
     const rc = gs * 0.5 + GAP + 1;
@@ -232,7 +235,7 @@
   <defs><mask id="${uid}-clear" maskUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${H0}"><rect width="${S}" height="${H0}" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="${f(rc)}" fill="#000"/></mask></defs>
   <g class="lx-arm-inst"><g mask="url(#${uid}-clear)">${items.map((x) => x.html).join('')}</g></g>
 </svg><svg class="lx-arm-over" viewBox="0 0 ${S} ${H0}" aria-hidden="true" focusable="false">
-  <g class="lx-arc-g"><circle class="lx-arc" cx="${cx}" cy="${cy}" r="${R}" pathLength="100" transform="rotate(-90 ${cx} ${cy})" style="stroke-width:${f(WM)}"/><animateTransform class="lx-orbit" attributeName="transform" type="rotate" values="0 ${cx} ${cy};360 ${cx} ${cy}" dur="2.2s" repeatCount="indefinite" begin="indefinite"/></g>
+  <g class="lx-arc-g"><circle class="lx-arc" r="${ARC_UNIT_R}" transform="translate(${cx} ${cy}) scale(${(R / ARC_UNIT_R).toFixed(5)}) rotate(-90)" style="stroke-width:${(WM * ARC_UNIT_R / R).toFixed(4)}"/><animateTransform class="lx-orbit" attributeName="transform" type="rotate" values="0 ${cx} ${cy};360 ${cx} ${cy}" dur="2.2s" repeatCount="indefinite" begin="indefinite"/></g>
   <g class="lx-head"><circle class="lx-head-halo" cx="${cx}" cy="${cy - R}" r="${f(br * 1.65)}"/><circle class="lx-head-dot" cx="${cx}" cy="${cy - R}" r="${f(br)}" style="stroke-width:${f(GAP)}"/></g>
   <g class="lx-stop"><circle class="lx-stop-dot" cx="${cx}" cy="${cy - R}" r="${f(Math.max(6, R * 0.05))}" style="stroke-width:${f(Math.max(2.5, R * 0.02))}"/></g>
 </svg><span class="lx-glyph" style="left:${pctX(cx - gs / 2)}%;top:${pctY(cy - gs / 2)}%;width:${pctX(gs)}%;height:${pctY(gs)}%"></span>`;

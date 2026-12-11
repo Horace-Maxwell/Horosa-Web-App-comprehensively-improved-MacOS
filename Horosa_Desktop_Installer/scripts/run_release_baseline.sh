@@ -37,21 +37,24 @@ echo "== 本机发版基线 @ ${START_HEAD:0:8}(dirty=${DIRTY_N})  套件: ${ONL
 #   (否则进程里是旧引擎);④ POST /healthz 回 ok —— 与需服务的金标同一判据(tests/srv_gate.py,同超时),
 #   两边口径不同时金标会整模块 skip 而这里照样放行。
 SRV_GATE_MSG=""
+# 口号随 HOROSA_CHART_PORT / HOROSA_SERVER_PORT(与 start_horosa_local.sh 同名同缺省 8899 / 9999;同机同时跑两份代码检出的基线时第二份换一组口)
+CHART_PORT="${HOROSA_CHART_PORT:-8899}"; export HOROSA_CHART_PORT="${CHART_PORT}"
+SERVER_PORT="${HOROSA_SERVER_PORT:-9999}"; export HOROSA_SERVER_PORT="${SERVER_PORT}"
 srv8899_gate(){
   local _pid _cmd _fresh _hz
-  _pid="$(lsof -nP -iTCP:8899 -sTCP:LISTEN -t 2>/dev/null | head -n 1)"
+  _pid="$(lsof -nP -iTCP:"${CHART_PORT}" -sTCP:LISTEN -t 2>/dev/null | head -n 1)"
   _cmd="$( [ -n "${_pid}" ] && ps -o command= -p "${_pid}" 2>/dev/null || true)"
   if [ -z "${_pid}" ]; then
-    SRV_GATE_MSG=":8899 没有排盘服务(先 cd Horosa-Web && HOROSA_SKIP_UI_BUILD=1 ./start_horosa_local.sh)"; return 1
+    SRV_GATE_MSG=":${CHART_PORT} 没有排盘服务(先 cd Horosa-Web && HOROSA_SKIP_UI_BUILD=1 ./start_horosa_local.sh)"; return 1
   fi
   if ! grep -qF -- "${REPO_ROOT}/Horosa-Web/astropy" <<< "${_cmd}"; then
-    SRV_GATE_MSG=":8899 上跑的不是本仓的排盘服务(pid ${_pid}: ${_cmd:0:120}),不能拿外来引擎判本仓代码"; return 1
+    SRV_GATE_MSG=":${CHART_PORT} 上跑的不是本仓的排盘服务(pid ${_pid}: ${_cmd:0:120}),不能拿外来引擎判本仓代码"; return 1
   fi
   if ! _fresh="$(/usr/bin/python3 "${STAMP}" engine-fresh --repo "${REPO_ROOT}" --pid "${_pid}" 2>&1)"; then
     SRV_GATE_MSG="${_fresh}"; return 1
   fi
   if ! _hz="$("${PY}" "${REPO_ROOT}/Horosa-Web/astropy/tests/srv_gate.py" 2>&1)"; then
-    SRV_GATE_MSG=":8899 本仓服务未就绪(${_hz})"; return 1
+    SRV_GATE_MSG=":${CHART_PORT} 本仓服务未就绪(${_hz})"; return 1
   fi
   return 0
 }

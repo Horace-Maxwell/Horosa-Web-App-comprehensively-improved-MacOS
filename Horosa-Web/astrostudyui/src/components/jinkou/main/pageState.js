@@ -54,7 +54,7 @@ export function pushCache(map, key, val, max = 96){
 // 地分 / 月将 / 占时 / 专题 / 扣题 / 时段是每一课的输入,十二长生五行缺省随日干,都不进。事盘回灌不经这两个 handler,不落盘。
 export const JINKOU_PAGE_SETTINGS = definePageSettings('horosa.jinkou.settings.v1', {
 	schoolYueJiang: { def: 'zhongqi', oneOf: ['zhongqi', 'jiaojie'] },
-	schoolGuiTable: { def: 'shiwu', oneOf: ['shiwu', 'liuren'] },
+	schoolGuiTable: { def: 'shiwu', oneOf: ['shiwu', 'liuren', 'gejue'] },
 	schoolGuiPan: { def: 'di', oneOf: ['di', 'tian'] },
 	panShi: { def: 'yang', oneOf: ['yang', 'yin'] },
 	soilChangSheng: { def: 'shen', oneOf: ['shen', 'yin'] },

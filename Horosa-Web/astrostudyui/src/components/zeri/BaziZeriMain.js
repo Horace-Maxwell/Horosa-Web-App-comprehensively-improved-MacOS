@@ -14,7 +14,7 @@ import { newBaziLeaf, newBaziGroup, compileBaziTree } from '../../divination/zer
 import { scanBazi, explainBaziAt, computeBaziScanPan } from '../../divination/zeri/baziZeriScanEngine';
 import { buildBaziZeriSnapshotExtra } from '../../divination/zeri/baziZeriSnapshot';
 import { baziZeriSchemeStore } from '../../divination/zeri/schemeStore';
-import { buildLocalBaziResult, BAZI_ADJUST_JIEQI_SENT } from '../../utils/baziLunarLocal';
+import { buildLocalBaziResult } from '../../utils/baziLunarLocal';
 import { mergeEmbedPatch, withEmbedPatch } from '../../utils/scopedFieldsSink';
 import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
 import { zeriNatalInputDefault, normalizeSavedNatal } from './zeriNatal';
@@ -409,7 +409,7 @@ export default class BaziZeriMain extends Component{
 			godKeyPos: mkField(calib.godKeyPos),
 			after23NewDay: mkField(calib.after23NewDay),
 			lateZiHourUseNextDay: mkField(calib.lateZiHourUseNextDay),
-			adjustJieqi: mkField(BAZI_ADJUST_JIEQI_SENT),   // 与八字页同一来源(恒 0:本地引擎不实现节气按纬度调整)
+			adjustJieqi: mkField(0),   // 节气按纬度调整:择日底板缺省不调(内嵌页左栏改了走覆盖层)
 		}, this.state.embedPatch);
 	}
 

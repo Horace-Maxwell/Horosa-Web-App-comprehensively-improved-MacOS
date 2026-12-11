@@ -4,7 +4,7 @@ import re
 
 import swisseph
 
-from flatlib.chart import Chart
+from flatlib.chart import Chart, _SiderealContext
 from flatlib.datetime import Datetime
 from flatlib import angle
 from flatlib import const
@@ -82,12 +82,6 @@ def _civil_cn_string(dt):
     """flatlib Datetime → 'YYYY-MM-DD HH:MM:SS'(民用历:1582 以前儒略历、历史纪年;年份按 civil_calendar
     补到 4 位、公元前前导负号,与前端 formatSignedDate 同形)。公元 1000 年以后与 dt.toCNString() 逐字相同。"""
     return flatlib_civil_string(dt)
-
-
-def _civil_years_after(display_y, count):
-    """本命年之后第 1..count 年的 (历史纪年, 天文年);跨公元元年不产生 0 年。"""
-    a0 = astro_year(int(display_y))
-    return [(display_year(a0 + i), a0 + i) for i in range(1, count + 1)]
 
 
 def _anniversary_rows(display_y, month, day, count):
@@ -284,7 +278,7 @@ STATIC_TIME_KEY_SCALES = {
 #   Simmonite      = 出生当天世界时 0 时 → 次日 0 时太阳赤经行度
 #   BirthdaySunLon = 同一天的太阳黄经行度(生日黄经日行)
 #   Kepler / Brahe = 出生前一个真午夜 → 出生后一个真午夜(出生地太阳下中天)太阳赤经行度;两名同指一法
-#   KeplerClassic / BraheClassic = 「经典」写法:出生后第一个真午夜 → 再下一个真午夜(出生之后那一整个真太阳日)
+#   KeplerClassic / BraheClassic = 「经典」写法:出生后 24 小时太阳黄经行度 λ☉(出生 + 1 日) − λ☉(出生)(外部参考的写法)
 # chart 不可用时回退下列近似常数(防御性,正常路径恒有 chart)。
 PER_CHART_TIME_KEY_FALLBACK = {
     'simmonite': 0.9856473354,
@@ -332,7 +326,7 @@ def _pdTimeKeyScale(time_key, chart=None, age=None, custom=None, geolon=None):
                 if kl == 'birthdaysunlon':
                     return pd_engine.birthday_sun_motion(jd, equatorial=False)
                 if kl in ('keplerclassic', 'braheclassic'):
-                    return pd_engine.true_midnight_sun_ra_motion_next_day(jd, float(geolon or 0.0))
+                    return pd_engine.sun_lon_motion_next_24h(jd)
                 return pd_engine.true_midnight_sun_ra_motion(jd, float(geolon or 0.0))
             except Exception:
                 pass
@@ -368,9 +362,32 @@ def getChartObjects(chart):
 
 # 太阳返照按「所选年份的生日」求根时,种子往前退的天数(见 getSolarReturnByDate)
 SR_SEED_BACK_DAYS = 2.0
+# 返照年表:第 k 次返照的种子 = 本命时刻 + k 个回归年 − 这么多天(恒星黄道每年多约 0.014 天,89 年累计约 1.3 天,10 天留足余量;
+# 上一次返照远在约 355 天前,够不到)
+SR_YEARLIST_SEED_BACK_DAYS = 10.0
+TROPICAL_YEAR_DAYS = 365.24219
+SIDEREAL_YEAR_DAYS = 365.25636
 
 
-def dateSolarReturn(datetime, lon, zodiacal=const.TROPICAL):
+def solarReturnNearAnniversary(natal_chart, k, zodiacal):
+    """第 k 个生日(k 可为负 / 0)那一次太阳返照:种子 = 本命时刻 + k 个太阳年 − SR_YEARLIST_SEED_BACK_DAYS 天,
+    向后求根。太阳年按黄道取(回归 / 恒星),k 再大种子也不漂。连续时间轴,不经民用历(1582 以前 / 公元前同样成立);
+    元旦前后出生的人,当年那次落在上一年 12-31 也照样取到(按民用历年份起找会漏一次、重一次)。"""
+    year = SIDEREAL_YEAR_DAYS if zodiacal == const.SIDEREAL else TROPICAL_YEAR_DAYS
+    seed_jd = natal_chart.date.jd + k * year - SR_YEARLIST_SEED_BACK_DAYS
+    return dateSolarReturn(Datetime.fromJD(seed_jd, natal_chart.date.utcoffset), natal_chart.getObject(const.SUN).lon,
+                           zodiacal, sidereal_mode=natal_chart.sidereal_mode)
+
+
+def dateSolarReturn(datetime, lon, zodiacal=const.TROPICAL, sidereal_mode=None):
+    """太阳回到黄经 lon 的下一时刻。恒星黄道时 sidereal_mode 必须是本命盘所用的岁差(chart.sidereal_mode):
+    求根在盘外,不套盘的岁差上下文就落回缺省 Lahiri,而目标 lon 是按所选岁差算的 —— 选别的岁差时
+    返照盘的日不等于本命日(Fagan-Bradley 差 0.88°、Raman 差 1.45°,返照时刻偏一两天)。"""
+    with _SiderealContext(sidereal_mode if zodiacal == const.SIDEREAL else None):
+        return _dateSolarReturn(datetime, lon, zodiacal)
+
+
+def _dateSolarReturn(datetime, lon, zodiacal):
     flags = swe.SEDEFAULT_FLAG
     if zodiacal == const.SIDEREAL:
         flags = swe.SEDEFAULT_FLAG | swisseph.FLG_SIDEREAL
@@ -390,7 +407,13 @@ def dateSolarReturn(datetime, lon, zodiacal=const.TROPICAL):
     return Datetime.fromJD(jd, datetime.utcoffset)
 
 
-def dateLunarReturn(datetime, lon, zodiacal=const.TROPICAL):
+def dateLunarReturn(datetime, lon, zodiacal=const.TROPICAL, sidereal_mode=None):
+    """月亮回到黄经 lon 的下一时刻;岁差上下文同 dateSolarReturn。"""
+    with _SiderealContext(sidereal_mode if zodiacal == const.SIDEREAL else None):
+        return _dateLunarReturn(datetime, lon, zodiacal)
+
+
+def _dateLunarReturn(datetime, lon, zodiacal):
     flags = swe.SEDEFAULT_FLAG
     if zodiacal == const.SIDEREAL:
         flags = swe.SEDEFAULT_FLAG | swisseph.FLG_SIDEREAL
@@ -593,7 +616,7 @@ class PerPredict:
                 'date': getattr(self.perchart, 'date', None), 'time': getattr(self.perchart, 'time', '12:00:00'),
                 'zone': getattr(self.perchart, 'zone', '+00:00'),
                 'lat': self._coreParseCoord(getattr(self.perchart, 'lat', 0.0)),
-                'lon': self._coreParseCoord(getattr(self.perchart, 'lon', 0.0))})
+                'lon': self._coreParseCoord(getattr(self.perchart, 'lon', 0.0))}, chart=self.perchart.chart)
             return angle.norm(float(syz['hylegDegree']))
         return float(chart.get(releaser).lon)
 
@@ -654,7 +677,7 @@ class PerPredict:
                     'date': getattr(self.perchart, 'date', None),
                     'time': getattr(self.perchart, 'time', '12:00:00'),
                     'zone': getattr(self.perchart, 'zone', '+00:00'),
-                    'lat': geo_lat, 'lon': geo_lon})
+                    'lat': geo_lat, 'lon': geo_lon}, chart=self.perchart.chart)
                 if syz and syz.get('hylegDegree') is not None:
                     out.append({'id': 'N_Syzygy_0', 'lon': angle.norm(float(syz['hylegDegree'])), 'lat': 0.0})
             except Exception:
@@ -811,7 +834,7 @@ class PerPredict:
                 'date': getattr(self.perchart, 'date', None),
                 'time': getattr(self.perchart, 'time', '12:00:00'),
                 'zone': getattr(self.perchart, 'zone', '+00:00'),
-                'lat': geo_lat, 'lon': geo_lon})
+                'lat': geo_lat, 'lon': geo_lon}, chart=self.perchart.chart)
             if syz and syz.get('hylegDegree') is not None:
                 cand['Syzygy'] = float(syz['hylegDegree'])
         except Exception:
@@ -3195,9 +3218,14 @@ class PerPredict:
         res = []
         zone = params['zone']
 
-        # 本命后 89 年逐年(历史纪年,跨公元元年不产生 0 年);显示串经民用历补位
-        for i, _ay in _civil_years_after(self.perchart.year, 89):
-            chart = self.perchart.chart.solarReturn(i)
+        # 本命后 89 年逐年:第 k 次返照在「本命时刻 + k 个回归年」前后一天内,种子从那里往前退 SR_YEARLIST_SEED_BACK_DAYS 天
+        # 再向后求根(与单盘同一个求根函数)。此前按「第 i 年元旦 00:00」向后找:元旦前后一天出生的人,
+        # 当年返照落在上一年 12 月 31 日时被跳过、下一年的返照列两次(每四年一次)。连续太阳年轴也不碰民用历(1582 以前 / 公元前同样成立)。
+        natal = self.perchart.chart
+        for k in range(1, 90):
+            srDate = solarReturnNearAnniversary(natal, k, self.perchart.zodiacal)
+            chart = Chart(srDate, natal.pos, natal.zodiacal, hsys=natal.hsys, IDs=natal._IDs,
+                          sidereal_mode=natal.sidereal_mode, height=natal.height)
             srdt = Datetime.fromJD(chart.date.jd, zone)
             srdtstr = _civil_cn_string(srdt)
             dirparts = srdtstr.split(' ')
@@ -3225,8 +3253,8 @@ class PerPredict:
         try:
             natal_moon = self.perchart.chart.getObject(const.MOON).lon
             base = Datetime.fromJD(srDate.jd - 17.0, srDate.utcoffset)
-            t1 = dateLunarReturn(base, natal_moon, self.perchart.zodiacal)
-            t2 = dateLunarReturn(Datetime.fromJD(t1.jd + 2.0, srDate.utcoffset), natal_moon, self.perchart.zodiacal)
+            t1 = dateLunarReturn(base, natal_moon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
+            t2 = dateLunarReturn(Datetime.fromJD(t1.jd + 2.0, srDate.utcoffset), natal_moon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
             pick = t1 if abs(t1.jd - srDate.jd) <= abs(t2.jd - srDate.jd) else t2
             return pick
         except Exception:
@@ -3248,7 +3276,7 @@ class PerPredict:
         # 页面 / 无头复算的种子是「所选年份 + 生日月日 + 出生时刻」,当年返照常在这个钟面之前几小时(历法与回归年长不齐),
         # 向后求根就跳到下一年(选 2022 得 2023)。种子退两天:同年返照必在生日前后一天内,退两天够不到上一年(相隔约 363 天)。
         returnDate = Datetime.fromJD(returnDate.jd - SR_SEED_BACK_DAYS, returnDate.utcoffset)
-        srDate = dateSolarReturn(returnDate, sun.lon, self.perchart.zodiacal)
+        srDate = dateSolarReturn(returnDate, sun.lon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
         _variant, _latmode = self._srVariantFlags(params)
         if _variant == 'hellenistic':
             srDate = self._hellenisticSrDate(srDate)
@@ -3285,7 +3313,7 @@ class PerPredict:
         # 页面 / 无头复算的种子是「所选年份 + 生日月日 + 出生时刻」,当年返照常在这个钟面之前几小时(历法与回归年长不齐),
         # 向后求根就跳到下一年(选 2022 得 2023)。种子退两天:同年返照必在生日前后一天内,退两天够不到上一年(相隔约 363 天)。
         returnDate = Datetime.fromJD(returnDate.jd - SR_SEED_BACK_DAYS, returnDate.utcoffset)
-        srDate = dateSolarReturn(returnDate, sun.lon, self.perchart.zodiacal)
+        srDate = dateSolarReturn(returnDate, sun.lon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
         _variant, _latmode = self._srVariantFlags(params)
         if _variant == 'hellenistic':
             srDate = self._hellenisticSrDate(srDate)
@@ -3325,7 +3353,7 @@ class PerPredict:
         tm = '00:00'
         zone = params['zone']
         returnDate = Datetime(dt, tm, zone)
-        lrDate = dateLunarReturn(returnDate, moon.lon, self.perchart.zodiacal)
+        lrDate = dateLunarReturn(returnDate, moon.lon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
         chart = Chart(lrDate, pos, self.perchart.zodiacal, hsys=self.perchart.house, IDs=const.LIST_OBJECTS, sidereal_mode=self.perchart.siderealMode)
         srdt = Datetime.fromJD(lrDate.jd, lrDate.utcoffset)
         srdtstr = _civil_cn_string(srdt)
@@ -3356,7 +3384,7 @@ class PerPredict:
             tm = '00:00'
             zone = params['zone']
             returnDate = Datetime(dt, tm, zone)
-            seclrDate = dateLunarReturn(returnDate, moon.lon, self.perchart.zodiacal)
+            seclrDate = dateLunarReturn(returnDate, moon.lon, self.perchart.zodiacal, sidereal_mode=self.perchart.chart.sidereal_mode)
             secchart = Chart(seclrDate, pos, self.perchart.zodiacal, hsys=self.perchart.house, IDs=const.LIST_OBJECTS, sidereal_mode=self.perchart.siderealMode)
             srdt = Datetime.fromJD(seclrDate.jd, seclrDate.utcoffset)
             srdtstr1 = _civil_cn_string(srdt)

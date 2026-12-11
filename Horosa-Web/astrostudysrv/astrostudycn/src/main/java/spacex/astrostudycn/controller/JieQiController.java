@@ -35,7 +35,9 @@ public class JieQiController {
 	// v11:交节那一刻的年 / 月柱改取交节后 1.5 秒(此前 1 秒:公元前走计算服务换算日期、秒位截断,常落回同一秒 → 半数的节落回上一个月),
 	//      「直接时间」档同样校正(此前只在真太阳时 / 平太阳时档校正,直接时间档秒位往下取整的节也落回上一个月)。
 	// v12:年柱与本历年立春本身比(上半年都比,不只一、二月)、农历年号从正月起换 —— 公元前 3200 年以前立春漂到二月底以后,三~五月的节此前算成新的一年。
-	private static final String JieQiYearCacheRev = "jieqi_year_bazi_v12";
+	// v13:各节附带的农历「当日交气」「合朔时刻」按年月日数值认日(公元前与公元 1000 年以前此前为空)。
+	// v14:各节附带的农历——冬月里过了小寒月柱改丑月;节气按相邻三年节气表合查(12 月下旬的小寒、远古次年 1 月的冬至)。
+	private static final String JieQiYearCacheRev = "jieqi_year_bazi_v14";
 
 	@ResponseBody
 	@RequestMapping("/year")

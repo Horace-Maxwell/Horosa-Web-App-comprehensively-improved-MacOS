@@ -64,6 +64,7 @@ export const inputPanelMethods = {
 							<Select value={this.state.schoolGuiTable} onChange={(v)=>this.onSchoolChange('schoolGuiTable', v)} dropdownMatchSelectWidth={false} dropdownClassName="horosa-jinkou-field-dropdown">
 								<Option value="shiwu">实务派</Option>
 								<Option value="liuren">六壬古法</Option>
+								<Option value="gejue">贵人歌（前支为昼）</Option>
 							</Select>
 						</label>
 						<label className="horosa-jinkou-select-field">

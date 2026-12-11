@@ -371,6 +371,8 @@ export async function regenerateTaiyiSnapshot(record, payload){
 	if(po.style === undefined && po.taiyiStyle !== undefined){ options.style = po.taiyiStyle; }
 	if(po.tn === undefined && po.taiyiAccum !== undefined){ options.tn = po.taiyiAccum; }
 	if(po.timeBasis === undefined && po.taiyiTimeBasis !== undefined){ options.timeBasis = po.taiyiTimeBasis; }   // 三式太乙区时间基准
+	if(po.yearBound === undefined && po.taiyiYearBound !== undefined){ options.yearBound = po.taiyiYearBound; }   // 三式太乙区年月计交界
+	if(po.dayConst === undefined && po.taiyiDayConst !== undefined){ options.dayConst = po.taiyiDayConst; }   // 三式太乙区日计积日
 	// 流派五轴组装:对象源(独立太乙 school / 三式 taiyiSchool) + 齿轮扁平键(school_* / taiyiSchool_*)覆盖。
 	{
 		let school = null;

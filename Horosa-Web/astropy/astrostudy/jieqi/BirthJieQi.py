@@ -192,12 +192,9 @@ class BirthJieQi:
 
 
     def jdToSecond(self, jd):
-        tm = Datetime.fromJD(jd, self.zone)
-        list = tm.getLocalGregoDate()
-        day = int(abs(jd))
-        sig = 1 if jd > 0 else -1
-        sec = (list[5] + list[4]*60 + list[3]*3600 + day*24*3600)*sig
-        return int(round(sec))
+        # jd 是 JD 差(偏移量,单位日),直接乘 86400。此前把它当绝对 JD 走 Datetime.fromJD 取钟面时分秒,
+        # 混进了 JD 正午起点与时区(+08:00、116°E 应 −4957 秒,给出 −67043)
+        return int(round(float(jd) * 86400.0))
 
     def computeTimeZi(self, chart):
         if self.byLon == 1:

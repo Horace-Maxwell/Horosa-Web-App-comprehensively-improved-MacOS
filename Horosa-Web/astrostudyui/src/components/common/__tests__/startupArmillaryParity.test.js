@@ -31,6 +31,16 @@ describe('启动等待层浑天仪 = 壳启动窗口浑天仪', ()=>{
 		expect(ARMILLARY_VIEW).toEqual(shell.VIEW);
 	});
 
+	it('进度环不靠 pathLength:周长恰为 100 的圆放大到外圈,dasharray 按百分比写在任何内核上都对', ()=>{
+		const svg = renderArmillary({});
+		expect(svg).not.toMatch(/pathLength/);
+		const m = svg.match(/<circle class="lx-arc" r="([\d.]+)" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\) rotate\(-90\)"/);
+		expect(m).not.toBeNull();
+		expect(2 * Math.PI * Number(m[1])).toBeCloseTo(100, 3);
+		// 放大后正好落在外圈半径上
+		expect(Number(m[1]) * Number(m[4])).toBeCloseTo(ARMILLARY_VIEW.R, 2);
+	});
+
 	it('正中星阙标志用的是同一张蒙版图', ()=>{
 		if(!present){ return; }
 		const sha = (p)=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');

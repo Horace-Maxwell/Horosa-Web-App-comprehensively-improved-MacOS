@@ -9,6 +9,7 @@ import {
 } from '../DunJiaCalc';
 import { buildFaQimenAnalysis } from '../DunJiaFaCalc';
 import { buildLocalBaziResult } from '../../../utils/baziLunarLocal';
+import { cpuNow } from '../../../test/cpuClock';
 
 // 本地真实农历(走 baziLunarLocal,与 in-app 年/月/日家同源),供各排盘体例消费。
 function getGanzi(p){ return (p && (p.ganzhi || p.ganZhi)) || ''; }
@@ -172,9 +173,9 @@ describe('奇门遁甲穷尽压测 · 本地引擎全选项笛卡尔', ()=>{
 	test('本地引擎单次耗时<阈值(期望<500ms,>1s 标红):时家golden区+月家本地各测', ()=>{
 		const fields = makeFields(SAMPLES[0].d, SAMPLES[0].t);
 		const nongli = localNongli(SAMPLES[0].d, SAMPLES[0].t);
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		calcDunJia(fields, nongli, { paiPanType: 2, school: '转盘', qijuMethod: 'zhirun' }, {});
-		const dt = Date.now() - t0;
+		const dt = cpuNow() - t0;
 		expect(dt).toBeLessThan(1000); // >1s = 红线
 	});
 });
@@ -206,7 +207,12 @@ describe('applyGodsPreset/panAnGan/anZhiOf', ()=>{
 		const fu = panAnGan('zhishi_fei', { dipanGua, yy: '阳', shiGan: '庚', zhishiGong: '震' });
 		expect(fu['中']).toBe('庚');
 		const m = panAnGan('manpan_fei', { dipanGua, yy: '阳' });
-		expect(m['坎']).toBe('甲');   // 戊在坎→甲起坎
+		expect(m['坎']).toBe('甲');   // 没给旬首遁仪 → 按戊;戊在坎→甲起坎
+		// 两种起法:值符档从时柱旬首遁仪的地盘宫起,戊宫档一律从地盘戊宫起(甲子旬两档相同)
+		const dunGua = Object.keys(dipanGua).find((g)=>String(dipanGua[g]).charAt(0) === '庚');
+		expect(panAnGan('manpan_fei', { dipanGua, yy: '阳', shiDun: '庚' })[dunGua]).toBe('甲');
+		expect(panAnGan('manpan_fei_wu', { dipanGua, yy: '阳', shiDun: '庚' })['坎']).toBe('甲');
+		expect(panAnGan('manpan_fei_wu', { dipanGua, yy: '阳', shiDun: '戊' })).toEqual(panAnGan('manpan_fei', { dipanGua, yy: '阳', shiDun: '戊' }));
 		const z = panAnGan('zhishi_zhuan', { dipanGua, yy: '阴', shiGan: '丁', zhishiGong: '坤' });
 		expect(Object.keys(z).length).toBe(8);   // 转布中不入
 		expect(z['坤']).toBe('丁');   // 坤地盘己≠丁,不伏吟,时干起值使宫

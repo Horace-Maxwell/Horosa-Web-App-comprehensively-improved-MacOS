@@ -55,11 +55,11 @@ function assertWellFormed(d, label){
 	if(label){ expect(typeof label).toBe('string'); }
 }
 
-describe('矩阵①：五流派开关全组合 × 十二地分（2×2×2×2×2×12 = 384）', ()=>{
-	it('384 组合全部不抛且结构完整', ()=>{
+describe('矩阵①：五流派开关全组合 × 十二地分（2×3×2×2×2×12 = 576）', ()=>{
+	it('576 组合全部不抛且结构完整', ()=>{
 		let n = 0;
 		['zhongqi', 'jiaojie'].forEach((yj)=>{
-			['shiwu', 'liuren'].forEach((gt)=>{
+			['shiwu', 'liuren', 'gejue'].forEach((gt)=>{
 				['di', 'tian'].forEach((gp)=>{
 					['yang', 'yin'].forEach((ps)=>{
 						['shen', 'yin'].forEach((sc)=>{
@@ -88,7 +88,7 @@ describe('矩阵①：五流派开关全组合 × 十二地分（2×2×2×2×2×
 				});
 			});
 		});
-		expect(n).toBe(384);
+		expect(n).toBe(576);
 	});
 });
 
@@ -173,7 +173,7 @@ describe('矩阵④：边界 / 空值 / 极端 / 冲突输入', ()=>{
 			assertWellFormed(d, name);
 			// 非法值一律落到默认档，不得产生第三种状态
 			expect(['zhongqi', 'jiaojie']).toContain(d.schools.yueJiang);
-			expect(['shiwu', 'liuren']).toContain(d.schools.guiTable);
+			expect(['shiwu', 'liuren', 'gejue']).toContain(d.schools.guiTable);
 			expect(['di', 'tian']).toContain(d.schools.guiPan);
 			expect(['yang', 'yin']).toContain(d.schools.panShi);
 			expect(['shen', 'yin']).toContain(d.schools.soilChangSheng);
@@ -188,10 +188,10 @@ describe('矩阵④：边界 / 空值 / 极端 / 冲突输入', ()=>{
 });
 
 describe('矩阵⑤：快照在全组合下良构（AI 链的下游不得吃到脏数据）', ()=>{
-	it('流派×盘式×专题抽样 64 组：无 undefined/NaN/[object，段头唯一', ()=>{
+	it('流派×盘式×专题抽样 96 组：无 undefined/NaN/[object，段头唯一', ()=>{
 		let n = 0;
 		['zhongqi', 'jiaojie'].forEach((yj)=>{
-			['shiwu', 'liuren'].forEach((gt)=>{
+			['shiwu', 'liuren', 'gejue'].forEach((gt)=>{
 				['yang', 'yin'].forEach((ps)=>{
 					['shen', 'yin'].forEach((sc)=>{
 						['', 'fujiashi', 'jiazhai', 'banzhi'].forEach((tk)=>{
@@ -222,7 +222,7 @@ describe('矩阵⑤：快照在全组合下良构（AI 链的下游不得吃到�
 				});
 			});
 		});
-		expect(n).toBe(64);
+		expect(n).toBe(96);
 	});
 });
 

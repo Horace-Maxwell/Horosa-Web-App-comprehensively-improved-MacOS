@@ -5,6 +5,7 @@ import {
 	calculate, daYun, liuNian, liuYue, liuRi, judge, chartExtras, buildSnapshotText,
 	guaRelations, periodLiShu, classifyErShu, duiGua, yaoText, NAME_TO_TRI,
 } from '../../../utils/heluoLocal';
+import { cpuNow } from '../../../test/cpuClock';
 
 const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
@@ -130,11 +131,11 @@ describe('河洛理数穷尽压测 · 全链纯前端引擎', ()=>{
 
 	test('本地引擎单次全链耗时<阈值(期望<500ms,>1s 标红)', ()=>{
 		const fc = FP_CASES[0];
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		const chart = calculate({ fourPillars: fc.fourPillars, gender: '男', hourZhi: '辰', birthYear: fc.birthYear, monthZhi: '寅' });
 		const jg = judge(chart, fc.fourPillars, '寅');
 		const dy = daYun(chart.xian, chart.hou, fc.birthYear);
 		buildSnapshotText(chart, jg, dy);
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

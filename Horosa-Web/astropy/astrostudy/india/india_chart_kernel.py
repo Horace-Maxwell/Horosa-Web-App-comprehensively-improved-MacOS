@@ -461,9 +461,14 @@ class IndiaChartKernel:
     def getBirthStr(self):
         return '{0}-{1}-{2} {3}'.format(self.year, self.month, self.day, self.time)
 
+    def _civilDaySunrise(self):
+        # 出生那个民用日(当地 0 点起)的日出 —— 与非印占盘的「日出」同一口径(timing._apparentSunRise)。
+        # 此前用「出生时刻 + 12 小时往前最近一次日出」:傍晚出生(当地 12 点以后)取到的是第二天的日出。
+        return eph.nextSunrise(Datetime(self.date, '00:00:00', self.zone).jd, self.pos.lat, self.pos.lon)
+
     def getSunRiseTime(self):
         try:
-            sunrise_jd = eph.lastSunrise(self.dateTime.jd + 0.5, self.pos.lat, self.pos.lon)
+            sunrise_jd = self._civilDaySunrise()
             dt = Datetime.fromJD(sunrise_jd, self.zone)
             text = dt.toCNString()
             parts = text.split(' ')
@@ -484,7 +489,7 @@ class IndiaChartKernel:
             return parts[1] if len(parts) > 1 else dt.toCNString()
 
         try:
-            sunrise = eph.lastSunrise(self.dateTime.jd + 0.5, self.pos.lat, self.pos.lon)
+            sunrise = self._civilDaySunrise()
             sunset = eph.nextSunset(sunrise, self.pos.lat, self.pos.lon)
             return {
                 'sunrise': fmt(sunrise),

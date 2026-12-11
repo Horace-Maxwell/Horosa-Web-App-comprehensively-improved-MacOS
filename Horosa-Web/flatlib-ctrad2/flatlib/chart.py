@@ -247,7 +247,8 @@ class Chart:
         date = Datetime('{0}/01/01'.format(year),
                         '00:00',
                         self.date.utcoffset)
-        srDate = ephem.nextSolarReturn(date, sun.lon, self.flags)
+        with self._siderealContext():   # 求根在盘外,套本盘岁差(同 profections)
+            srDate = ephem.nextSolarReturn(date, sun.lon, self.flags)
         # 🐛一行修:Chart 第三位置参数是 zodiacal(str),此前误传 self.flags(int)——
         # const.SIDEREAL('Sidereal') 永不等于整数 → 恒星盘用户的 90 年返照年表恒按回归黄道排,
         # 且 sidereal_mode(ayanamsa)/IDs(天体集)双丢。单盘模式(getSolarReturnByDate 族)不走此路不受影响。

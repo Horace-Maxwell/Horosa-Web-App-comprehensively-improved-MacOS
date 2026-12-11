@@ -2,6 +2,10 @@ import { leapPrefix } from '../../utils/lunarText';
 import {
 	TAIYI_STYLE_OPTIONS,
 	TAIYI_ACCUM_OPTIONS,
+	TAIYI_YEAR_BOUND_OPTIONS,
+	TAIYI_DAY_CONST_OPTIONS,
+	resolveTaiyiYearBound,
+	resolveTaiyiDayConst,
 	calcTaiyiPanFromKintaiyi,
 	buildTaiyiSnapshotLines,
 	getTaiyiStyleLabel,
@@ -25,6 +29,11 @@ export const METHOD_SOURCE_OPTIONS = [
 	{ value: 2, source: '《太乙淘金歌》' },
 	{ value: 3, source: '《太乙局》' },
 ];
+
+// 年月计交界 / 日计积日(单源在 core/TaiYiCore;页面、三式合一、挂载齿轮同表)
+export const YEAR_BOUND_OPTIONS = TAIYI_YEAR_BOUND_OPTIONS.slice();
+export const DAY_CONST_OPTIONS = TAIYI_DAY_CONST_OPTIONS.slice();
+const optionLabel = (list, v)=>{ const hit = list.find((o)=>o.value === v); return hit ? hit.label : ''; };
 
 export const SEX_OPTIONS = [
 	{ value: '男', label: '男' },
@@ -88,6 +97,12 @@ function buildOptions(opt, pan, nongli){
 			? (nongli && nongli.birth ? '真太阳时' : '真太阳时（历法服务未回，本次按直接时间立局）')
 			: '直接时间',
 		daySwitchLabel: options.after23NewDay === 1 ? '23点算第二天' : '24点算第二天',
+		// 年月计交界 / 日计积日(命法走时计,两项不涉;日计积日只管日计)
+		jiStyle: style,
+		yearBound: resolveTaiyiYearBound(options.yearBound),
+		dayConst: resolveTaiyiDayConst(options.dayConst),
+		yearBoundLabel: optionLabel(YEAR_BOUND_OPTIONS, resolveTaiyiYearBound(options.yearBound)),
+		dayConstLabel: optionLabel(DAY_CONST_OPTIONS, resolveTaiyiDayConst(options.dayConst)),
 		// 后端因随包运行时缺 scipy 未算博弈时回传 gameTheoryUnavailable → 如实标注「本次未算」(不撒谎);
 		// 依赖齐全或关闭时逐字不变。
 		gameTheoryLabel: options.gameTheory === 1
@@ -273,6 +288,10 @@ export async function fetchTaiyiPan(fields, nongli, options){
 		// v2.2.1: 之前漏传 lateZi 给后端 → 太乙 23 点切晚子时·时柱起干不变。后端 webtaiyisrv.py 已支持。
 		lateZiHourUseNextDay: opt.lateZiHourUseNextDay !== undefined ? opt.lateZiHourUseNextDay : defaultLateZiHourUseNextDay(),
 		enableGameTheory: opt.gameTheory === 1,
+		// 年月计交界 / 日计积日:只在选了非缺省档、且这一档对这种盘式起作用时发(缺省档请求体逐字不变,计算服务缺省即同一档);
+		// 命法盘两项都不涉,日计积日只管日计
+		...(resolveTaiyiYearBound(opt.yearBound) === 'lunar' && Number(opt.style !== undefined ? opt.style : 3) !== 5 ? { yearBound: 'lunar' } : {}),
+		...(resolveTaiyiDayConst(opt.dayConst) === 'literal' && Number(opt.style) === 2 ? { dayConst: 'literal' } : {}),
 		realSunTime: nongli ? (nongli.birth || '') : '',
 		jiedelta: nongli ? (nongli.jiedelta || '') : '',
 		// 盘上显示的四柱 + 钟面时刻与出生地时区:计算服务以这份四柱算局,判节气(阴阳遁、八宫旺衰)按同一绝对时刻
@@ -316,6 +335,13 @@ export function buildTaiyiSnapshotText(pan){
 	}
 	lines.push(`时间基准：${pan.options ? pan.options.timeBasisLabel : ''}`);
 	lines.push(`换日：${pan.options ? pan.options.daySwitchLabel : ''}`);
+	// 年月计交界 / 日计积日:选了非缺省档才写(缺省档快照逐字不变)
+	if(pan.options && pan.options.yearBound === 'lunar' && pan.options.jiStyle !== 5){
+		lines.push(`年月计交界：${pan.options.yearBoundLabel}（年计积年、月计积月与五福、游神、阳九、百六、太岁禽星同用农历年）`);
+	}
+	if(pan.options && pan.options.dayConst === 'literal' && pan.options.jiStyle === 2){
+		lines.push(`日计积日：${pan.options.dayConstLabel}（统宗、金镜、淘金歌照原常数推，不对日辰；太乙局仍以书中实例为锚）`);
+	}
 	if(pan.reignYear){
 		lines.push(`历史年号：${pan.reignYear}`);
 	}

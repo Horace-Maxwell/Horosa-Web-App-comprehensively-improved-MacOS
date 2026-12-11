@@ -1,15 +1,18 @@
-// 八字页保存的选项(localStorage 'baziopt',八字页左栏写):断命流派 / 盘法四项 / 南半球月令 / 年龄口径 / 生肖归属 / 天医口径。
+// 八字页保存的选项(localStorage 'baziopt',八字页左栏写):断命流派 / 盘法四项 / 南半球月令 / 交节比较 / 禄刃定格 / 卦释配卦 / 年龄口径 / 生肖归属 / 天医口径。
 // 页面起盘、出快照都读它;AI 挂载按记录重算时,齿轮没设的项回落这一份(与页面同源),齿轮的「现值缺省」也读它。
 // 只认各项的合法档(值域与八字页左栏 / 挂载齿轮同表),坏值、别的技法写进来的同名值一律当没设。
 export const BAZI_OPT_STORAGE_KEY = 'baziopt';
 
 export const BAZI_OPT_DOMAINS = {
 	school: ['zonghe', 'fuyi', 'geju', 'tiaohou', 'bingyao', 'tongguan', 'mangpai', 'nayin'],
-	minggongMethod: ['tongxing', 'shufa'],
+	minggongMethod: ['tongxing', 'shufa', 'fengyou'],
 	fenyeVersion: ['common', 'fajue'],
 	southMonth: ['none', 'chong'],
+	jieqiFrame: ['apparent', 'absolute'],   // 交节比较:按真太阳时(缺省)/ 按绝对时刻
 	dayunPrecision: ['precise', 'integer'],
 	cangVersion: ['common', 'fenye'],
+	luRenGe: ['luren', 'benqi'],   // 禄刃定格:按禄刃位(缺省)/ 按月令本气比劫
+	guaScheme: ['najia', 'fangwei'],   // 卦释配卦:纳甲(缺省)/ 天干按方位
 	ageStyle: ['nominal', 'real'],
 	zodiacBoundary: ['lichun', 'lunar'],
 	tianyiSchool: ['xieji', 'ziping'],   // 天医口径:协纪辨方书(缺省) / 子平

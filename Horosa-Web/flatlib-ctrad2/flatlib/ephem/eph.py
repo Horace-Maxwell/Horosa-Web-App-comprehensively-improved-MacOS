@@ -129,13 +129,35 @@ def nextSunset(jd, lat, lon):
     """ Returns the JD of the next sunset. """
     return swe.sweNextTransit(const.SUN, jd, lat, lon, 'SET')
 
+def _lastEvent(nextFn, jd, lat, lon):
+    # jd 之前(含)最近的一次。日出 / 日落时刻逐日变(中纬每天 1~2 分钟、高纬更多),「jd-1 起的第一次」两头都会错:
+    # ① 窗里有两次(今天比昨天早)时取到昨天那次 → 再往后看一次;
+    # ② 窗里一次也没有(今天比昨天晚、时刻落在「昨天 +24h」与今天之间)时取到 jd 之后那次 → 从 jd-2 起重找。
+    # 其余情形与原先同一条求解路径(求根起点影响末位,保持逐字节不变)。
+    first = nextFn(jd - 1.0, lat, lon)
+    if first is not None and first > jd:
+        try:
+            earlier = nextFn(jd - 2.0, lat, lon)
+        except Exception:
+            earlier = None
+        if earlier is None or earlier > jd:
+            return first          # 极区等两天里都求不出:维持原行为
+        first = earlier
+    try:
+        later = nextFn(first + 1.0 / 1440.0, lat, lon)
+    except Exception:
+        return first
+    if later is not None and first <= later <= jd:
+        return later
+    return first
+
 def lastSunrise(jd, lat, lon):
-    """ Returns the JD of the last sunrise. """
-    return nextSunrise(jd - 1.0, lat, lon)
+    """ Returns the JD of the last sunrise (at or before jd). """
+    return _lastEvent(nextSunrise, jd, lat, lon)
 
 def lastSunset(jd, lat, lon):
-    """ Returns the JD of the last sunset. """
-    return nextSunset(jd - 1.0, lat, lon)
+    """ Returns the JD of the last sunset (at or before jd). """
+    return _lastEvent(nextSunset, jd, lat, lon)
 
 
 # === Stations === #

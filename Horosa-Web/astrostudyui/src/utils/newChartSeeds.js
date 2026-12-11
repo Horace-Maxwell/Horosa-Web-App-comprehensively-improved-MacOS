@@ -69,6 +69,7 @@ export const NEW_CHART_SEED_SPEC = {
 	indiaVargaVariant: { def: null, inSchema: false, group: 'india', check: (v)=>isJsonObjectText(v) },
 	indiaKarakaScheme: { def: AstroConst.INDIA_KARAKA_SCHEME_DEFAULT, inSchema: false, group: 'india', check: (v)=>AstroConst.normalizeIndiaKarakaScheme(v) === v },
 	indiaYuddhaCriterion: { def: AstroConst.INDIA_YUDDHA_CRITERION_DEFAULT, inSchema: false, group: 'india', check: (v)=>AstroConst.normalizeIndiaYuddhaCriterion(v) === v },
+	indiaPanelBasis: { def: AstroConst.INDIA_PANEL_BASIS_DEFAULT, inSchema: false, group: 'india', check: (v)=>AstroConst.normalizeIndiaPanelBasis(v) === v },
 	indiaDashaVariants: { def: null, inSchema: false, group: 'india', check: (v)=>!!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 },
 	indiaVargaSet: { def: '1,9,10,12', inSchema: false, group: 'india', check: (v)=>isStr(v, 40) && /^\d+(,\d+){0,3}$/.test(v) },
 	// 主限法口径(方法 / 时间钥匙 / In Zodiaco·Mundo / 流派预设所写的投影·定局·框架·平行)

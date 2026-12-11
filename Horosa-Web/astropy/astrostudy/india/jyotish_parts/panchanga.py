@@ -158,7 +158,8 @@ class PanchangaMixin:
             result['horaTable'] = self.hora_table()
             # Choghadia 民用择时(昼夜各 8 段;P1;新增键,零回归)。
             result['choghadia'] = self.choghadia_table()
-            # Panchaka 五忌:(Tithi+Vara+Nakshatra+Lagna)%9 → 1死/2火/4王/6盗/8病为忌。恒 D1 上升 / 吠陀日。
+            # Panchaka 五忌:(Tithi+Vara+Nakshatra+Lagna)%9 → 1死/2火/4王/6盗/8病为忌。吠陀日;
+            # 上升按「右栏取盘」的出生时刻类口径(ta_*):缺省跟显示盘,选「出生时刻量取本命」/「全取本命」= D1。
             try:
                 from astrostudy.india.primitives import panchaka_remainder, PANCHAKA_TYPES
                 pan = self.panchanga()
@@ -166,7 +167,7 @@ class PanchangaMixin:
                 vara_n = (pan.get('vara') or {}).get('index')
                 nak = pan.get('nakshatra') or {}
                 nak_n = nak.get('index')
-                lagna_n = (list(const.LIST_SIGNS).index(self.d1_asc.sign) + 1) if self.d1_asc else None
+                lagna_n = (list(const.LIST_SIGNS).index(self.ta_asc.sign) + 1) if self.ta_asc else None
                 if tithi_n and vara_n is not None and nak_n and lagna_n:
                     rem = panchaka_remainder(tithi_n, vara_n, nak_n, lagna_n)
                     result['panchaka'] = {

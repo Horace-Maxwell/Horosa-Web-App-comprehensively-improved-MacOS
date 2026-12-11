@@ -137,14 +137,14 @@ class StrengthsMixin:
             jagradadi_avastha, deeptadi_avastha, sayanadi_avastha,
             naisargika_karaka_table, sthira_karaka, lajjitadi_avastha)
         from astrostudy.india.primitives import relation_to_sign_lord, SIGN_LORDS as _SL
-        # 燃烧恒以 D1(真太阳角距;分盘伪经度无物理意义)。
-        sun_lon = getattr(self.d1_sun, 'lon', None)
-        # 复合友敌的临时关系按 D1 星座(古法);D1 七曜星座表。
-        _d1_signs = {}
+        # 燃烧与复合友敌的临时关系按「右栏取盘」的位置类口径(pa_*):缺省跟显示盘,
+        # 选「全取本命」时取 D1(真太阳角距 / 出生星座)。
+        sun_lon = getattr(self.pa_sun, 'lon', None)
+        _pa_signs = {}
         for _pid in JYOTISH_PLANETS:
-            _o1 = safe_get(self.d1_chart, _pid)
+            _o1 = safe_get(self.pa_chart, _pid)
             if _o1:
-                _d1_signs[_pid] = _o1.sign
+                _pa_signs[_pid] = _o1.sign
         _NATURAL_MALEFIC = {const.SUN, const.MARS, const.SATURN, const.NORTH_NODE, const.SOUTH_NODE}
         _MALEFIC_LORDS = {const.SUN, const.MARS, const.SATURN}
         _REL3 = {'adhimitra': 'friend', 'mitra': 'friend', 'sama': 'neutral',
@@ -181,10 +181,11 @@ class StrengthsMixin:
             retro = getattr(obj, 'movedir', None) == 'Retrograde'
             # vargottama = D1 与 D9 同宫，恒以 D1 盘判(与所绘分盘无关)。
             d1_obj = safe_get(self.d1_chart, obj_id)
-            combust = bool(sun_lon is not None and d1_obj is not None
-                           and is_combust(obj_id, d1_obj.lon, sun_lon, retro))
-            # Jagradādi / Dīptādi 情境:对所在座主的复合友敌(临时关系按 D1)、合恶曜、落恶曜座。
-            _compound = relation_to_sign_lord(obj_id, obj.sign, _d1_signs)
+            pa_obj = safe_get(self.pa_chart, obj_id)
+            combust = bool(sun_lon is not None and pa_obj is not None
+                           and is_combust(obj_id, pa_obj.lon, sun_lon, retro))
+            # Jagradādi / Dīptādi 情境:对所在座主的复合友敌(临时关系按 pa 口径)、合恶曜、落恶曜座。
+            _compound = relation_to_sign_lord(obj_id, obj.sign, _pa_signs)
             _compound = None if _compound == 'self' else _compound
             _conj_mal = any(q in _NATURAL_MALEFIC and q != obj_id and _all_signs.get(q) == obj.sign
                             for q in _all_signs)
@@ -281,12 +282,13 @@ class StrengthsMixin:
     def shadbala_bphs(self):
         """六源六力(Sthana/Dig/Kala/Cheshta/Naisargika/Drik)。
 
-        位置类子项(Sthana / Dig / Drik / Cheshta 速度)随当前显示盘;**时间类子项恒取 D1 出生时刻**:
-        昼夜(视日出 / 日没)、Tribhaga、Nathonnatha、Paksha(D1 日月)、Vāra / Hora(吠陀日,日界 = 日出)、
-        Abda / Masa(D1 太阳)、Ayana(D1 赤纬)、Yuddha(D1 星战)。"""
+        位置类子项(Sthana / Dig / Drik / Cheshta 速度)随当前显示盘;Saptavargaja 的友谊恒按 D1 星座。
+        只看出生时刻与地点的子项三档相同:昼夜(视日出 / 日没)、Tribhaga、Nathonnatha、Vāra / Hora(吠陀日,日界 = 日出)。
+        要读日月位置的时间类子项按「右栏取盘」的出生时刻类口径(ta_*,缺省跟显示盘):
+        Paksha(日月角距)、Abda / Masa(太阳所在座)、Ayana(赤纬);Yuddha 与星战面板同一口径(pa_*)。"""
         from astrostudy.india import shadbala_bphs as sb
-        sun_lon = getattr(self.d1_sun, 'lon', 0.0)
-        moon_lon = getattr(self.d1_moon, 'lon', 0.0)
+        sun_lon = getattr(self.ta_sun, 'lon', 0.0)
+        moon_lon = getattr(self.ta_moon, 'lon', 0.0)
         is_day = self._is_day_birth()
         planets = [const.SUN, const.MOON, const.MARS, const.MERCURY,
                    const.JUPITER, const.VENUS, const.SATURN]
@@ -327,7 +329,7 @@ class StrengthsMixin:
             except Exception:
                 mean_speed = None
             movedir = getattr(obj, 'movedir', None)
-            d1_obj = safe_get(self.d1_chart, obj_id)
+            ta_obj = safe_get(self.ta_chart, obj_id)
             # 被照点:本曜外其余六曜对本曜的 Sphuta Drishti(传各照者真黄经,模块按角差算)。
             aspecting = [(o2, getattr(safe_get(self.chart, o2), 'lon', 0.0))
                          for o2 in planets if o2 != obj_id and safe_get(self.chart, o2)]
@@ -344,7 +346,7 @@ class StrengthsMixin:
                 'fractionFromMidnight': frac_mid,
                 'weekdayLord': weekday_lord, 'horaLord': hora_lord,
                 'yearLord': year_lord, 'monthLord': month_lord,
-                'declination': getattr(d1_obj if d1_obj is not None else obj, 'decl', None),
+                'declination': getattr(ta_obj if ta_obj is not None else obj, 'decl', None),
                 'retrograde': movedir == 'Retrograde',
                 'stationary': movedir == 'Stationary',
                 'speed': speed, 'meanSpeed': mean_speed,
@@ -409,7 +411,7 @@ class StrengthsMixin:
         """年/月主(Abda/Masa)的 const 主曜(近似)。
 
         Masa 主 = 太阳进入「当前星座 0°」那一吠陀日的星期主;Abda 主 = 太阳进入白羊 0°那一吠陀日的星期主。
-        近似:以平太阳速度(≈0.98565°/日)由 D1 太阳恒星经度回推入宫日(非 Kali 积日法),
+        近似:以平太阳速度(≈0.98565°/日)由太阳恒星经度(按「右栏取盘」出生时刻类口径)回推入宫日(非 Kali 积日法),
         星期按当地日出界(吠陀日)取。回推/取主曜任一步异常 → (None, None)(该子项 pending)。
         """
         from astrostudy.india import shadbala_bphs as sb

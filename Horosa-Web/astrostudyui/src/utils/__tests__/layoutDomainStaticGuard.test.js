@@ -10,6 +10,9 @@
 // 严禁只为「让测试变绿」而加豁免 —— 理由必须能自证。
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+// 判别力自证的人造违规件写进系统临时目录、对那个目录扫 —— 不往真源码树里写(全量 jest 并行时别的测试枚举 src 会撞上半途删掉的临时件)
+const probeDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'horosa-probe-'));
 const { execSync } = require('child_process');
 const { readSource, isSourceSetPart } = require('./helpers/sourceSet');   // 拆成子模块的大文件按「门面 + 子模块」全集读,其余文件原样读
 
@@ -45,13 +48,14 @@ function isComment(text){
 
 describe('T1 哨兵判别力自证(绿本身不是证据)', () => {
 	it('扫描器在人造违规上必须判红', () => {
-		const tmp = path.join(SRC, 'utils', '__tests__', '__probe_layout_domain__.js');
+		const dir = probeDir();
+		const tmp = path.join(dir, '__probe_layout_domain__.js');
 		fs.writeFileSync(tmp, 'const h = window.innerHeight / shellZoom;\nexport default h;\n');
 		try{
-			const hits = scanDir(SRC, "--include='*.js'").filter((h) => h.file.indexOf('__probe_layout_domain__') >= 0);
+			const hits = scanDir(dir, "--include='*.js'").filter((h) => h.file.indexOf('__probe_layout_domain__') >= 0);
 			expect(hits.length).toBeGreaterThan(0);
 		}finally{
-			fs.unlinkSync(tmp);
+			fs.rmSync(dir, { recursive: true, force: true });
 		}
 	});
 
@@ -142,13 +146,14 @@ function walkJs(dir, out){
 
 describe('T4 rect→style 写回族(第三族域混)', () => {
 	it('扫描器在人造违规上必须判红(判别力自证)', () => {
-		const tmp = path.join(SRC, 'utils', '__tests__', '__probe_rect_write__.js');
+		const dir = probeDir();
+		const tmp = path.join(dir, '__probe_rect_write__.js');
 		fs.writeFileSync(tmp,
 			'const r = el.getBoundingClientRect();\nel.style.width = r.width + "px";\n');
 		try{
 			expect(fileHasRectStyleWrite(tmp)).toBe(true);
 		}finally{
-			fs.unlinkSync(tmp);
+			fs.rmSync(dir, { recursive: true, force: true });
 		}
 	});
 
@@ -210,12 +215,13 @@ function scanPhysical(dir){
 
 describe('T5 物理域视口直读族(读数 − 常数 / 读数 > 断点)', () => {
 	it('扫描器在人造违规上必须判红(判别力自证)', () => {
-		const tmp = path.join(SRC, 'components', '__phys_probe_tmp__.js');
+		const dir = probeDir();
+		const tmp = path.join(dir, '__phys_probe_tmp__.js');
 		fs.writeFileSync(tmp, 'const h = this.props.height ? this.props.height : document.documentElement.clientHeight - 200;\nexport default h;\n');
 		try{
-			const hits = scanPhysical(path.join(SRC, 'components')).filter((h) => h.file === '__phys_probe_tmp__.js');
+			const hits = scanPhysical(dir).filter((h) => h.file === '__phys_probe_tmp__.js');
 			expect(hits.length).toBe(1);
-		}finally{ fs.unlinkSync(tmp); }
+		}finally{ fs.rmSync(dir, { recursive: true, force: true }); }
 	});
 
 	it('🔴 components 全树:documentElement.client* 直读只许出现在豁免表内(带同域 / 兜底依据)', () => {

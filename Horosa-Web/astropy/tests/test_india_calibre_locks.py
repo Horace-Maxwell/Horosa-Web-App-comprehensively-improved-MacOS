@@ -219,7 +219,7 @@ def test_avastha_states_all_reachable():
     assert {'Jagrita', 'Swapna', 'Sushupta'} <= seen_j
 
 
-# ── 恒属 D1 / 出生时刻的量:分盘视图逐字节不变 ──────────────────────────────
+# ── 右栏取盘(panelBasis):全取本命 D1 → 下列各量分盘视图逐字节不变 ──────────────────
 def _d1_fields(j):
     sb = j['shadbalaBphs']
     return {
@@ -243,12 +243,80 @@ def _d1_fields(j):
                                        ('2000/01/01', '10:00:00')])
 def test_d1_invariants_across_vargas(date, time):
     base = dict(MUMBAI, date=date, time=time, gpsLat=19.07, gpsLon=72.87, ad=1,
-                transitDate='2030/06/01')
+                transitDate='2030/06/01', panelBasis='d1')
     ref = _d1_fields(_srv_chart(dict(base, chartnum=1))['jyotish'])
     for cn in (9, 10, 60):
         cur = _d1_fields(_srv_chart(dict(base, chartnum=cn))['jyotish'])
         diff = [k for k in ref if json.dumps(ref[k], sort_keys=True) != json.dumps(cur[k], sort_keys=True)]
         assert diff == [], (cn, diff)
+
+
+def _time_only_fields(j):
+    """只看出生时刻与地点(不读任何星曜位置)的量 + 恒 D1 的块:三档都该逐字节不变。"""
+    sb = j['shadbalaBphs']
+    return {
+        'tithi': j['panchanga']['tithi'],
+        'kalaTime': {p: {k: sb[p]['kala'][k] for k in ('tribhaga', 'nathonnatha', 'vara', 'hora')}
+                     for p in ('Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn')},
+        'gochara': (j.get('gochara') or {}).get('fromMoon'),
+        'dashaLink': (j.get('gochara') or {}).get('dashaLink'),
+        'vimshottari': (j.get('dasha') or {}).get('vimshottari'),
+    }
+
+
+def _time_pos_fields(j):
+    """读日月 / 上升位置的出生时刻类量:「出生时刻量取本命」与「全取本命」下分盘视图不变。"""
+    sb = j['shadbalaBphs']
+    return {
+        'panchaka': j['muhurta'].get('panchaka'),
+        'kala': {p: {k: sb[p]['kala'][k] for k in ('paksha', 'abdaMasa', 'ayana')}
+                 for p in ('Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn')},
+    }
+
+
+def _diff_keys(a, b):
+    return [k for k in a if json.dumps(a[k], sort_keys=True) != json.dumps(b[k], sort_keys=True)]
+
+
+def test_panel_basis_three_way():
+    """右栏取盘三档:D1 视图三档整份 jyotish 逐字节相同;分盘视图下
+    display(缺省)跟显示盘、time_d1 只把出生时刻类量钉 D1、d1 全钉 D1;只看时刻的量三档都不变。"""
+    base = dict(MUMBAI, date='1985/03/12', time='06:45:00', gpsLat=19.07, gpsLon=72.87, ad=1,
+                transitDate='2030/06/01')
+    # D1 视图:三档整份相同(去掉回包里随请求变的字段后比较 jyotish)
+    j_ref = _srv_chart(dict(base, chartnum=1))['jyotish']
+    for pb in ('display', 'time_d1', 'd1', 'garbage'):
+        j = _srv_chart(dict(base, chartnum=1, panelBasis=pb))['jyotish']
+        drop = ('basis',)
+        def _strip(x):
+            if isinstance(x, dict):
+                return {k: _strip(v) for k, v in x.items() if k not in drop}
+            if isinstance(x, list):
+                return [_strip(v) for v in x]
+            return x
+        assert json.dumps(_strip(j), sort_keys=True) == json.dumps(_strip(j_ref), sort_keys=True), pb
+    ref_time = _time_only_fields(j_ref)
+    ref_tpos = _time_pos_fields(j_ref)
+    ref_pos = _d1_fields(j_ref)
+    moved_disp = set()
+    moved_tpos = set()
+    for cn in (9, 10, 60):
+        jd = _srv_chart(dict(base, chartnum=cn))['jyotish']                       # 缺省 = display
+        jt = _srv_chart(dict(base, chartnum=cn, panelBasis='time_d1'))['jyotish']
+        for j in (jd, jt):
+            assert _diff_keys(ref_time, _time_only_fields(j)) == [], cn
+        # time_d1:出生时刻类量钉 D1
+        assert _diff_keys(ref_tpos, _time_pos_fields(jt)) == [], cn
+        # display:位置类与出生时刻类都跟分盘走(自证:确有块随分盘变)
+        moved_disp |= set(_diff_keys(ref_pos, _d1_fields(jd)))
+        moved_tpos |= set(_diff_keys(ref_tpos, _time_pos_fields(jd)))
+        # time_d1 下位置类仍跟分盘走
+        assert set(_diff_keys(ref_pos, _d1_fields(jt))) - {'panchaka', 'paksha', 'kala'}, cn
+        assert jd['kp']['basis'] == 'display' and jd['jaimini']['basis'] == 'display'
+        assert jd['grahaMaitri']['basis'] == 'display' and jd['grahaYuddha']['basis'] == 'display'
+        assert jd['kp'].get('cuspMode') == 'display_chart'
+    assert {'karakas', 'kp'} <= moved_disp, moved_disp
+    assert moved_tpos, '分盘视图下 Panchaka / 月相等出生时刻类量应随显示盘变(否则上面的不变量是平凡的)'
 
 
 # ── KP 意义星:本命与问时盘同一组装 + 节点键同域 + 标准四级 ──────────────────
@@ -276,7 +344,8 @@ def test_kp_natal_uses_shared_assembler_and_nodes_alive():
                 node_star_hits += 1
         for nk in ('Rahu', 'Ketu'):
             assert asm['significators'][nk]['D'], (date, nk)   # 节点代理给出「所主」
-        assert kp['basis'] == 'd1' and kp['houseBasis'] == 'cusp'
+        assert kp['basis'] == 'display' and kp['houseBasis'] == 'cusp'   # D1 视图缺省档
+        assert JyotishEngine(p, panel_basis='d1').kp()['significators'] == want
     assert node_star_hits > 0
 
 
@@ -479,11 +548,11 @@ def test_varga_variant_registry_front_back_parity():
     assert front == {k: tuple(v) for k, v in VARGA_VARIANT_CHOICES.items()}
 
 
-# ── 敌友(Pañcadhā Maitrī):临时友敌恒按 D1,与六力 / 状态所用复合友敌同口径 ─────────
+# ── 敌友(Pañcadhā Maitrī):右栏取盘=全取本命时临时友敌按 D1,与六力 / 状态所用复合友敌同口径 ─────────
 def test_graha_maitri_is_d1_and_matches_primitives():
     from astrostudy.india.primitives import compound_relation
     from astrostudy.india.yoga_engine import safe_get
-    base = dict(MUMBAI, date='1985/03/12', time='06:45:00', gpsLat=19.07, gpsLon=72.87, ad=1)
+    base = dict(MUMBAI, date='1985/03/12', time='06:45:00', gpsLat=19.07, gpsLon=72.87, ad=1, panelBasis='d1')
     ref = _srv_chart(dict(base, chartnum=1))['jyotish']['grahaMaitri']
     assert ref['basis'] == 'd1'
     for cn in (2, 9, 10, 60):

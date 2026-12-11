@@ -1,6 +1,6 @@
 // 外部 MCP 工具接入(P6)合同:slug 与 Rust 同向量;只准入只读(或用户逐个列入);删除类名字一律拒;schema 包成顶层封闭;
 // 总开关关 → enabled() 为假(不进 manifest、调用即 E_TOOL_DISABLED);结果带「未经核实」信封;注销只动 origin external(内置一个不掉)。
-import { EXT_PREFIX, EXT_UNVERIFIED, fnv1aHex6, slugToolName, admitExternalTool, normalizeExternalSchema, registerExternalTools, unregisterExternalTools, unregisterAllExternalTools } from '../../integrations/mcpClient';
+import { EXT_PREFIX, EXT_UNVERIFIED, fnv1aHex6, slugToolName, admitExternalTool, normalizeExternalSchema, registerExternalTools, unregisterExternalTools, unregisterAllExternalTools, externalToolsRegisteredFor } from '../../integrations/mcpClient';
 import { registerBuiltinTools } from '../aiTools';
 import { runTool, exportToolManifest, listTools, __resetToolsForTests } from '../aiTools/registry';
 import { setAgentEnabled, setExternalToolsEnabled, isExternalToolsEnabled } from '../aiAgent/prefs';
@@ -83,4 +83,16 @@ it('🔴 注销只动 origin external:收回本服务器工具 / 全收回,内�
 	expect(listTools().filter((t)=>t.origin === 'external').length).toBe(0);
 	expect(listTools().filter((t)=>t.origin !== 'external').length).toBe(builtin);
 	expect(EXT_PREFIX).toBe('ext_');
+});
+
+it('🔴 服务器 id 互为前缀(time / timezone):收回与计数只认本台,不串到另一台', ()=>{
+	unregisterAllExternalTools();
+	registerExternalTools(SPEC, [RO('now')]);
+	registerExternalTools({ ...SPEC, id: 'timezone', name: '时区' }, [RO('lookup'), RO('convert')]);
+	expect(externalToolsRegisteredFor({ id: 'time' })).toBe(1);
+	expect(externalToolsRegisteredFor({ id: 'timezone' })).toBe(2);
+	expect(unregisterExternalTools({ id: 'time', name: '时间服务' })).toBe(1);
+	expect(listTools().filter((t)=>t.origin === 'external').map((t)=>t.name).sort()).toEqual(['ext_timezone_convert', 'ext_timezone_lookup']);
+	expect(externalToolsRegisteredFor({ id: 'time' })).toBe(0);
+	unregisterAllExternalTools();
 });

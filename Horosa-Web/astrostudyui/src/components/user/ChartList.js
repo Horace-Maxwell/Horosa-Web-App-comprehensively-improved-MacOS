@@ -294,7 +294,7 @@ class ChartList extends Component{
 		const target = !(rows[0] && rows[0][field] === true);
 		const res = runRecordBatch(rows, (r)=>flagLocalChart(r.cid, field, target));
 		toastRecordBatch(message, 'chart', res, (n)=>(field === 'archived' ? (target ? `已归档 ${n} 条（默认列表不再显示，可在「已归档」视图查看）` : `已取消归档 ${n} 条`) : (target ? `已加星 ${n} 条` : `已取消星标 ${n} 条`)));
-		this.setState({ selectedRowKeys: [], selectedRows: [] }, ()=>{
+		this.setState({ selectedKeys: [], selectedRows: [] }, ()=>{	// 选择态键名是 selectedKeys(同 CaseList);写错键名时归档后选择仍挂着、批量条继续作用于已隐藏的记录
 			this.searchByName(this.state.name || '');
 		});
 	}

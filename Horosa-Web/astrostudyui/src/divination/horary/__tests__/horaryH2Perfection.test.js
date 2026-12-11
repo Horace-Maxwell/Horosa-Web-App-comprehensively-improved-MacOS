@@ -242,6 +242,35 @@ describe('H2⑧ 应期九格表+文案分叉+副应期+留驻', () => {
 			});
 		});
 	});
+	it('应期单位表 Sibly 原表:角 天/周/月、续 月/年/不给单位、果宫三格不给单位(不折算数目、不拼串)', () => {
+		const S = { timingUnitTable: 'sibly' };
+		const cell = (ang, sg)=>timingFrom(tfacts(ang, sg), 'mars', 3.2, S);
+		expect(['aries', 'gemini', 'taurus'].map((sg)=>cell('angular', sg).unit)).toEqual(['天', '周', '月']);
+		expect(cell('succedent', 'aries').unit).toBe('月');
+		expect(cell('succedent', 'gemini').unit).toBe('年');
+		const sf = cell('succedent', 'taurus');
+		expect(sf.noUnit).toBe(true);
+		expect(sf.hopeless).toBe(true);
+		expect(sf.text).toContain('希望都过去之后才成');
+		['aries', 'gemini', 'taurus'].forEach((sg)=>{
+			const t = cell('cadent', sg);
+			expect(t.noUnit).toBe(true);
+			expect(t.text).toContain('几乎不成');
+			expect(t.text).not.toMatch(/约 [\d.]+ /);
+			expect(t.unitTable).toBe('sibly');
+		});
+		// 不给单位的格:修正链不出「修正后数目」(没有单位可乘)
+		const m = timingFrom(tfacts('cadent', 'aries'), 'mars', 3.2, { timingUnitTable: 'sibly', timingModifiers: true });
+		expect(m.adjustedQuantity).toBeUndefined();
+		// 缺省(九格递进)与显式 graded 逐字段相同,且与 Sibly 档在续×动 / 果宫确实不同(自证)
+		expect(timingFrom(tfacts('succedent', 'aries'), 'mars', 3.2, { timingUnitTable: 'graded' })).toEqual(timingFrom(tfacts('succedent', 'aries'), 'mars', 3.2, {}));
+		expect(timingFrom(tfacts('succedent', 'aries'), 'mars', 3.2, {}).unit).toBe('周');
+		// 按宫变体真覆盖单位时 Sibly 的不给单位格让位
+		const bh = timingFrom({ planets: { mars: { key: 'mars', sign: 'aries', angularity: 'cadent', speed: 0.6, signlon: 15 }, venus: { key: 'venus', sign: 'taurus', angularity: 'cadent', speed: 1, signlon: 3 } } },
+			'mars', 3.2, { timingUnitTable: 'sibly', timingVariant: 'byHouse', otherKey: 'venus' });
+		expect(bh.unit).toBe('天');
+		expect(bh.noUnit).toBeUndefined();
+	});
 	it('副应期:换座 signChange(剩余弧/按速折算天数)纯增', () => {
 		const t = timingFrom(tfacts('angular', 'aries'), 'mars', 2.0, {});
 		expect(t.signChange).toEqual({ deg: 15, days: 25 });   // (30−15)/0.6

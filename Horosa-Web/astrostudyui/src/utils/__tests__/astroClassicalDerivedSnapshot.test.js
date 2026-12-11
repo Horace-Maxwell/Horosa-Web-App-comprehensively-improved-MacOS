@@ -30,6 +30,28 @@ function makeChartObj(){
 	};
 }
 
+describe('显赫「盘主有力」:读排盘结果自带的五要点盘主 chart.almutenFiguris,缺了才退上升主', ()=>{
+	// 上升白羊 → 上升主火星(落 12 宫、无尊贵 = 0 分);五要点盘主给月亮(4 宫角宫 + 入庙 = 2 分)
+	const withObjs = (extra)=>{
+		const c = makeChartObj();
+		c.chart.objects.push({ id: 'Asc', house: 'House1', sign: 'Aries', signlon: 3, selfDignity: [] });
+		c.chart.objects.push({ id: 'Mars', house: 'House12', sign: 'Pisces', signlon: 20, selfDignity: [] });
+		Object.assign(c.chart, extra || {});
+		return c;
+	};
+	const rowOf = (c)=>computeEminence(c).rows.find((r)=>r.key === 'almuten');
+	it('有 almutenFiguris → 取它(月亮),不标「上升主」', ()=>{
+		const r = rowOf(withObjs({ almutenFiguris: { winner: 'Moon', totals: { Moon: 30, Mars: 12 } } }));
+		expect([r.almuten, r.score]).toEqual(['Moon', 2]);
+		expect(r.factors).not.toContain('上升主');
+	});
+	it('没有 → 退上升座庙主(火星)并标「上升主」', ()=>{
+		const r = rowOf(withObjs());
+		expect([r.almuten, r.score]).toEqual(['Mars', 0]);
+		expect(r.factors).toContain('上升主');
+	});
+});
+
 describe('astro 古典衍化四段 opt-in', ()=>{
 	it('🔴 classicalDerived=true:四段头齐产,显赫总分与 computeEminence 单源一致', ()=>{
 		const chartObj = makeChartObj();

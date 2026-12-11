@@ -8,11 +8,15 @@ import { idbScheduleWrite, idbGetAllByPrefix } from './idbCacheStore';
 import { safeLocalStorageRemove } from './safeStorage';
 import { registerProcessCache } from './processCacheRegistry';
 const LOCAL_CALC_PREFIX = 'horosa.localcalc.';
-const NONG_LI_NS = 'horosa.localcalc.nongli.v4';   // v4:年柱与本历年立春本身比、农历年号从正月起换(公元前 3200 年以前立春前的三~五月此前算成新的一年);v3:计算服务农历加「当日 0 点当令节气」(v2 存的没有,本地节气表域外的奇门 / 金口诀会一直回落只认节的兜底);v2:真太阳时的节气年 / 月柱 / 节后天数改按出生的绝对时刻
+const NONG_LI_NS = 'horosa.localcalc.nongli.v8';   // v8:交节比较缺省回到「真太阳时档拿换算后的时刻比交节」(随后端 cal10);v7:人元司令每段最后一天不再算给上一位(随后端 cal9);v6:冬月里过了小寒月柱改丑月、节气按相邻三年节气表合查(公元 999–1581 年 12 月下旬的小寒、远古公元前次年 1 月的冬至此前漏掉);v5:计算服务的「当日交气」「合朔时刻」按年月日数值认日(公元前与公元 1000 年以前此前为空);v4:年柱与本历年立春本身比、农历年号从正月起换(公元前 3200 年以前立春前的三~五月此前算成新的一年);v3:计算服务农历加「当日 0 点当令节气」(v2 存的没有,本地节气表域外的奇门 / 金口诀会一直回落只认节的兜底);v2:真太阳时的节气年 / 月柱 / 节后天数改按出生的绝对时刻
 const JIE_QI_NS = 'horosa.localcalc.jieqi.v3';   // v3:冬至日柱曾按节气名错捡上年那天(v2 存的种子冬至干支错一年)
-const JIE_QI_YEAR_NS = 'horosa.localcalc.jieqiYear.v3';
-const BIRTH_GANZI_NS = 'horosa.localcalc.birthGanzhi.v1';
-const LIURENG_RUNYEAR_NS = 'horosa.localcalc.liureng.runyear.v1';
+const JIE_QI_YEAR_NS = 'horosa.localcalc.jieqiYear.v5';   // v5:随计算服务节气年表 jieqi_year_bazi_v14(各节附带的农历月柱 / 节气跨年合查);v4:随 jieqi_year_bazi_v13(各节附带的农历「当日交气」「合朔时刻」按年月日认日);此层不随运行时版本失效,后端年表升代次要跟
+// 后端历法口径代次(镜像 NongliHelper.CALENDAR_CACHE_REV;jest 对拍 Java 源码,后端升代次这里漏改 = 测试红)。
+// 本命年干支 / 行年两层存的是后端 /liureng/gods、/liureng/runyear 的结果,不随运行时版本失效 —— 键里带上它,
+// 后端年柱口径一变(cal4 / cal6 / cal8 都动过年柱或月柱)就整体换新,不再长期回放旧口径。
+export const CALENDAR_CACHE_REV = 'cal10';
+const BIRTH_GANZI_NS = `horosa.localcalc.birthGanzhi.v1.${CALENDAR_CACHE_REV}`;
+const LIURENG_RUNYEAR_NS = `horosa.localcalc.liureng.runyear.v1.${CALENDAR_CACHE_REV}`;
 const MAX_NONG_LI = 512;
 const MAX_JIE_QI = 256;
 const MAX_JIE_QI_YEAR = 128;

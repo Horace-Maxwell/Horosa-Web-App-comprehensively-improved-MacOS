@@ -453,9 +453,9 @@ port_listening() {
 
 port_listener_pids() {
   local port="$1"
-  # macOS `netstat -anv` 第 4 列=本地地址、第 6 列=状态、第 11 列=pid(macOS 12+ 布局)。
+  # macOS `netstat -anv` 第 4 列=本地地址、第 6 列=状态、第 11 列=pid(新版 macOS 是「进程名:pid」,取最后一个冒号之后)。
   netstat -anv -p tcp 2>/dev/null \
-    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
+    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' \
     | sort -u || true
 }
 

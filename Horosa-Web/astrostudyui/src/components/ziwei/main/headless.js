@@ -6,7 +6,7 @@ import request from '../../../utils/request';
 import * as Constants from '../../../utils/constants';
 import * as ZiWeiHelper from '../ZiWeiHelper';
 import { ZWBrightnessCustom, normalizeBrightnessCustomTable } from '../data/ziweiTables';
-import { ZWEngineOptions, ziweiNeedsLocalEngine, collectEngineOpts } from '../ziweiOptions';
+import { ZWEngineOptions, ziweiNeedsLocalEngine, collectEngineOpts, sanPanLifeMasterOf } from '../ziweiOptions';
 import { registerZiweiTempOverride, notifyZiweiTempOverrideRestored } from '../ziweiTempOverrideScope';
 import { calcZiwei, deriveSanPan, applyLifeMasterOption } from '../ZiweiCalc';
 import { detectPatterns } from '../ziweiPatterns';
@@ -85,7 +85,7 @@ export function buildZiweiSnapshotForParams(params){
 // 紫微按一张盘的口径临时覆盖引擎单例(四化流派 / 随盘自定义四化与亮度表 / 传本排盘开关),返回还原函数。
 // 挂载快照与盘面截图共用。还原只还原「仍是自己临时值」的那几项:临时覆盖期间用户在紫微页亲手改了同一项,
 // 不拿旧值盖掉用户的新选择(此前 finally 一律还原到进来时的值)。绝不写本机偏好(崩溃残留不污染本机)。
-export const ZW_ENGINE_SWITCH_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
+export const ZW_ENGINE_SWITCH_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'sanPanLifeMaster', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
 	// 手册补齐:亮度源 + 6 显示 overlay + 紫云关系人(挂载侧 per-技法 record 显式覆盖时透传)。
 	'brightnessSource', 'lifeMasterBy', 'liuYueBasis', 'liunianSihuaGan', 'changshengStart', 'changshengDirection', 'kuiYue', 'kongwangStyle', 'flowLuanXi', 'flowHuoLing', 'flowShenshaOnChart', 'childLimit', 'zhongxian', 'huoPan', 'qishuWei', 'borrowPalace', 'taiSuiRuGua', 'taiSuiRelatives', 'xiaoxianMode'];
 
@@ -239,9 +239,9 @@ async function buildZiweiSnapshotForParamsSerial(params){
 				const opts = { timeAlg: params.timeAlg, after23NewDay: params.after23NewDay, lateZiHourUseNextDay: params.lateZiHourUseNextDay, lateZi: ZWEngineOptions.lateZi, yearBoundary: ZWEngineOptions.yearBoundary, ...collectEngineOpts(ZWEngineOptions), lifeMasterBy: ZWEngineOptions.lifeMasterBy || 'ming_branch' };
 				// ⚠️ lifeMasterBy 显式选项(默认 'ming_branch' 命宫支 = Java 同源;fallback 字面量保留防单例缺位)。
 				//    历史上此处钉死生年支防「翻拨开关误改命主」——现由显式选项+ziweiCalc 哨兵金标接防
-				//    (命主按天盘命宫支且不随观察盘移;year_branch = 生年支档)。
+				//    (命主按天盘命宫支,缺省不随观察盘移 —— 三盘命主 = 随观察盘命宫重取时由 deriveSanPan 重取;year_branch = 生年支档)。
 				let localChart = calcZiwei(birth, opts);
-				if(ZWEngineOptions.sanPan && ZWEngineOptions.sanPan !== 'tian'){ localChart = deriveSanPan(localChart, ZWEngineOptions.sanPan); }
+				if(ZWEngineOptions.sanPan && ZWEngineOptions.sanPan !== 'tian'){ localChart = deriveSanPan(localChart, ZWEngineOptions.sanPan, sanPanLifeMasterOf(ZWEngineOptions)); }
 				if(localChart && Array.isArray(localChart.houses) && localChart.houses.length === 12){
 					result.chart = ZiWeiHelper.ziweiCompleteLocalChart(result.chart, localChart);   // Java 顶层字段 + 本地排盘核心 + 本地四柱(与页面同一合并)
 					try{ const lp = detectPatterns(result.chart); if(Array.isArray(lp)){ result.patterns = lp; } }catch(e3){ /* 保留 Java patterns */ }
@@ -263,6 +263,11 @@ async function buildZiweiSnapshotForParamsSerial(params){
 }
 
 // 本地引擎记忆键:生辰 + 引擎开关 + 三盘 + 四化流派 + 生效中的十干四化表(自定义 / 随盘表切换时表内容变)。
+// 三盘 + 三盘命主合成一段记忆签名(天盘时三盘命主不起作用,签名与加这一项之前相同)
+export function sanPanMemoTag(eo){
+	const sp = (eo && eo.sanPan) || 'tian';
+	return sp !== 'tian' && eo && eo.sanPanLifeMaster === 'follow' ? `${sp}:follow` : sp;
+}
 export function localEngineMemoKey(birth, opts, sanPan){
 	const table = ZWConst.getActiveSiHuaGan();
 	return stableSignature(birth, opts, sanPan, (ZWConst.ZWSchool && ZWConst.ZWSchool.school) || '', table);

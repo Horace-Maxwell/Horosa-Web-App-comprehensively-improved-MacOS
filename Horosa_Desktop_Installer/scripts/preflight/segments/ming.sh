@@ -635,12 +635,12 @@ fi
 }
 
 seg_297() {
-# [${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻:与节气窗里离生辰最近的立春(ord == 0 的节)比较,不按固定下标
+# [${PF_NO}] 年柱按立春本身判定 + 交节比较两档:与节气窗里离生辰最近的立春(ord == 0 的节)比较,不按固定下标
 #       (儒略历相对季节约 128 年漂一天,公元前 3200 年以前立春漂到二月底以后;按纬度调整节气还会再挪 ±63 天,不能按月份猜)
 #       (节气窗会在生辰前补项以包住生辰,二月立春前出生时立春不在 [2]);不再「换算跨立春另进一年」;
-#       月令 / 交节距离(起运)拿出生的钟表时刻(oldBirthJdn)比交节 —— 交节是天文瞬间,真太阳时 / 平太阳时只改日柱、时柱,
-#       远离时区中央经线处交节前后年柱、月柱、起运不随时间算法变。锚住防回潮。
-echo "[${PF_NO}] 年柱按立春本身判定 + 交节按出生的绝对时刻"
+#       月令 / 交节距离(起运)一律经 jieRefJdn() 取比较时刻:缺省按真太阳时(换算后的 birthJdn,与 11-30 之前的排法同),
+#       「交节比较」选按绝对时刻时取钟表时刻 oldBirthJdn(真太阳时 / 平太阳时只改日柱、时柱)。任何一处绕开开关直接比即红。锚住防回潮。
+echo "[${PF_NO}] 年柱按立春本身判定 + 交节比较两档(缺省真太阳时 / 可选绝对时刻)"
 S297_BAD=0
 S297_H="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudy/src/main/java/spacex/astrostudy/helper/BaZiHelper.java"
 S297_B="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/BaZi.java"
@@ -651,20 +651,26 @@ grep -q "static Map<String, Object> findLichun(Map<String, Object>\[\] jieqi, do
   && grep -q "Map<String, Object> lichun = findLichun(jieqi, jdn);" "${S297_H}" 2>/dev/null || { bad "[${PF_NO}] 🔴 年柱未按窗口里的立春本身判定(不按月份猜;远古立春在三~五月、调整节气可挪进上一年十二月)"; S297_BAD=1; }
 grep -q "Map<String, Object> map = jieqi\[2\];" "${S297_H}" 2>/dev/null && { bad "[${PF_NO}] 🔴 年柱又按固定下标 jieqi[2] 取立春"; S297_BAD=1; }
 grep -q "nextYear" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 BaZi 又出现跨立春另进一年(年柱已按出生的绝对时刻对立春判定,再进 = 多算一年)"; S297_BAD=1; }
-# 同一口径的另两处:八字直推(BaZiDirect,两个构造路径)与只排四柱(OnlyFourColumns)的交运时刻同样从出生的绝对时刻起算,起运年按钟表上的出生年
+# 同一口径的另两处:八字直推(BaZiDirect,两个构造路径)与只排四柱(OnlyFourColumns)的交运时刻同样经 jieRefJdn() 取(与交节距离同一坐标),起运年按钟表上的出生年
 S297_D="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/BaZiDirect.java"
 S297_O="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/model/OnlyFourColumns.java"
-[ "$(grep -c "this.directTimeJdn = this.oldBirthJdn;" "${S297_D}" 2>/dev/null)" -ge 2 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 BaZiDirect 交运时刻没从出生的绝对时刻(oldBirthJdn)起算(两个构造路径都要)"; S297_BAD=1; }
-grep -q "this.directTimeJdn = this.oldBirthJdn;" "${S297_O}" 2>/dev/null \
-  && grep -q "int birthYear = this.oldBirthParts\[0\];" "${S297_O}" 2>/dev/null || { bad "[${PF_NO}] 🔴 OnlyFourColumns 交运时刻 / 起运出生年没按出生的绝对时刻(钟表时刻)取"; S297_BAD=1; }
-grep -q "private int locateBirthJie() {" "${S297_B}" 2>/dev/null \
-  && grep -q "int jieidx = this.locateBirthJie();" "${S297_B}" 2>/dev/null \
-  && grep -q "if(jdn <= this.oldBirthJdn) {" "${S297_B}" 2>/dev/null \
-  && grep -q "if(this.oldBirthJdn < jiejdn) {" "${S297_B}" 2>/dev/null || { bad "[${PF_NO}] 🔴 交节定位 / 交节距离没按出生的绝对时刻(钟表时刻 oldBirthJdn)比"; S297_BAD=1; }
-grep -q "if(jdn <= this.birthJdn) {" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 交节定位又拿换算后的视时比(真太阳时 / 平太阳时会挪动月柱、年柱、起运)"; S297_BAD=1; }
+[ "$(grep -c "this.directTimeJdn = this.jieRefJdn();" "${S297_D}" 2>/dev/null)" -ge 2 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 BaZiDirect 交运时刻没经 jieRefJdn() 随「交节比较」取(两个构造路径都要)"; S297_BAD=1; }
+grep -q "this.directTimeJdn = this.jieRefJdn();" "${S297_O}" 2>/dev/null \
+  && grep -q "int birthYear = this.oldBirthParts\[0\];" "${S297_O}" 2>/dev/null || { bad "[${PF_NO}] 🔴 OnlyFourColumns 交运时刻没经 jieRefJdn() 取 / 起运出生年没按钟表时刻取"; S297_BAD=1; }
+grep -q "protected double jieRefJdn() {" "${S297_B}" 2>/dev/null \
+  && grep -q "return this.jieqiByClock ? this.oldBirthJdn : this.birthJdn;" "${S297_B}" 2>/dev/null \
+  && grep -q "private int locateBirthJie() {" "${S297_B}" 2>/dev/null \
+  && grep -q "jieidx = this.locateBirthJie();" "${S297_B}" 2>/dev/null \
+  && grep -q "if(jdn <= this.jieRefJdn()) {" "${S297_B}" 2>/dev/null \
+  && grep -q "double refJdn = this.jieRefJdn();" "${S297_B}" 2>/dev/null \
+  && grep -q "if(refJdn < jiejdn) {" "${S297_B}" 2>/dev/null || { bad "[${PF_NO}] 🔴 交节定位 / 交节距离没经 jieRefJdn()(缺省真太阳时 birthJdn / 绝对时刻档 oldBirthJdn)取比较时刻"; S297_BAD=1; }
+grep -Eq "if\(jdn <= this\.(birthJdn|oldBirthJdn)\) \{" "${S297_B}" 2>/dev/null && { bad "[${PF_NO}] 🔴 交节定位绕开「交节比较」开关直接拿某一种时刻比"; S297_BAD=1; }
+for s297_c in BaZiBirthController PaiBaZiController; do
+  grep -q 'map.put("jieqiFrame", "absolute".equals(TransData.getValueAsString("jieqiFrame")) ? "absolute"' "${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudycn/src/main/java/spacex/astrostudycn/controller/${s297_c}.java" 2>/dev/null || { bad "[${PF_NO}] 🔴 ${s297_c} 的「交节比较」没进缓存键(两档会互相串结果)"; S297_BAD=1; }
+done
 s297_rev="$(grep -oE 'JieQiYearCacheRev = "jieqi_year_bazi_v[0-9]+"' "${S297_J}" 2>/dev/null | grep -oE '[0-9]+"$' | tr -d '"')"
 [ "${s297_rev:-0}" -ge 6 ] 2>/dev/null || { bad "[${PF_NO}] 🔴 节气年表缓存代次低于 v6(旧年缓存 180 天返旧四柱)"; S297_BAD=1; }
-for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeDoesNotMoveLichun farWestSolarTimeKeepsAbsoluteJie farBcLichunDriftsPastFebruary latitudeAdjustedLichunYear; do
+for s297_m in februaryBeforeLichunIsPreviousYear julianEraLichunInLateJanuary solarTimeCrossingLichun farWestSolarTimeAcrossJie farBcLichunDriftsPastFebruary latitudeAdjustedLichunYear; do
   grep -q "${s297_m}" "${S297_T}" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺 ${s297_m}"; S297_BAD=1; }
 done
 S297_FAT="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
@@ -676,10 +682,11 @@ if [ -f "${S297_FAT}" ]; then
     unzip -oq "${S297_FAT}" "${s297_as}" "${s297_cn}" -d "${s297_tmp}" 2>/dev/null
     unzip -p "${s297_tmp}/${s297_as}" spacex/astrostudy/helper/BaZiHelper.class 2>/dev/null | strings | pipe_has "findLichun" || { bad "[${PF_NO}] fat jar 未含 findLichun —— 需 astrostudy / astrostudycn install + astrostudyboot clean package"; S297_BAD=1; }
     unzip -p "${s297_tmp}/${s297_cn}" spacex/astrostudycn/model/BaZi.class 2>/dev/null | strings | pipe_has "locateBirthJie" || { bad "[${PF_NO}] fat jar 未含 locateBirthJie —— 需 astrostudycn install + astrostudyboot clean package"; S297_BAD=1; }
+    unzip -p "${s297_tmp}/${s297_cn}" spacex/astrostudycn/model/BaZi.class 2>/dev/null | strings | pipe_has "jieRefJdn" || { bad "[${PF_NO}] fat jar 未含 jieRefJdn(交节比较两档)—— 需 astrostudycn install + astrostudyboot clean package"; S297_BAD=1; }
   fi
   rm -rf "${s297_tmp}"
 fi
-[ "${S297_BAD}" = "0" ] && ok "[${PF_NO}] 年柱按立春本身判定 / 不另进一年 / 交节按出生的绝对时刻 / 年表缓存代次 / 测试 / 运行时 jar 在位"
+[ "${S297_BAD}" = "0" ] && ok "[${PF_NO}] 年柱按立春本身判定 / 不另进一年 / 交节比较两档经同一开关 / 缓存键 / 年表缓存代次 / 测试 / 运行时 jar 在位"
 }
 
 seg_298() {
@@ -730,7 +737,7 @@ grep -q "{ name: 'southMonth', label: '南半球月令'" "$(pf_src_set "${S300_U
   && grep -q "southMonth: baziOptFromRecord(record, 'southMonth', 'none')," "$(pf_src_set "${S300_UI}/utils/aiAnalysisContext.js")" 2>/dev/null || { bad "[${PF_NO}] 🔴 AI 挂载缺南半球月令 / 取盘参数未转发"; S300_BAD=1; }
 grep -q "function flipMonthPillar(hybrid, base){" "$(pf_src_set "${S300_UI}/utils/baziLunarLocal.js")" 2>/dev/null \
   && grep -q "export function isSouthLatitude(params){" "$(pf_src_set "${S300_UI}/utils/baziLunarLocal.js")" 2>/dev/null \
-  && grep -q "'gender', 'southMonth'\];" "${S300_UI}/utils/baziLunarLocal.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 本地引擎缺对冲实现 / 南纬判定 / 核心缓存键未含 southMonth"; S300_BAD=1; }
+  && grep -q "'gender', 'southMonth', 'jieqiFrame', 'adjustJieqi'\];" "${S300_UI}/utils/baziLunarLocal.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 本地引擎缺对冲实现 / 南纬判定 / 核心缓存键未含 southMonth"; S300_BAD=1; }
 grep -q "transient protected boolean southMonthFlip = false;" "${S300_CN}/model/BaZi.java" 2>/dev/null \
   && grep -q 'if(this.southMonthFlip && lat.toLowerCase().contains("s")) {' "${S300_CN}/model/BaZi.java" 2>/dev/null || { bad "[${PF_NO}] 🔴 Java 南纬月柱又成无条件对冲(或缺开关)"; S300_BAD=1; }
 for s300_c in BaZiBirthController PaiBaZiController; do
@@ -831,22 +838,28 @@ grep -aq "normalizeOpenAIMaxTokensKey" "${S179_JAVA}" 2>/dev/null || { S179_BAD=
 seg_299() {
 # [${PF_NO}] 八字本地引擎按出生绝对时刻取年柱 / 月柱 / 交节距离:lunar-javascript 节气表按北京时间,非东八区须把(真太阳时换算后的)
 #       出生时刻折成北京时间去取年 / 月与交节,日柱 / 时柱仍按当地钟表;东八区原样(逐字节不变)。锚住防回潮(2026-09-27)。
+#       2026-12-11 起交节比较两档都在 timeFrame.jieqiFrameViews:缺省真太阳时档(视时坐标)/ 绝对时刻档(年月按绝对时刻、交节距离在当地钟表坐标)。
 echo "[${PF_NO}] 八字本地引擎按绝对时刻换月(非东八区)"
 S299_BAD=0
 S299_L="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/baziLunarLocal.js"
 S299_T="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/__tests__/baziAbsoluteTimeJie.test.js"
+S299_TF="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/baziLunarLocal/timeFrame.js"
 grep -q "function absoluteTimeLunar(localLunar, localSolar, zone" "$(pf_src_set "${S299_L}")" 2>/dev/null \
-  && grep -q "function clockFrameLunar(rawSolar, zone, southFlip){" "$(pf_src_set "${S299_L}")" 2>/dev/null \
+  && grep -q "function clockFrameLunar(rawSolar, zone, southFlip, jieShiftSecs){" "$(pf_src_set "${S299_L}")" 2>/dev/null \
   && grep -qF "export function shiftSolarMinutes(solar, minutes){" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/beijingTimeShift.js" 2>/dev/null \
   && grep -qF "export function shiftSolarSeconds(solar, seconds){" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/beijingTimeShift.js" 2>/dev/null \
-  && pf_imports "${S299_L}" "import { parseZoneHours, bjShiftMinutes, shiftSolarMinutes } from './beijingTimeShift';" \
-  && pf_imports "${S299_L}" "import { Solar, LunarUtil, Lunar, LunarMonth, EightChar } from 'lunar-javascript';" || { bad "[${PF_NO}] 🔴 本地引擎缺按绝对时刻的农历(absoluteTimeLunar / shiftSolarMinutes / EightChar)"; S299_BAD=1; }
-# 年 / 月柱走绝对时刻(完整版 + 奇门轻量版);起运、「某节后第 N 天」、月律分野节后天数走当地钟表坐标视图(不随时间算法变)
-[ "$(grep -c "const baziLunar = absoluteTimeLunar(lunar, solar, params && params.zone" "${S299_L}" 2>/dev/null)" -ge 2 ] \
-  && grep -qF "const yun = EightChar.fromLunar(clockLunar).getYun(gender);" "${S299_L}" 2>/dev/null \
-  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, core.clockLunar, core.rawSolar)" "${S299_L}" 2>/dev/null \
-  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, clockFrameLunar(rawSolarLite, params && params.zone, southFlip), rawSolarLite)" "${S299_L}" 2>/dev/null \
-  && grep -qF "const prevJie = core.clockLunar.getPrevJie();" "${S299_L}" 2>/dev/null || { bad "[${PF_NO}] 🔴 完整版 / 奇门轻量版 / 起运 / 节后天数 / 月律分野 未全部改走绝对时刻与钟表坐标"; S299_BAD=1; }
+  && pf_imports "${S299_TF}" "import { parseZoneHours, bjShiftMinutes, shiftSolarSeconds } from '../beijingTimeShift';" \
+  && pf_imports "${S299_TF}" "import { Solar, LunarUtil, EightChar } from 'lunar-javascript';" || { bad "[${PF_NO}] 🔴 本地引擎缺按绝对时刻的农历(absoluteTimeLunar / shiftSolarMinutes / EightChar)"; S299_BAD=1; }
+# 年 / 月柱与起运、「某节后第 N 天」、月律分野节后天数(完整版 + 奇门轻量版)都按「交节比较」取同一套视图(jieqiFrameViews):
+#   绝对时刻档 = 年月按绝对时刻、交节距离在当地钟表坐标(clockFrameLunar);缺省真太阳时档 = 都在视时坐标
+[ "$(grep -cF "resolveJieqiFrame(params)" "${S299_L}" 2>/dev/null)" -ge 2 ] \
+  && grep -qF "const yun = EightChar.fromLunar(frameLunar).getYun(gender);" "${S299_L}" 2>/dev/null \
+  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, core.frameLunar, core.frameSolar)" "${S299_L}" 2>/dev/null \
+  && grep -qF "buildNongli(lunar, solar, solar, ziweiLunar, frameLunarLite, frameSolarLite)" "${S299_L}" 2>/dev/null \
+  && grep -qF "const prevJie = core.frameLunar.getPrevJie();" "${S299_L}" 2>/dev/null \
+  && grep -qF "frameLunar: clockFrameLunar(rawSolar, zone, southFlip, latSecs)," "${S299_TF}" 2>/dev/null \
+  && grep -qF "return { baziLunar, frameLunar: baziLunar, frameSolar: solar };" "${S299_TF}" 2>/dev/null || { bad "[${PF_NO}] 🔴 完整版 / 奇门轻量版 / 起运 / 节后天数 / 月律分野 未全部按「交节比较」同一套视图取"; S299_BAD=1; }
+grep -qF "交节比较两档" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/__tests__/baziCalibreRegression.test.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺「交节比较两档」"; S299_BAD=1; }
 grep -q "东八区不变(对照)" "${S299_T}" 2>/dev/null && grep -q "巴黎 / 纽约芒种后 2 时 14 分出生" "${S299_T}" 2>/dev/null \
   && grep -q "奇门扫描用轻量版同口径" "${S299_T}" 2>/dev/null || { bad "[${PF_NO}] 🔴 测试缺海外换月 / 东八区对照 / 轻量版同口径"; S299_BAD=1; }
 [ "${S299_BAD}" = "0" ] && ok "[${PF_NO}] 八字本地引擎按绝对时刻换月(完整版 + 轻量版 + 节后天数 + 分野)+ 测试在位"
@@ -874,11 +887,11 @@ done
 grep -qF 'def cnTimeRounded(tm):' "${S302_PY}/astrostudy/jieqi/jieqiconst.py" 2>/dev/null \
   && [ "$(grep -cF 'jieqiconst.cnTimeRounded(newtm)' "${S302_PY}/astrostudy/jieqi/BirthJieQi.py" 2>/dev/null)" -ge 3 ] \
   && [ "$(grep -cF 'jieqiconst.cnTimeRounded(newtm)' "${S302_PY}/astrostudy/jieqi/YearJieQi.py" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气时刻显示不再四舍五入到秒"; S302_BAD=1; }
-# (出生盘卯时「按赤经」口径:出生节气 JieQiBirth 与 BaZiHelper 两处升 w6;年度节气表 JieQiYear 不涉卯时仍 w5)
+# (出生盘卯时「按赤经」口径:出生节气 JieQiBirth 与 BaZiHelper 两处升 w6;年度节气表 JieQiYear 不涉卯时仍 w5;代次只增,w6 起任意一代都认)
 [ "$(grep -cF 'params.put("_v", "w5");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 1 ] \
-  && [ "$(grep -cF 'params.put("_v", "w6");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 2 ] \
+  && [ "$(grep -cE 'params\.put\("_v", "w([6-9]|[1-9][0-9])"\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 2 ] \
   && [ "$(grep -cF 'params.put("_v", "w6");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/BaZiHelper.java" 2>/dev/null)" -ge 2 ] \
-  && [ "$(grep -cE 'w(6|7|8|9)", date, zone\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroCacheHelper.java" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气 / 农历请求缓存代次未升级(老缓存会返回晚 12 秒的交节)"; S302_BAD=1; }
+  && [ "$(grep -cE 'w([6-9]|[1-9][0-9])", date, zone\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroCacheHelper.java" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气 / 农历请求缓存代次未升级(老缓存会返回晚 12 秒的交节)"; S302_BAD=1; }
 # ④ 农历按北京时间编算的农历表、以出生地日期查;月末换月东八区原逻辑、其他时区只比日期;朔时刻标北京时间
 [ "$(grep -cF 'getNongliMonths(year, NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null)" = "1" ] \
   && grep -qF 'getNongliMonths(nexty + "", NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null \
@@ -994,7 +1007,7 @@ fi
 seg_33() {
 # [33] 主限法方位+时间补全·strategy 分发完整性 + 前端选项扩 (含铺满/盘宫制/label 收口)
 #  - perchart.py: pdMethod 白名单与本仓核验集一致 + pdDirect 解析
-#  - 前端 primaryDirectionSync.js: PD_SYNC_REV = 'pd_method_sync_v29' + SUPPORTED_PD_METHODS(核验集)
+#  - 前端 primaryDirectionSync.js: PD_SYNC_REV = 'pd_method_sync_v30' + SUPPORTED_PD_METHODS(核验集)
 #  - 后端 helper.py / webchartsrv.py: PD_SYNC_REV 对齐 v10(否则新盘恒误判重算)
 #  - pd_engine.py: build_directions + solar_arc_for_years(真太阳弧动态钥匙逆函数)
 #  - 表格工具栏单行(无 advanced 第二行,不遮表格);TabPane 名「主限法」
@@ -1005,8 +1018,8 @@ PD33_BAD=0
 PERCHART="$(pf_src_set "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/perchart.py")"
 PD_SYNC="${UISRC}/utils/primaryDirectionSync.js"
 if [ -f "${PD_SYNC}" ]; then
-  if ! grep -q "pd_method_sync_v29" "${PD_SYNC}"; then
-    bad "[33] primaryDirectionSync.js PD_SYNC_REV 未升到 'pd_method_sync_v29' —— 旧缓存不重算,新 方位法/世俗/顺逆/真太阳弧 不生效"
+  if ! grep -q "pd_method_sync_v30" "${PD_SYNC}"; then
+    bad "[33] primaryDirectionSync.js PD_SYNC_REV 未升到 'pd_method_sync_v30' —— 旧缓存不重算,新 方位法/世俗/顺逆/真太阳弧 不生效"
     PD33_BAD=1
   fi
   if ! grep -q "SUPPORTED_PD_METHODS" "${PD_SYNC}"; then
@@ -1020,7 +1033,7 @@ if [ -f "${PD_SYNC}" ]; then
 fi
 # v10:后端 PD_SYNC_REV 必须与前端一致(均 v10),否则每张新盘首查都误判需重算
 for f in "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/helper.py" "${REPO_ROOT}/Horosa-Web/astropy/websrv/webchartsrv.py"; do
-  [ -f "$f" ] && { grep -q "pd_method_sync_v29" "$f" || { bad "[33] 后端 $(basename $f) PD_SYNC_REV 未对齐到 v29(与前端不一致→新盘恒误判重算)"; PD33_BAD=1; }; }
+  [ -f "$f" ] && { grep -q "pd_method_sync_v30" "$f" || { bad "[33] 后端 $(basename $f) PD_SYNC_REV 未对齐到 v30(与前端不一致→新盘恒误判重算)"; PD33_BAD=1; }; }
 done
 # perchart 白名单含上面同一组方位法 + pdDirect 解析存在(顺逆同选)
 if [ -f "${PERCHART}" ]; then
@@ -1057,8 +1070,8 @@ if [ -f "${PD_CTRL}" ]; then
   # 单源化后控制器不再含字面量:判「引用 PdWire.REV」且「PdWire 定义 = 当前代次」(旧判据只认字面量→误红)
   if ! grep -q "PdWire.REV" "${PD_CTRL}"; then
     bad "[33] PredictiveController.java _wireRev 未引用 PdWire.REV(缓存盐单源破)"; PD33_BAD=1
-  elif ! grep -q "pd_method_sync_v29" "${REPO_ROOT}/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/PdWire.java"; then
-    bad "[33] PdWire.REV 未升 v29 —— 旧 ParamHashCache 哈希不失效,新参可能读到旧缓存"; PD33_BAD=1
+  elif ! grep -q "pd_method_sync_v30" "${REPO_ROOT}/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/PdWire.java"; then
+    bad "[33] PdWire.REV 未升 v30 —— 旧 ParamHashCache 哈希不失效,新参可能读到旧缓存"; PD33_BAD=1
   fi
 fi
 PD_CHART="${UISRC}/components/astro/AstroPrimaryDirectionChart.js"

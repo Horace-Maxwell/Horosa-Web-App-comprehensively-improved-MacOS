@@ -1,6 +1,6 @@
 /**
  * 金口诀 Batch 6（P2 精修）golden：
- * ① 大六壬古法贵人表逐干冻结 + 与实务派的差异面锁定；
+ * ① 六壬古法 / 贵人歌两张贵人表逐干冻结 + 与实务派的差异面锁定；
  * ② 天盘法起贵神冻结（地盘/天盘两路各自可复算）；
  * ③ 土之十二长生两派（水土同宫·申 / 火土同宫·寅）；
  * ④ 昼夜口径回报（真实地平 / 时支粗判）。
@@ -25,14 +25,19 @@ const build = (dayGan, timeZhi, opt)=>buildJinKouData(
 	{ diFen: '午', zhanShi: timeZhi, guirengType: 0, isDiurnal: null, ...(opt || {}) }
 );
 
-describe('贵人起例：实务派 / 大六壬古法两表逐干冻结', ()=>{
+describe('贵人起例：实务派 / 六壬古法 / 贵人歌三表逐干冻结', ()=>{
 	// 冻结值 = 各派「贵人所落之支」(guiStartZi)。改表即此处红。
 	const SHIWU = {
 		昼: { 甲: '丑', 乙: '子', 丙: '亥', 丁: '亥', 戊: '丑', 己: '子', 庚: '丑', 辛: '午', 壬: '巳', 癸: '巳' },
 		夜: { 甲: '未', 乙: '申', 丙: '酉', 丁: '酉', 戊: '未', 己: '申', 庚: '未', 辛: '寅', 壬: '卯', 癸: '卯' },
 	};
-	// 大六壬昼夜贵人歌：甲戊庚牛羊 / 乙己鼠猴乡 / 丙丁猪鸡位 / 六辛逢马虎 / 壬癸兔蛇藏。
+	// 六壬古法(手册表):与大六壬模块「遁甲」昼夜贵人表逐干一致
 	const LIUREN = {
+		昼: { 甲: '未', 乙: '申', 丙: '酉', 丁: '亥', 戊: '丑', 己: '子', 庚: '丑', 辛: '寅', 壬: '卯', 癸: '巳' },
+		夜: { 甲: '丑', 乙: '子', 丙: '亥', 丁: '酉', 戊: '未', 己: '申', 庚: '未', 辛: '午', 壬: '巳', 癸: '卯' },
+	};
+	// 昼夜贵人歌(前支作昼):甲戊庚牛羊 / 乙己鼠猴乡 / 丙丁猪鸡位 / 六辛逢马虎 / 壬癸兔蛇藏。
+	const GEJUE = {
 		昼: { 甲: '丑', 乙: '子', 丙: '亥', 丁: '亥', 戊: '丑', 己: '子', 庚: '丑', 辛: '午', 壬: '卯', 癸: '卯' },
 		夜: { 甲: '未', 乙: '申', 丙: '酉', 丁: '酉', 戊: '未', 己: '申', 庚: '未', 辛: '寅', 壬: '巳', 癸: '巳' },
 	};
@@ -44,24 +49,37 @@ describe('贵人起例：实务派 / 大六壬古法两表逐干冻结', ()=>{
 		});
 	});
 
-	it('大六壬古法：十干昼夜二十格逐格冻结', ()=>{
+	it('六壬古法：十干昼夜二十格逐格冻结,且逐干等于大六壬模块「遁甲」贵人表', ()=>{
+		const LR = require('../../liureng/LRConst');
 		GAN10.forEach((g)=>{
 			expect(build(g, '巳', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(LIUREN['昼'][g]);
 			expect(build(g, '亥', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(LIUREN['夜'][g]);
+			expect(LIUREN['昼'][g]).toBe(LR.GuiRengs[1].day[g]);
+			expect(LIUREN['夜'][g]).toBe(LR.GuiRengs[1].night[g]);
 		});
 	});
 
-	it('两派差异面恰为壬癸两干（其余八干两派同）', ()=>{
-		const diff = GAN10.filter((g)=>build(g, '巳').guiStartZi !== build(g, '巳', { schoolGuiTable: 'liuren' }).guiStartZi);
-		expect(diff).toEqual(['壬', '癸']);
+	it('贵人歌：十干昼夜二十格逐格冻结', ()=>{
+		GAN10.forEach((g)=>{
+			expect(build(g, '巳', { schoolGuiTable: 'gejue' }).guiStartZi).toBe(GEJUE['昼'][g]);
+			expect(build(g, '亥', { schoolGuiTable: 'gejue' }).guiStartZi).toBe(GEJUE['夜'][g]);
+		});
+	});
+
+	it('差异面:六壬古法比实务派甲乙丙辛壬五干昼夜对调;贵人歌比实务派只差壬癸两干', ()=>{
+		const diffOf = (gt)=>GAN10.filter((g)=>build(g, '巳').guiStartZi !== build(g, '巳', { schoolGuiTable: gt }).guiStartZi);
+		expect(diffOf('liuren')).toEqual(['甲', '乙', '丙', '辛', '壬']);
+		expect(diffOf('gejue')).toEqual(['壬', '癸']);
 		// 差异形态恒为「昼夜互换」，而非另起一支
-		diff.forEach((g)=>{
-			expect(build(g, '巳', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(SHIWU['夜'][g]);
-			expect(build(g, '亥', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(SHIWU['昼'][g]);
+		['liuren', 'gejue'].forEach((gt)=>{
+			diffOf(gt).forEach((g)=>{
+				expect(build(g, '巳', { schoolGuiTable: gt }).guiStartZi).toBe(SHIWU['夜'][g]);
+				expect(build(g, '亥', { schoolGuiTable: gt }).guiStartZi).toBe(SHIWU['昼'][g]);
+			});
 		});
 	});
 
-	it('古法表逐干合大六壬昼夜贵人歌（歌诀→表的正向复核）', ()=>{
+	it('贵人歌表逐干合昼夜贵人歌（歌诀→表的正向复核）', ()=>{
 		// 歌诀分组：甲戊庚→丑/未，乙己→子/申，丙丁→亥/酉，辛→午/寅，壬癸→卯/巳
 		const SONG = [
 			[['甲', '戊', '庚'], '丑', '未'],
@@ -72,8 +90,8 @@ describe('贵人起例：实务派 / 大六壬古法两表逐干冻结', ()=>{
 		];
 		SONG.forEach(([gans, dayZi, nightZi])=>{
 			gans.forEach((g)=>{
-				expect(build(g, '巳', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(dayZi);
-				expect(build(g, '亥', { schoolGuiTable: 'liuren' }).guiStartZi).toBe(nightZi);
+				expect(build(g, '巳', { schoolGuiTable: 'gejue' }).guiStartZi).toBe(dayZi);
+				expect(build(g, '亥', { schoolGuiTable: 'gejue' }).guiStartZi).toBe(nightZi);
 			});
 		});
 	});

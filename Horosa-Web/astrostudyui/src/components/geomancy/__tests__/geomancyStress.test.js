@@ -2,6 +2,7 @@
 //   (中右栏/AI 挂载据此渲染)。穷举对后端返回的全选项形态(7流派×11问类×5范围×2黄道 + 各 technique 形态 + 缺字)
 //   → ①不抛 ②含关键段([判定]/十二宫/十六图形/解读技法) ③传本注记正确。后端核算本身不在前端 jest 范围(已标注)。
 import { buildGeomancySnapshotText } from '../GeomancyMain';
+import { cpuNow } from '../../../test/cpuClock';
 
 // 后端返回 result 形态枚举(对照 GeomancyMain 选项与 README 真值源)。
 const PROFILES = ['european_classical', 'european_planetary', 'european_modern', 'arabic_raml', 'india_ramal', 'sikidy', 'hakata'];
@@ -111,8 +112,8 @@ describe('天文地占穷尽压测 · 快照编排器(后端核算不在前端�
 
 	test('本地编排单次耗时<阈值(期望<500ms,>1s 标红):全宫全图形快照', ()=>{
 		const result = makeResult({ readingScope: 'L3' });
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		buildGeomancySnapshotText(result);
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

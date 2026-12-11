@@ -11,6 +11,7 @@
 // (见工程约定:构建不跑 ESLint,未用变量都不会失败),所以靠它拦不住 —— 用测试锁。
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import * as parser from '@babel/parser';
 import traverseDefault from '@babel/traverse';
 
@@ -68,7 +69,9 @@ describe('🔴 JSX 重复属性护栏(后者胜 → 前者被静默丢弃)', ()=
 	});
 
 	it('检测器自证:能抓到重复、且不误判展开运算符与不同名属性', ()=>{
-		const tmp = path.join(SRC_ROOT, 'utils', '__tests__', '_dupProbe.tmp.jsx');
+		// 人造违规件写系统临时目录,不往真源码树里写(全量并行时别的测试枚举 src 会撞上半途删掉的临时件)
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'horosa-probe-'));
+		const tmp = path.join(dir, '_dupProbe.tmp.jsx');
 		fs.writeFileSync(tmp, [
 			'const A = ()=>(<div className="a" className="b" id="x" {...rest} {...more}>t</div>);',
 			'const B = ()=>(<span className="ok" style={{}} id="y">t</span>);',
@@ -79,7 +82,7 @@ describe('🔴 JSX 重复属性护栏(后者胜 → 前者被静默丢弃)', ()=
 			expect(hits[0]).toContain('重复属性 className');
 			expect(hits.join()).not.toContain('id');		// 不同元素上的同名属性不算
 		}finally{
-			fs.unlinkSync(tmp);
+			fs.rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });

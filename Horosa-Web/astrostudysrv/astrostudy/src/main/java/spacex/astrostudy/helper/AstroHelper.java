@@ -49,7 +49,8 @@ public class AstroHelper {
 	public static final int EngineLinkErrorCode = 200009;
 	public static final String EngineLinkErrorKey = "local.engine.unreachable";
 
-	public static final String AstroSrvUrl = PropertyPlaceholder.getProperty("astrosrv", "http://127.0.0.1:8899");
+	// 没配 astrosrv(单测)时按 HOROSA_CHART_PORT 取口(与 start_horosa_local.sh 同名同缺省 8899;同机同时跑两份代码检出时第二份换口)
+	public static final String AstroSrvUrl = PropertyPlaceholder.getProperty("astrosrv", "http://127.0.0.1:" + (System.getenv("HOROSA_CHART_PORT") == null || System.getenv("HOROSA_CHART_PORT").isEmpty() ? "8899" : System.getenv("HOROSA_CHART_PORT")));
 	public static final String SolarReturn = PropertyPlaceholder.getProperty("solarreturn", "/predict/solarreturn");
 	public static final String LunarReturn = PropertyPlaceholder.getProperty("lunarreturn", "/predict/lunarreturn");
 	public static final String GivenYear = PropertyPlaceholder.getProperty("givenyear", "/predict/givenyear");
@@ -336,7 +337,8 @@ public class AstroHelper {
 
 	public static Map<String, Object> getNongliMonth(Map<String, Object> params){
 		// w6:农历置闰按日期定冬至所在月(2033 / 2128 等年不再凭空闰秋月)
-		params.put("_v", "w6");
+		// w7:农历年号从正月起换(公元前 3200 年以前立春前的腊月此前标成下一年)
+		params.put("_v", "w7");
 		return request(Nongli, params);
 	}
 	

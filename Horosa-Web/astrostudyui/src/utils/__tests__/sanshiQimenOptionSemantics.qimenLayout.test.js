@@ -478,8 +478,8 @@ describe('奇门齿轮语义 · 暗干 / 暗支', ()=>{
 			RING.forEach((g)=>{ const d = `${doors[g]}`.charAt(0); if(DOOR_HOME_GUA[d]){ out[g] = earth[DOOR_HOME_GUA[d]]; } });
 			return out;
 		}
-		if(v === 'manpan_fei'){   // 时柱旬首遁仪(值符)的地盘宫起甲,十干依洛书序飞满九宫(阳顺阴逆)
-			const dun = DUNYI[xunHead(time)];
+		if(v === 'manpan_fei' || v === 'manpan_fei_wu'){   // 起甲宫:值符档 = 时柱旬首遁仪(值符)的地盘宫;戊宫档 = 地盘戊所在宫。十干依洛书序飞满九宫(阳顺阴逆)
+			const dun = v === 'manpan_fei_wu' ? '戊' : DUNYI[xunHead(time)];
 			const s = LUOSHU_SEQ.indexOf(LUOSHU_SEQ.find((g)=>earth[g] === dun));
 			for(let i = 0; i < 9; i += 1){ out[LUOSHU_SEQ[((s + step * i) % 9 + 9) % 9]] = TEN[i % 10]; }
 			return out;
@@ -528,9 +528,9 @@ describe('奇门齿轮语义 · 暗干 / 暗支', ()=>{
 		for(let i = 0; i < 8; i += 1){ out[ring[(rs + i) % 8]] = TEN[(gi + i) % 10]; }
 		return out;
 	}
-	// 十档全证,阳遁 / 阴遁两张盘各一遍:时干加值使·飞布 / 转布、满盘旋转飞、六仪三奇序飞布要阳顺阴逆(起盘传的遁向是「阳遁 / 阴遁」两字,引擎只看首字)
-	const ANGAN_ALL = ['off', 'dipan', 'zhishi_fei', 'zhishi_zhuan', 'manpan_fei', 'tianpan_zhuan', 'zhishi_fei_yiqi', 'zhishi_fei_yiqi_quan', 'zhishi_fei_yiqi_tong', 'yinpan_yingan'];
-	test('奇门齿轮语义·暗干 十档:逐宫与古法定义相等(飞布 / 转布 / 满盘旋转飞 / 六仪三奇序飞布阳遁顺、阴遁逆)', async ()=>{
+	// 十一档全证,阳遁 / 阴遁两张盘各一遍:时干加值使·飞布 / 转布、满盘旋转飞两种起法、六仪三奇序飞布要阳顺阴逆(起盘传的遁向是「阳遁 / 阴遁」两字,引擎只看首字)
+	const ANGAN_ALL = ['off', 'dipan', 'zhishi_fei', 'zhishi_zhuan', 'manpan_fei', 'manpan_fei_wu', 'tianpan_zhuan', 'zhishi_fei_yiqi', 'zhishi_fei_yiqi_quan', 'zhishi_fei_yiqi_tong', 'yinpan_yingan'];
+	test('奇门齿轮语义·暗干 十一档:逐宫与古法定义相等(飞布 / 转布 / 满盘旋转飞两种起法 / 六仪三奇序飞布阳遁顺、阴遁逆)', async ()=>{
 		for(const tech of TECHS){
 			expect(values(tech, 'anGanMode')).toEqual(ANGAN_ALL);
 			for(const v of ANGAN_ALL){

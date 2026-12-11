@@ -123,6 +123,30 @@ def test_almuten_winner_parity_with_astroextra():
         assert mine_winner == ref['winner'], jd
 
 
+def test_almuten_winner_parity_sect_ruler_only():
+    """盘主三分计分「只计当值主」:扫描 ctx.eff.almutenTripMode 与 almuten_table(perchart.data)同分;
+    且确有时刻与缺省「三主各计」总分不同(开关真生效)。"""
+    import swisseph as swe
+    from astrostudy import election_scan_ext as ext
+
+    base = {'zone': ZONE, 'gpsLat': 39.9042, 'gpsLon': 116.4074, 'hsys': 0, 'zodiacal': 0, 'ad': 1}
+    ctx = es.ScanContext(dict(base, almutenTripMode='sectRulerOnly'))
+    ctx_all = es.ScanContext(base)
+    for c in (ctx, ctx_all):
+        c._syz_lo = swe.julday(2024, 4, 1, 0)
+        c._syz_hi = swe.julday(2024, 5, 2, 0)
+    differs = 0
+    for jd in PARITY_JDS:
+        pc = _perchart_at(jd, almutenTripMode='sectRulerOnly')
+        ref = astroextra.almuten_table(pc)
+        winner, totals = ext._almuten_winner(ctx.moment(jd), ctx)
+        assert totals == ref['totals'], (jd, totals, ref['totals'])
+        assert winner == ref['winner'], jd
+        if totals != ext._almuten_winner(ctx_all.moment(jd), ctx_all)[1]:
+            differs += 1
+    assert differs > 0
+
+
 def test_distribution_parity_with_astroextra():
     import swisseph as swe
     ctx = es.ScanContext({'zone': ZONE, 'gpsLat': 39.9042, 'gpsLon': 116.4074,
@@ -354,12 +378,8 @@ def test_eminence_parity_with_tab_logic_on_perchart():
                 guards += 1
         s3 = 0.0 if guards == 0 else (2.0 if guards >= 2 else 1.0)
 
-        # s4 盘主=上升座庙主
-        asc_sign = None
-        for o in obj['objects']:
-            if _g(o, 'id') == 'Asc':
-                asc_sign = _g(o, 'sign')
-        asc_lord = find(SIGN_RULER[asc_sign])
+        # s4 盘主 = 排盘结果自带的五要点盘主(/chart 把 almuten_table 写进 chart.almutenFiguris,页签读它)
+        asc_lord = find(astroextra.almuten_table(pc)['winner'])
         s4 = 0.0
         if hnum(_g(asc_lord, 'house')) in ANGULAR:
             s4 += 1.0

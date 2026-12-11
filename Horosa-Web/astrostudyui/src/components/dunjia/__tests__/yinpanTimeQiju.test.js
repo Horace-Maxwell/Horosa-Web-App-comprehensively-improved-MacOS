@@ -74,17 +74,19 @@ describe('阴盘·时间起局 × 19 个金标准实例逐宫', () => {
 });
 
 describe('阴盘·时间起局 起局数与接线', () => {
-	it('年支取四柱年柱(立春换年):2006-01-16 年柱乙酉(酉 10 + 腊月 12 + 十七 + 午 7 = 46 → 一局);年柱优先于农历年', () => {
-		expect(yinpanTimeJu({ monthNum: 12, dayNum: 17 }, { year: '乙酉', time: '壬午' })).toEqual({ ju: 1, parts: [10, 12, 17, 7], sum: 46 });
-		expect(yinpanTimeJu({ yearGZByLunar: '乙巳', monthNum: 12, dayNum: 23 }, { year: '丙午', time: '壬午' }).parts[0]).toBe(7);
+	it('年支按农历年(春节换年):2006-01-16 仍是乙酉年(酉 10 + 腊月 12 + 十七 + 午 7 = 46 → 一局);农历年优先于四柱年柱', () => {
+		const r = yinpanTimeJu({ yearGZByLunar: '乙酉', monthNum: 12, dayNum: 17 }, { year: '丙戌', time: '壬午' });
+		expect(r).toEqual({ ju: 1, parts: [10, 12, 17, 7], sum: 46 });
+		expect(yinpanTimeJu({ yearGZByLunar: '乙巳', monthNum: 12, dayNum: 23 }, { year: '丙午', time: '壬午' }).parts[0]).toBe(6);
 	});
-	it('金标准对拍:立春早于春节的几天按立春年、闰月按本月数、23 点后随日界取次日', () => {
+	it('立春与春节之间的几天按农历年、闰月按本月数、23 点后随日界取次日', () => {
 		const lab = (dt, a23)=>panOf(dt, {}, a23).options.dingFaLabel;
 		const ju = (dt, a23)=>panOf(dt, {}, a23).juText.slice(0, 4);
-		// 2026-02-10 立春后、春节前:年柱丙午(午 7)+ 腊月 12 + 廿三 + 午 7 = 49 → 阳四局;2007-02-10 同理亥 12 → 54 → 阳九局
-		expect(lab('2026-02-10 12:00')).toBe('阴盘·时间起局(年支 7 + 农历月 12 + 农历日 23 + 时支 7 = 49,除九余 4)');
-		expect(ju('2026-02-10 12:00')).toBe('阳遁四局');
-		expect(ju('2007-02-10 12:00')).toBe('阳遁九局');
+		// 2026-02-10 立春后、春节前:农历仍是乙巳年(巳 6)+ 腊月 12 + 廿三 + 午 7 = 48 → 阳三局;2007-02-10 同理丙戌(戌 11)→ 53 → 阳八局
+		// (按四柱年柱、立春换年的排法这两天得阳四局 / 阳九局)
+		expect(lab('2026-02-10 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 12 + 农历日 23 + 时支 7 = 48,除九余 3)');
+		expect(ju('2026-02-10 12:00')).toBe('阳遁三局');
+		expect(ju('2007-02-10 12:00')).toBe('阳遁八局');
 		// 闰月按本月数(不论初几):2025 闰六月初八 / 廿二 → 阴九局 / 阴五局;2023 闰二月初四 / 二十 → 阳八局 / 阳六局
 		expect(lab('2025-08-01 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 6 + 农历日 8 + 时支 7 = 27,除九余 0)');
 		expect(ju('2025-08-01 12:00')).toBe('阴遁九局');
@@ -96,8 +98,8 @@ describe('阴盘·时间起局 起局数与接线', () => {
 		// 23 点:22:30 仍是当日亥时 → 阳八局;23:30「23 点算第二天」→ 次日四月廿七子时 → 阳七局
 		expect(ju('2006-05-23 22:30')).toBe('阳遁八局');
 		expect(ju('2006-05-23 23:30', 1)).toBe('阳遁七局');
-		// 春节早于立春的那几天:年柱仍是上一年(2023-01-28 年柱壬寅,寅 3 + 正月 1 + 初七 + 午 7 = 18 → 阳九局);有的排盘此时按农历年(卯)得阳一局
-		expect(lab('2023-01-28 12:00')).toBe('阴盘·时间起局(年支 3 + 农历月 1 + 农历日 7 + 时支 7 = 18,除九余 0)');
+		// 春节早于立春的那几天:农历已是新年(2023-01-28 癸卯,卯 4 + 正月 1 + 初七 + 午 7 = 19 → 阳一局);按四柱年柱(壬寅)的排法得阳九局
+		expect(lab('2023-01-28 12:00')).toBe('阴盘·时间起局(年支 4 + 农历月 1 + 农历日 7 + 时支 7 = 19,除九余 1)');
 	});
 	it('余 0 作 9;取不到农历数时返回 null(退回原起局,不崩)', () => {
 		expect(yinpanTimeJu({ yearGZByLunar: '甲子', monthNum: 1, dayNum: 5 }, { time: '甲子' }).ju).toBe(8);
@@ -134,14 +136,14 @@ describe('阴盘·时间起局 起局数与接线', () => {
 		// 2006-05-23 23:30 = 丙戌年四月廿六子时;次日四月廿七
 		expect(panOf('2006-05-23 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 26 + 时支 1 = 42,除九余 6)');
 		expect(panOf('2006-05-23 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 27 + 时支 1 = 43,除九余 7)');
-		// 除夕 2007-02-17 23:30 = 腊月三十子时(年柱丁亥:立春 02-04 已过);「23 点算第二天」即正月初一
-		expect(panOf('2007-02-17 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 12 + 农历月 12 + 农历日 30 + 时支 1 = 55,除九余 1)');
-		expect(panOf('2007-02-17 23:30', {}, 0).juText.indexOf('阳遁一局')).toBe(0);
+		// 除夕 2007-02-17 23:30 = 丙戌年腊月三十子时;「23 点算第二天」即入丁亥年正月初一
+		expect(panOf('2007-02-17 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 12 + 农历日 30 + 时支 1 = 54,除九余 0)');
+		expect(panOf('2007-02-17 23:30', {}, 0).juText.indexOf('阳遁九局')).toBe(0);
 		expect(panOf('2007-02-17 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 12 + 农历月 1 + 农历日 1 + 时支 1 = 15,除九余 6)');
 	});
 	it('后端形状的农历(无 ziwei* 键)读桥补的 dayBoundaryLunar:与本地历法(择日扫描)同一个局', () => {
-		const java = { year: '二〇〇六', month: '四月', day: '廿六', monthInt: 4, dayInt: 26, yearGanZi: '丙戌', dayBoundaryLunar: { monthNum: 4, dayNum: 27, leap: false } };
-		expect(yinpanTimeJu(java, { year: '丙戌', time: '壬子' })).toEqual({ ju: 7, parts: [11, 4, 27, 1], sum: 43 });
+		const java = { year: '二〇〇六', month: '四月', day: '廿六', monthInt: 4, dayInt: 26, yearGZByLunar: '丙戌', dayBoundaryLunar: { monthNum: 4, dayNum: 27, leap: false, yearGZ: '丙戌' } };
+		expect(yinpanTimeJu(java, { time: '壬子' })).toEqual({ ju: 7, parts: [11, 4, 27, 1], sum: 43 });
 		const local = panOf('2006-05-23 23:30', {}, 1);
 		expect(local.options.dingFaLabel.indexOf('= 43,')).toBeGreaterThan(0);
 		// 没补到(旧缓存 / 本地历法域外)时退回后端当日数,不崩

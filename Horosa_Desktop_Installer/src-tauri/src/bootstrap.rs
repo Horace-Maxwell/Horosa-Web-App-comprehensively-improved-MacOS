@@ -49,6 +49,19 @@ pub(crate) fn trigger_reinstall(app: AppHandle) -> std::result::Result<(), &'sta
     Ok(())
 }
 
+/// 同一进程再次引导(修复运行环境 / 重装运行时 / 重启失败后的回退修复)时,按上一会话的真实端口停掉它的两个后端。
+/// 新会话会另选端口拉起,旧的不停就成了孤儿:退出清理只认新端口,每修一次多一对常驻的 Java + Python,两套还同写一份数据目录。
+/// 首次引导没有旧会话 = 无操作;已停过再停一次 = stop 脚本什么也找不到,无害。
+pub(crate) fn stop_previous_session_backends(app: &AppHandle) {
+    if let Some(prev) = current_session_snapshot(app) {
+        ledger_mark(
+            "rust.bootstrap_stop_previous",
+            Some(serde_json::json!({"backend": prev.backend_port, "chart": prev.chart_port})),
+        );
+        stop_runtime(&prev.paths, Some((prev.backend_port, prev.chart_port)));
+    }
+}
+
 pub(crate) fn cleanup_state(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         if let Ok(mut shutdown) = state.web_shutdown.lock() {
@@ -243,6 +256,8 @@ pub(crate) fn runtime_bootstrap(
     }
     let paths = ensure_runtime_installed(&app, &window, force_runtime_install)?;
     ledger_mark("rust.runtime_check_done", None);
+    // 复核保留现有组件(不删不换)时 ensure_runtime_installed 不会停旧会话:这里统一补停,再在新端口上拉起
+    stop_previous_session_backends(&app);
     // panic 路径清理登记(只第一次生效):app panic 不触发 RunEvent::Exit,
     // 这里把 stop 脚本交给 panic hook,后端子进程不孤儿化。
     let _ = PANIC_STOP_SCRIPT.set((

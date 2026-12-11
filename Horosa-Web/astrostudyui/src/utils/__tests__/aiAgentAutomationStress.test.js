@@ -9,6 +9,7 @@ import { handleAutomationEvent, bindAutomationEngine, __resetAutomationEngineFor
 import { buildActionRunners } from '../aiAgent/automation/actions';
 import { setAutomationEnabled } from '../aiAgent/prefs';
 import { AI_ANALYSIS_STORES, clearStore, listStoreRecords } from '../aiAnalysisStore';
+import { cpuNow } from '../../test/cpuClock';
 
 const detail = (event, payload)=>({ event, payload: payload || {}, at: '2026-01-01T00:00:00.000Z' });
 const tick = ()=>new Promise((r)=>setTimeout(r, 0));
@@ -67,9 +68,9 @@ describe('A2 事件风暴', ()=>{
 		// 那是负载噪声;真退化(每条都同步做 listRules / IDB 之类的重活)会让几乎每条都慢,第 99 百分位照样红。阈值不动
 		const syncMs = [];
 		for(let i = 0; i < 500; i++){
-			const t0 = Date.now();
+			const t0 = cpuNow();
 			emitAutomationEvent('record.saved', { cid: `local-${i}` });
-			syncMs.push(Date.now() - t0);
+			syncMs.push(cpuNow() - t0);
 		}
 		const p99 = syncMs.slice().sort((a, b)=>b - a)[4];
 		expect(p99).toBeLessThan(5);

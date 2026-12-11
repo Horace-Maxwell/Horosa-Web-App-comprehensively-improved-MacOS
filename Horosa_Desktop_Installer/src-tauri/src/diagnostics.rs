@@ -34,7 +34,9 @@ pub(crate) fn redact_secrets(input: &str) -> String {
             || c == '='
     }
     let chars: Vec<char> = input.chars().collect();
-    let lower: Vec<char> = input.to_lowercase().chars().collect();
+    // 逐字 ASCII 小写,与 chars 等长、下标一一对应(模式串全是 ASCII)。此前整串 to_lowercase():
+    // 「İ」(U+0130)小写后变两个字符,其后下标整体错位,同一行后面的密钥部分或整把漏出。
+    let lower: Vec<char> = chars.iter().map(|c| c.to_ascii_lowercase()).collect();
     let n = chars.len();
     let mut out = String::with_capacity(n);
     let mut i = 0usize;

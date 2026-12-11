@@ -10,6 +10,7 @@ import {
 	upsertLocalChart, listLocalCharts, removeLocalChart, pinLocalChart, moveLocalChart, flagLocalChart,
 	touchLocalChart, importLocalChartsBackup, exportLocalChartsBackup,
 } from '../localcharts';
+import { cpuNow } from '../../test/cpuClock';
 
 const CHARTS_KEY = 'horosa.localCharts.v1';
 const FLAG_KEY = 'horosa.perf.recordStoreFastWrite';
@@ -331,7 +332,7 @@ describe('记录库写放大根治', ()=>{
 		}
 		window.localStorage.setItem(CHARTS_KEY, JSON.stringify(seed));
 		listLocalCharts({});   // 冷读入缓存(首写要为全部记录建串,一次性成本)
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		for(let i = 0; i < 50; i++){
 			if(i % 2 === 0){
 				upsertLocalChart({ cid: `local-b-new-${i}`, name: `新增${i}`, birth: '1991-01-01 08:00:00', zone: '+08:00', payload: { snapshot: `新快照${i}` }, updateTime: `2026-08-${String(1 + (i % 28)).padStart(2, '0')} 10:00:00`, preserveUpdateTime: true });
@@ -339,7 +340,7 @@ describe('记录库写放大根治', ()=>{
 				upsertLocalChart({ cid: `local-b-${(i * 37) % 1200}`, name: `改名${i}`, memo: `改备注${i}` });
 			}
 		}
-		const dt = Date.now() - t0;
+		const dt = cpuNow() - t0;
 		expect(dt).toBeLessThanOrEqual(1500);
 		expect(listLocalCharts({ includeArchived: true }).length).toBe(1225);
 		assertBytesIdentity();

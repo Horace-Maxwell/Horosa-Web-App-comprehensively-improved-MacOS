@@ -4,6 +4,7 @@
 //   断言:①不抛 ②结构完整(节气名/时刻格式/日干支合法) ③本地单次<阈值。
 import { buildLocalJieqiYearSeed } from '../../../utils/localNongliAdapter';
 import { isJieQiChartCompatible } from '../JieQiChartsMain';
+import { cpuNow } from '../../../test/cpuClock';
 
 const TERMS24 = ['小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至'];
 const GAN = '甲乙丙丁戊己庚辛壬癸';
@@ -92,8 +93,8 @@ describe('黄历/分至穷尽压测 · 前端纯函数面', ()=>{
 	});
 
 	test('本地引擎单次耗时<阈值(期望<500ms,>1s 标红):一年24节气推算', ()=>{
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		buildLocalJieqiYearSeed(2026, '+08:00');
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

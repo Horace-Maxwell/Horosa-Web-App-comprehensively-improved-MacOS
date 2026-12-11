@@ -84,7 +84,7 @@ public class OnlyFourColumns extends BaZi {
 		this.directAge = this.nextJieSeconds * DirectTimeFactor / (365.25 * 24 * 3600);
 		int sec = ConvertUtility.getValueAsInt(this.nextJieSeconds * DirectTimeFactor);
 		
-		this.directTimeJdn = this.oldBirthJdn;   // 交节距离按绝对时刻算,交运时刻落在当地钟表上
+		this.directTimeJdn = this.jieRefJdn();   // 交运时刻与交节距离同一坐标(绝对时刻档 = 当地钟表;缺省真太阳时档 = 视时)
 		this.directTimeJdn += (sec / 3600.0 / 24.0);
 		this.directTime = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
 		String cal = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
@@ -113,7 +113,7 @@ public class OnlyFourColumns extends BaZi {
 		this.directAge = this.prevJieSeconds * DirectTimeFactor / (365.25 * 24 * 3600);
 		int sec = ConvertUtility.getValueAsInt(this.prevJieSeconds * DirectTimeFactor);
 		
-		this.directTimeJdn = this.oldBirthJdn;   // 交节距离按绝对时刻算,交运时刻落在当地钟表上
+		this.directTimeJdn = this.jieRefJdn();   // 交运时刻与交节距离同一坐标(绝对时刻档 = 当地钟表;缺省真太阳时档 = 视时)
 		this.directTimeJdn += (sec / 3600.0 / 24.0);
 		this.directTime = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
 		String cal = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);

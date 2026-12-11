@@ -87,7 +87,7 @@ describe('BUG-2 本地路径的显示字段回退', ()=>{
 
 	it('全部非默认流派组合下三项恒非空（回退面覆盖全流派）', ()=>{
 		['zhongqi', 'jiaojie'].forEach((yj)=>{
-			['shiwu', 'liuren'].forEach((gt)=>{
+			['shiwu', 'liuren', 'gejue'].forEach((gt)=>{
 				['di', 'tian'].forEach((gp)=>{
 					['yang', 'yin'].forEach((ps)=>{
 						const d = buildJinKouData(mockLR('庚子'), {

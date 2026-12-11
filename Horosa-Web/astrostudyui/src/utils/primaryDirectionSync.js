@@ -5,7 +5,7 @@ import { randomStr, } from './helper';
 // v13 — P0 解耦补齐:投影(pdProjection)×定局(pdFrame)正交两维 + 平行/框架/自定义钥匙/
 // S·P 清单/界系变体。升 SYNC_REV 强制旧持久化 chart 回收重算。
 // v28 — 南半球读法的盘换回真黄经来算(天体对天体的弧与不开时相同,界按标签星座取);恒星盘各点赤经赤纬统一取本日真春分点。
-export const PD_SYNC_REV = 'pd_method_sync_v29';
+export const PD_SYNC_REV = 'pd_method_sync_v30';
 export const DEFAULT_PD_METHOD = 'core_alchabitius';
 export const DEFAULT_PD_PROJECTION = 'ptolemy';       // = core_alchabitius 的投影分量(锁死组合)
 export const DEFAULT_PD_FRAME = 'alcabitius';         // = core_alchabitius 的定局分量(锁死组合)
@@ -305,7 +305,7 @@ export const SUPPORTED_PD_METHODS = [
 
 // 与后端时间换算白名单同步(perpredict:STATIC_TIME_KEY_SCALES + 每盘常数 + 动态钥匙)。按类排列:
 // 古典与平均日行 → 真太阳弧(动态)→ 每盘常数(生日 / 真午夜太阳日行)→ 角点计时(动态)→ 各家常数 → 符号量度 → 自定义。
-// 「（经典）」键 = 传统程序的写法(平黄赤交角 / 出生后一日 / 写死的截断常数),紧跟在各自的改进键后面。
+// 「（经典）」键 = 传统程序的写法(平黄赤交角 / 出生后一日黄经 / 写死的截断常数),紧跟在各自的改进键后面。
 export const SUPPORTED_PD_TIME_KEYS = [
 	'Ptolemy', 'Naibod', 'NaibodRA',
 	'TrueSolarArc', 'TrueSolarArcMean', 'VanDam', 'SymbolicSolarArc',
@@ -350,9 +350,9 @@ export const PD_TIME_KEY_LABELS = {
 	SynodicYear: 'Synodic Year',
 	SynodicYearClassic: 'Synodic Year（经典 0.98435°）',
 	Kepler: 'Kepler（真午夜赤经日行）',
-	KeplerClassic: 'Kepler（经典 · 出生后一日）',
+	KeplerClassic: 'Kepler（经典 · 出生后一日黄经）',
 	Brahe: 'Brahe（真午夜赤经日行）',
-	BraheClassic: 'Brahe（经典 · 出生后一日）',
+	BraheClassic: 'Brahe（经典 · 出生后一日黄经）',
 	SymbolicDegree: 'Symbolic Degree',
 	SymbolicYear: 'Symbolic Year',
 	SymbolicMoon: 'Symbolic Moon',

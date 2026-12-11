@@ -27,7 +27,8 @@ def compute(chart, date, asporb, nodeRetrograde=False, arcSource=const.SUN):
     jddate = chart.date.jd + deltadays
     date = Datetime.fromJD(jddate, chart.date.utcoffset)
 
-    daychart = Chart(date, chart.pos, chart.zodiacal)
+    # 次限那天的盘与本命同一岁差:不传 sidereal_mode 时落回缺省 Lahiri,选别的岁差时弧差两种岁差之差(Fagan-Bradley 0.88°)
+    daychart = Chart(date, chart.pos, chart.zodiacal, sidereal_mode=getattr(chart, 'sidereal_mode', None))
     sun = daychart.get(arcSource)
     orgsun = chart.get(arcSource)
 

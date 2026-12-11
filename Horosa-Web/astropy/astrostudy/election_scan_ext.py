@@ -635,13 +635,15 @@ _MODE_BY_SIGN = ('Cardinal', 'Fixed', 'Mutable')            # sign_idx % 3
 _OUTER3 = ('Uranus', 'Neptune', 'Pluto')
 
 
-def _dig_scores_at(lon_sid):
+def _dig_scores_at(lon_sid, skip=()):
     """某黄经(已恒星化)处的必然尊贵积分表 {七政: 分}。essential 单源(termsVariant 令牌自动生效)。"""
     from flatlib.dignities import essential as _ess
     sign = _es._SIGN_NAMES[int(cores._norm360(lon_sid) // 30.0)]
     dig = _ess.getInfo(sign, cores._norm360(lon_sid) % 30.0)
     out = {}
     for key, sc in _DIGNITY_SCORES.items():
+        if key in skip:
+            continue
         oid = dig.get(key)
         if oid in cores.SEVEN:
             out[oid] = out.get(oid, 0) + sc
@@ -655,8 +657,14 @@ def _almuten_winner(m, ctx):
     totals = {pid: 0 for pid in cores.SEVEN}
     points = [m.lon('Sun') - off, m.lon('Moon') - off, m.asc() - off,
               m.lot_lon('fortuna') - off, m.syzygy_lon() - off]
+    # 三分计分口径(almutenTripMode):'all' 三主各 +3(缺省);'sectRulerOnly' 只计当值主(昼 dayTrip / 夜 nightTrip)
+    sect_only = (getattr(ctx, 'eff', None) or {}).get('almutenTripMode') == 'sectRulerOnly'
+    skip = ()
+    if sect_only:
+        is_day = m.is_diurnal(ctx.eff.get('sectBuffer') or 'geo')
+        skip = ('nightTrip', 'partTrip') if is_day else ('dayTrip', 'partTrip')
     for lon in points:
-        for pid, sc in _dig_scores_at(lon).items():
+        for pid, sc in _dig_scores_at(lon, skip).items():
             totals[pid] += sc
     cusps = m.houses()
     for pid in cores.SEVEN:
@@ -984,7 +992,7 @@ def _eval_classical_pattern(params, ctx, domain):
 
 # ---------------------------------------------------------------------------
 # eminence_level:显赫计分(AstroEminence.computeEminence 五指标逐字;
-# s4 盘主=almuten 胜者(前端无 analysis 时回退上升主,扫描侧取正统盘主,差异 docstring 化)
+# s4 盘主 = 五要点 almuten 胜者,页签读排盘结果里的 chart.almutenFiguris(同一张表),两边同分)
 # ---------------------------------------------------------------------------
 
 _USEFUL_HOUSES = (1, 10, 11, 7, 4, 9, 5)
@@ -1071,10 +1079,10 @@ def eminence_total(m, ctx):
             guards += 1
     s3 = 0.0 if guards == 0 else (2.0 if guards >= 2 else 1.0)
 
-    # s4 盘主有力:与页签 computeEminence.deriveAlmuten 逐字=上升座庙主
-    # (真机实抓:搜「显赫≥8」跳盘后页签显示 5/10——曾用 almuten 胜者致两处分叉,
-    # 搜索结果必须与页签同分,单源铁律凌驾「更正统」取舍)。
-    asc_lord = _ruler_of_sign_idx(sign_idx(m.asc()))
+    # s4 盘主有力:盘主 = 五要点 almuten 胜者(正统取法)。页签 computeEminence.deriveAlmuten 读
+    # 排盘结果的 chart.almutenFiguris(astroextra.almuten_table 同一函数)—— 早先页签拿不到这份数据才退回
+    # 上升座庙主,扫描为了跟页签同分也跟着退回;现在页签有了真盘主,两边一起回到正统取法。
+    asc_lord = _almuten_winner(m, ctx)[0]
     s4 = 0.0
     if house_of_lon(m.lon(asc_lord)) in _ANGULAR_HOUSES:
         s4 += 1.0

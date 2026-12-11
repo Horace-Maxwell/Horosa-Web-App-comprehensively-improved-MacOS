@@ -7,7 +7,7 @@ import { PAIPAN_OPTIONS, ZHISHI_OPTIONS, YUEJIA_QIJU_OPTIONS, qijuMethodOptionsF
 import DateTime from '../../comp/DateTime';
 import SpaceTimePanel from '../../comp/SpaceTimePanel';
 import { getHousesOption } from '../../comp/CompHelper';
-import { TAIYI_STYLE_OPTIONS, TAIYI_ACCUM_OPTIONS } from '../core/TaiYiCore';
+import { TAIYI_STYLE_OPTIONS, TAIYI_ACCUM_OPTIONS, TAIYI_YEAR_BOUND_OPTIONS, TAIYI_DAY_CONST_OPTIONS } from '../core/TaiYiCore';
 import { TIME_BASIS_OPTIONS as TAIYI_TIME_BASIS_OPTIONS } from '../../taiyi/TaiYiCalc';
 import { TAIYI_SCHOOL_OPTIONS, normalizeTaiyiSchool } from '../../taiyi/core/taiyiSchool';
 import { QimenOverlayFields, JianChuField } from '../../dunjia/QimenOverlayControls';
@@ -416,6 +416,19 @@ export const inputPanelMethods = {
 							<span>古法公式</span>
 							<Select size="small" dropdownMatchSelectWidth={false} value={opt.taiyiAccum} onChange={(v)=>this.onOptionChange('taiyiAccum', v)}>
 								{TAIYI_ACCUM_OPTIONS.map((item)=><Option key={`ty_acc_${item.value}`} value={item.value}>{item.label}</Option>)}
+							</Select>
+						</label>
+						{/* 年月计交界 / 日计积日:与独立太乙页同源两项(三式同步) */}
+						<label className="horosa-sanshi-select-field" title="年计、月计的积数随四柱（立春换年、交节换月）还是按农历（正月初一换年、农历月）；五福、游神、阳九、百六同用这一年">
+							<span>年月计交界</span>
+							<Select size="small" dropdownMatchSelectWidth={false} value={opt.taiyiYearBound || 'pillar'} onChange={(v)=>this.onOptionChange('taiyiYearBound', v)}>
+								{TAIYI_YEAR_BOUND_OPTIONS.map((item)=><Option key={`ty_yb_${item.value}`} value={item.value}>{item.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-sanshi-select-field" title="日计积日：与日辰同步（统宗、淘金歌取金镜积日）或各派原常数（统宗、金镜、淘金歌照原常数推）；太乙局两档都以书中实例为锚">
+							<span>日计积日</span>
+							<Select size="small" dropdownMatchSelectWidth={false} value={opt.taiyiDayConst || 'sync'} onChange={(v)=>this.onOptionChange('taiyiDayConst', v)}>
+								{TAIYI_DAY_CONST_OPTIONS.map((item)=><Option key={`ty_dc_${item.value}`} value={item.value}>{item.label}</Option>)}
 							</Select>
 						</label>
 						<label className="horosa-sanshi-select-field" title={zeriLockProps(this.props.zeriLocked, 'taiyiTimeBasis', opt.taiyiTimeBasis || 'direct', this._zeriRestoredLocks).title}>{/* 与独立太乙页同源的「时间基准」控件 */}

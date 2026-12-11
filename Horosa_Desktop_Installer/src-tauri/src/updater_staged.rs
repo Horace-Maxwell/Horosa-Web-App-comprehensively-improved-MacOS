@@ -537,8 +537,23 @@ pub(crate) fn update_start_background(app: AppHandle) -> std::result::Result<(),
     Ok(())
 }
 
+/// 本次应用流程已经停了本地服务(cleanup_state 之后)。之后失败 → 立即按看门狗同一条路径拉起,
+/// 不必等忙守卫放开后看门狗再探两轮(约 40–60 秒,其间主界面排盘全失败)。
+static STAGED_INSTALL_STOPPED_SERVICES: AtomicBool = AtomicBool::new(false);
+
+/// 应用失败后要不要立即拉起服务:只在本次流程确实停过服时(没停过 = 服务仍在跑,重启反而打断)。
+pub(crate) fn should_restore_services_after_failed_apply(stopped_services: bool) -> bool {
+    stopped_services
+}
+
 fn run_staged_install(app: &AppHandle) -> Result<()> {
     // 更新安装会主动停服/对换 runtime:挂 busy 守卫让探活看门狗静默。
+    STAGED_INSTALL_STOPPED_SERVICES.store(false, Ordering::SeqCst);
+    // 启动 / 修复 / 重启服务(含上一次应用失败后的恢复)正在进行:此时停服按 session 里的旧端口停,
+    // 新端口上刚起的进程停不掉、两边又各写一次 session → 孤儿进程。拒绝并请稍候,暂存档保留。
+    if bootstrap_busy() {
+        return Err(anyhow!("本地服务正在启动或恢复,请稍候片刻再点更新"));
+    }
     let _install_busy = BootstrapBusyGuard::hold();
     let staged = {
         let state = app.try_state::<AppState>().context("应用状态不可用")?;
@@ -567,6 +582,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
         if staged.runtime_should_update {
             if let Some(components) = staged.staged_components.as_ref() {
                 cleanup_state(app);
+                STAGED_INSTALL_STOPPED_SERVICES.store(true, Ordering::SeqCst);
                 let roots_total = staged.runtime_roots.len();
                 for (idx, root) in staged.runtime_roots.iter().enumerate() {
                     let notify = make_applying_notifier(app, idx + 1, roots_total);
@@ -609,6 +625,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
             .get_webview_window(MAIN_WINDOW_LABEL)
             .context("缺少主窗口,无法完成本机组件更新")?;
         cleanup_state(app);
+        STAGED_INSTALL_STOPPED_SERVICES.store(true, Ordering::SeqCst);
         if let Some(components) = staged.staged_components.as_ref() {
             let roots_total = staged.runtime_roots.len();
             for (idx, root) in staged.runtime_roots.iter().enumerate() {
@@ -689,6 +706,38 @@ pub(crate) fn update_install_and_restart(app: AppHandle) -> std::result::Result<
             &app,
             serde_json::json!({ "event": "apply_failed", "error": format!("{e:#}") }),
         );
+        // 已停服才失败的(增量部件应用 / 运行时展开出错):忙守卫此时已随 run_staged_install 返回放开,
+        // 另起线程立即恢复(启动要几秒,不阻塞把错误回给页面):先同口重建静态服务器(cleanup_state 连它一起停了),
+        // 再按看门狗同一路径拉起两个后端。拉起的是磁盘上现有的组件 —— 部件对换是原子的,单换组件的路径上仍是旧组件;
+        // 「组件先换好、换壳那一步才失败」时起来的是新组件配旧壳,与以往等看门狗拉起的结果相同。
+        if should_restore_services_after_failed_apply(
+            STAGED_INSTALL_STOPPED_SERVICES.swap(false, Ordering::SeqCst),
+        ) {
+            restore_services_after_failed_apply(&app);
+        }
         format!("{e:#}")
     })
+}
+
+/// 停服之后的更新失败:另起线程立即恢复 —— 先同口重建静态服务器(cleanup_state 连它一起停了),
+/// 再按看门狗同一路径拉起两个后端。增量应用与老的整包更新(check_for_updates)共用。调用时忙守卫须已放开。
+pub(crate) fn restore_services_after_failed_apply(app: &AppHandle) {
+    let app_handle = app.clone();
+    thread::spawn(move || {
+        if let (Some(session), Some(state)) = (
+            current_session_snapshot(&app_handle),
+            app_handle.try_state::<AppState>(),
+        ) {
+            if let Err(err) = rebuild_static_server_same_port(
+                &state.web_shutdown,
+                session.paths.frontend_dir.clone(),
+                session.web_port,
+            ) {
+                eprintln!("restore web server after failed update apply: {err:#}");
+            }
+        }
+        if let Err(err) = restart_local_services(&app_handle, "update-apply-failed") {
+            eprintln!("restore services after failed update apply: {err:#}");
+        }
+    });
 }

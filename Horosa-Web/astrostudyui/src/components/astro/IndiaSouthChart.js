@@ -428,7 +428,7 @@ export function getAspectedSignNumbers(chartObj, aspectSourceId, aspectParadigm)
 		const row = sig && sig[aspectSourceId];
 		const houses = (row && Array.isArray(row.ranked)) ? row.ranked : [];
 		const hs = Array.isArray(chartObj.chart && chartObj.chart.houses) ? chartObj.chart.houses : [];
-		// KP 宫号按 Placidus 宫头区间(恒 D1):D1 视图下按该宫宫头所在座高亮;分盘视图回落按显示盘宫号。
+		// KP 宫号:D1 视图下按该宫 Placidus 宫头所在座高亮;分盘视图回落按显示盘宫号(右栏取盘跟显示盘时 KP 宫头就是该分盘的宫)。
 		const engineNum = chartObj.jyotish.engine && chartObj.jyotish.engine.chartnum;
 		const csl = (Number(engineNum || 1) === 1 && kpBlock && Array.isArray(kpBlock.cuspalSubLords)) ? kpBlock.cuspalSubLords : null;
 		houses.forEach((hnum)=>{

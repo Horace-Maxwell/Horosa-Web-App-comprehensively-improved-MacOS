@@ -88,16 +88,12 @@ pub(crate) fn open_external_url_command(url: String) -> std::result::Result<(), 
 
 #[tauri::command]
 pub(crate) fn trigger_update_check_command(app: AppHandle) -> std::result::Result<(), String> {
-    thread::spawn(move || {
-        if let Err(err) = check_for_updates(app.clone()) {
-            MessageDialog::new()
-                .set_level(MessageLevel::Error)
-                .set_title(shell_text("dlg.update_failed.title"))
-                .set_description(format!("{err:#}"))
-                .set_buttons(MessageButtons::Ok)
-                .show();
-        }
-    });
+    // 与菜单「检查更新」同一入口(非阻塞、增量;结果出在主窗口的更新卡上 → 把主窗口带到前面让人看得见)
+    if let Some(main) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    request_update_check(&app);
     Ok(())
 }
 

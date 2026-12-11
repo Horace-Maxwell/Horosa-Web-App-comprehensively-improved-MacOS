@@ -122,6 +122,12 @@ export const caseStateMethods = {
 				if(payload.options.taiyiTimeBasis === 'direct' || payload.options.taiyiTimeBasis === 'trueSolar'){   // 存案还原太乙时间基准
 					options.taiyiTimeBasis = payload.options.taiyiTimeBasis;
 				}
+				if(payload.options.taiyiYearBound === 'pillar' || payload.options.taiyiYearBound === 'lunar'){   // 年月计交界(缺键 = 出厂值,见上)
+					options.taiyiYearBound = payload.options.taiyiYearBound;
+				}
+				if(payload.options.taiyiDayConst === 'sync' || payload.options.taiyiDayConst === 'literal'){   // 日计积日
+					options.taiyiDayConst = payload.options.taiyiDayConst;
+				}
 				// 奇门流派/起局补充
 				if(payload.options.school){
 					options.school = payload.options.school;

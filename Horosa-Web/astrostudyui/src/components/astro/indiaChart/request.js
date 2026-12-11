@@ -19,7 +19,8 @@ registerProcessCache('india.chart', ()=>{ indiaChartCache.clear(); indiaChartInf
 // 公式订正、宿名单源、子运起讫带精确 ISO、过运默认日恒进请求。
 // v10:引擎新增 yogaTable / extraTables 两个顶层键(Yoga 判定表与补充表)。
 // v11:Chara 大运天蝎 / 水瓶双主缺省档改为「一在本座一在外取在外者」(BPHS 46),同一盘的大运年数会变 —— 旧缓存作废。
-const INDIA_CHART_CACHE_REV = 'india_kernel_v11_chara_dual';
+// v12:右栏取盘(panelBasis)—— 缺省改回「跟显示盘」:分盘视图下 KP / 卡拉卡 / 星战 / 补救 / 敌友 / 燃烧 / 六力月相等随分盘变,旧缓存作废。
+const INDIA_CHART_CACHE_REV = 'india_kernel_v12_panel_basis';
 
 // 过运缺省日 = 「今日」按本盘时区(DateTime.wallClockForChart;不给时区 = 本机今日,原样)
 export function localTodaySlash(zone){
@@ -129,6 +130,9 @@ export function fieldsToParams(fields, overrides = {}){
 	// 星曜战判据(W1-C):仅 'longitude' 才下发;'latitude' 默认零 churn。
 	const yuddhaCriterion = pickOpt('yuddhaCriterion', 'indiaYuddhaCriterion');
 	if(yuddhaCriterion === 'longitude'){ params.yuddhaCriterion = 'longitude'; }
+	// 右栏取盘:仅 time_d1 / d1 才下发;display 默认不带(键不变)。
+	const panelBasis = AstroConst.normalizeIndiaPanelBasis(pickOpt('panelBasis', 'indiaPanelBasis'));
+	if(panelBasis !== 'display'){ params.panelBasis = panelBasis; }
 	// 三旗盘(G8,opt-in):12 次建盘较重,仅面板显式开启才带。
 	const tripataki = pickOpt('tripataki', 'indiaTripataki');
 	if(tripataki){ params.tripataki = 1; }
@@ -213,6 +217,7 @@ export function buildIndiaChartCacheKey(params){
 		vargaVariant: params.vargaVariant,
 		karakaScheme: params.karakaScheme,
 		yuddhaCriterion: params.yuddhaCriterion,
+		panelBasis: params.panelBasis,
 		annualChartType: params.annualChartType,
 		tripataki: params.tripataki,
 		prashnaTime: params.prashnaTime,

@@ -11,14 +11,15 @@ class FactorsMixin:
     """盘面因子:补救 / 功能吉凶 / 宫力 / 星战 / 夹宫 / 三盘同参 / 友敌 / 外行星 / 星宿 / 瑜伽 / 相位 / 尊贵 / 附属上升 / 阿鲁达 / 行运 / 合盘壳。"""
 
     def remedies(self):
-        """补救(宝石/化解)：取需增力的弱曜(落陷/燃烧)→ 宝石建议。恒以 D1 盘算。"""
+        """补救(宝石/化解)：取需增力的弱曜(落陷/燃烧)→ 宝石建议。
+        按「右栏取盘」的位置类口径(pa_*):缺省跟显示盘,选「全取本命」时取 D1。"""
         try:
             from astrostudy.india.remedies import compute as remedies_compute
             from astrostudy.india.primitives import is_combust
             weak = []
-            sun_lon = getattr(self.d1_sun, 'lon', None)
+            sun_lon = getattr(self.pa_sun, 'lon', None)
             for obj_id in JYOTISH_PLANETS:
-                obj = safe_get(self.d1_chart, obj_id)
+                obj = safe_get(self.pa_chart, obj_id)
                 if not obj:
                     continue
                 dignity = self.dignity(obj_id, obj.sign, obj.signlon)
@@ -68,10 +69,10 @@ class FactorsMixin:
 
     def graha_yuddha(self):
         """行星战争(Graha Yuddha):两星 <1° 同宫即战;纬度更北者胜,败者力损。仅五星参战。
-        **恒以 D1**(真黄经 / 真黄纬的物理近合;分盘伪经度相距 1° 不是星战)。"""
+        按「右栏取盘」的位置类口径(pa_*):缺省跟显示盘;选「全取本命」时取 D1 真黄经 / 真黄纬的物理近合。"""
         try:
             war_ids = [const.MARS, const.MERCURY, const.JUPITER, const.VENUS, const.SATURN]
-            objs = [(p, safe_get(self.d1_chart, p)) for p in war_ids]
+            objs = [(p, safe_get(self.pa_chart, p)) for p in war_ids]
             objs = [(p, o) for p, o in objs if o]
             pairs = []
             for i in range(len(objs)):
@@ -95,7 +96,7 @@ class FactorsMixin:
                                       'winner': winner, 'winnerLabel': PLANET_CN.get(winner, winner),
                                       'loser': loser, 'loserLabel': PLANET_CN.get(loser, loser),
                                       'sepDeg': round(sep, 3)})
-            return {'available': True, 'pairs': pairs, 'criterion': self.yuddha_criterion, 'basis': 'd1'}
+            return {'available': True, 'pairs': pairs, 'criterion': self.yuddha_criterion, 'basis': self.pa_basis}
         except Exception:
             return {'available': False}
 
@@ -110,10 +111,19 @@ class FactorsMixin:
 
     def _planet_signs(self):
         """**当前显示盘**各曜星座 {planet_id: sign}(供 Kartari 夹宫等随显示盘变化的位置格局复用)。
-        敌友(Pañcadhā Maitrī)不用它:临时友敌是出生 D1 的宫位关系,恒取 _d1_planet_signs。"""
+        敌友(Pañcadhā Maitrī)的临时友敌按「右栏取盘」的位置类口径,见 _pa_planet_signs。"""
         out = {}
         for obj_id in JYOTISH_PLANETS:
             obj = safe_get(self.chart, obj_id)
+            if obj:
+                out[obj_id] = obj.sign
+        return out
+
+    def _pa_planet_signs(self):
+        """「右栏取盘」位置类口径下各曜星座(缺省 = 显示盘;选「全取本命」= D1)。"""
+        out = {}
+        for obj_id in JYOTISH_PLANETS:
+            obj = safe_get(self.pa_chart, obj_id)
             if obj:
                 out[obj_id] = obj.sign
         return out
@@ -142,16 +152,16 @@ class FactorsMixin:
 
     def graha_maitri(self):
         """敌友 Pañcadhā Maitrī(复合五分敌友 7×7 矩阵,非对称)+ Jaimini Rāśi Dṛṣṭi 座相(12×12)。
-        **恒以 D1**:临时友敌按出生 D1 的宫位关系(对方在本星起 2/3/4/10/11/12 宫 = 临时友),
-        与 Saptavargaja / Viṃśopaka / Jagradādi·Dīptādi 所用复合友敌同一口径;切分盘不变(basis='d1')。
+        临时友敌按宫位关系(对方在本星起 2/3/4/10/11/12 宫 = 临时友),取哪张盘按「右栏取盘」的位置类口径:
+        缺省跟显示盘,选「全取本命」时取出生 D1(切分盘不变);basis 标明所取。
         Rāśi Dṛṣṭi 只是座与座的固定照见表,与盘无关。算法在 primitives,此处只组矩阵。"""
         try:
             from astrostudy.india.primitives import (
                 natural_relation, tatkalika_relation, compound_relation, rasi_drishti)
             SEVEN = [const.SUN, const.MOON, const.MARS, const.MERCURY,
                      const.JUPITER, const.VENUS, const.SATURN]
-            d1_signs = self._d1_planet_signs()
-            planet_signs = {pid: d1_signs[pid] for pid in SEVEN if pid in d1_signs}
+            pa_signs = self._pa_planet_signs()
+            planet_signs = {pid: pa_signs[pid] for pid in SEVEN if pid in pa_signs}
             planets = [pid for pid in SEVEN if pid in planet_signs]
             if not planets:
                 return {'available': False}
@@ -190,7 +200,7 @@ class FactorsMixin:
                                     'aspectLabels': [SIGN_CN.get(x, x) for x in seen]})
             return {
                 'available': True,
-                'basis': 'd1',
+                'basis': self.pa_basis,
                 'planets': planets,
                 'planetLabels': [PLANET_CN.get(p, p) for p in planets],
                 'matrix': matrix,

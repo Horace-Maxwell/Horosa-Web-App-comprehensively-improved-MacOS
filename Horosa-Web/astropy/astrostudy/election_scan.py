@@ -390,6 +390,7 @@ class ScanContext(object):
             'partileDef': data.get('partileDef') or 'same_degree',
             'termsVariant': data.get('termsVariant'),
             'triplicity': data.get('triplicity'),
+            'almutenTripMode': data.get('almutenTripMode') or 'all',   # 盘主三分计分(与 astroextra.almuten_table 同口径)
             'sectBuffer': data.get('sectBuffer') or 'geo',
             'houseCuspAdvance': _parse_house_advance(data.get('houseCuspAdvance')),
         }

@@ -121,10 +121,12 @@ describe('🔴 预算与 latest-wins', () => {
 		// rIC 不存在于 jsdom → 降级 setTimeout(250);用真 timer 等
 		submitStepPrefetch(mk('old', 14));          // 超预算的 14 个 → 只留 12
 		submitStepPrefetch(mk('new', 2));           // 立即换代
-		await new Promise((r) => setTimeout(r, 1400));
+		// 「该跑的跑完」轮询到满足或 10 s(满载时降级定时器晚到,固定 1.4 s 会假红);跑完再看旧代有没有混进来
+		for(let t = 0; t < 10000 && ran.filter((x) => x.startsWith('new')).length < 2; t += 50){ await new Promise((r) => setTimeout(r, 50)); }
+		await new Promise((r) => setTimeout(r, 300));
 		expect(ran.filter((x) => x.startsWith('old'))).toEqual([]);   // 旧代全弃
 		expect(ran.filter((x) => x.startsWith('new')).length).toBe(2);
-	});
+	}, 20000);
 
 	test('显式 budget 仍硬顶 5(R3-A1 上游语义保持)', async () => {
 		const ran = [];

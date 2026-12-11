@@ -206,6 +206,8 @@ export function ZeriSchemeManager({ store, exportBaseName, onApply, describe, su
 										<XQInput size="small" value={renameText} style={{ flex: 1 }} aria-label="方案的新名字" autoFocus
 											onChange={(e)=>setRenameText(e.target.value)}
 											onKeyDown={(e)=>{
+												// 输入法组字中的回车 / Esc 归输入法(上屏 / 收候选窗);WebKit 结束组字那一下 isComposing 已是 false、keyCode 是 229,两条一起判(同 useEscapeClose)
+												if((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229){ return; }
 												// 回车 = 存(撞名先确认);Esc 只取消改名,不连带关掉整个工作台
 												if(e.key === 'Enter'){ e.preventDefault(); if(renameSaveRef.current){ renameSaveRef.current.click(); } }
 												if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if(e.nativeEvent && e.nativeEvent.stopImmediatePropagation){ e.nativeEvent.stopImmediatePropagation(); } setRenameId(null); }

@@ -261,7 +261,7 @@ export const tajakaPanelMethods = {
 		return (
 			<div className="horosa-india-jyotish-panel">
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">敌友 复合五分（Pañcadhā Maitrī · 行=本星 / 列=对方 · 非对称{gm.basis === 'd1' ? ' · 临时友敌恒按 D1' : ''}）</div>
+					<div className="horosa-info-card-title">敌友 复合五分（Pañcadhā Maitrī · 行=本星 / 列=对方 · 非对称{gm.basis === 'd1' ? ' · 临时友敌取本命 D1' : ''}）</div>
 					<div className="horosa-india-maitri-wrap">
 						<table className="horosa-india-maitri-table">
 							<thead>

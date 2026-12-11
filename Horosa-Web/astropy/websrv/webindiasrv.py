@@ -498,6 +498,7 @@ class IndiaAstroSrv:
             varga_variants = normalize_varga_variants(data.get('vargaVariant'))
             karaka_scheme = data.get('karakaScheme')
             yuddha_criterion = data.get('yuddhaCriterion')
+            panel_basis = data.get('panelBasis')   # 右栏取盘:display(缺省)/ time_d1 / d1;引擎白名单校验
 
             perchart = IndiaChartKernel(data)
             # jyotish 须算在「实际所绘分盘」上(原先恒在 D1 上算)。
@@ -509,7 +510,8 @@ class IndiaAstroSrv:
                 apply_varga_chart(perchart, chartnum, varga_variants.get(chartnum))
             jyotish = self._safe_build_jyotish(perchart, chartnum, d1_perchart, dasha_seed, sthira_start, dasha_system, dasha_year,
                                                dasha_variants=dasha_variants,
-                                               varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion)
+                                               varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion,
+                                               panel_basis=panel_basis)
             if chartnum == 1:
                 apply_varga_chart(perchart, chartnum)
 
@@ -539,7 +541,8 @@ class IndiaAstroSrv:
                     jyotish_by_varga[str(vnum)] = self._safe_build_jyotish(
                         vchart, vnum, None if vnum == 1 else d1_for_set, dasha_seed, sthira_start, dasha_system, dasha_year,
                         dasha_variants=dasha_variants,
-                        varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion)
+                        varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion,
+                        panel_basis=panel_basis)
                 jyotish['jyotishByVarga'] = jyotish_by_varga
 
             # Gochara(过运) + Tajaka(年度盘)：需另起过运盘 / 太阳回归盘，挂进主 jyotish。
@@ -670,12 +673,14 @@ class IndiaAstroSrv:
         return link
 
     def _safe_build_jyotish(self, perchart, chartnum, d1_perchart, dasha_seed=None, sthira_start=None, dasha_system=None, dasha_year_days=None,
-                            varga_variants=None, karaka_scheme=None, yuddha_criterion=None, dasha_variants=None):
+                            varga_variants=None, karaka_scheme=None, yuddha_criterion=None, dasha_variants=None,
+                            panel_basis=None):
         """计算 jyotish；失败回退占位 dict(保留原 chart() 的错误兜底语义)。"""
         try:
             return build_jyotish(perchart, chartnum=chartnum, d1_perchart=d1_perchart, dasha_seed=dasha_seed, sthira_start=sthira_start, dasha_system=dasha_system,
                                  dasha_year_days=dasha_year_days, dasha_variants=dasha_variants,
-                                 varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion)
+                                 varga_variants=varga_variants, karaka_scheme=karaka_scheme, yuddha_criterion=yuddha_criterion,
+                                 panel_basis=panel_basis)
         except Exception:
             traceback.print_exc()
             return {

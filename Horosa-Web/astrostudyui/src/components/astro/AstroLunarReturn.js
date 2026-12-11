@@ -432,7 +432,12 @@ class AstroLunarReturn extends Component{
 			overflowX:'hidden',
 		};
 		let chartHeight = height - 50;
-		const chartView = this.state.chartView || 'singlechart';
+		// 「第二返照」只在当月有两次月返时才有:选了它再翻到只有一次的月份,显示退回对应的返照盘 / 对比盘(此前整块空白、下拉仍挂着第二返照);
+		// 选择本身保留在 state 里,翻回有第二返照的月份时照旧显示它
+		const wantView = this.state.chartView || 'singlechart';
+		const chartView = (wantView === 'secsinglechart' && !secRChart) ? 'singlechart'
+			: (wantView === 'secdoublechart' && !secChartObj) ? 'doublechart'
+			: wantView;
 
 		return (
 			<div>
@@ -515,10 +520,10 @@ class AstroLunarReturn extends Component{
 														{secChartObj ? <Option value="secdoublechart">第二返照对比盘</Option> : null}
 													</Select>
 												</Col>
-												<Col span={12} title={['doublechart', 'secdoublechart'].indexOf(this.state.chartView || 'singlechart') >= 0 ? undefined : '只在「对比盘」「第二返照对比盘」视图里生效'}>
+												<Col span={12} title={['doublechart', 'secdoublechart'].indexOf(chartView) >= 0 ? undefined : '只在「对比盘」「第二返照对比盘」视图里生效'}>
 														<div className="horosa-balbillus-label">内外盘</div>
 														{/* 内外圈只在对比盘(双圈)里画得出来;单盘视图下置灰,免得拨了没反应 */}
-														<Select value={this.state.inverse} onChange={this.changeDblChartType} disabled={['doublechart', 'secdoublechart'].indexOf(this.state.chartView || 'singlechart') < 0} style={{width: "100%"}}>
+														<Select value={this.state.inverse} onChange={this.changeDblChartType} disabled={['doublechart', 'secdoublechart'].indexOf(chartView) < 0} style={{width: "100%"}}>
 															<Option value={true}>返照盘在内盘</Option>
 															<Option value={false}>原命盘在内盘</Option>
 														</Select>

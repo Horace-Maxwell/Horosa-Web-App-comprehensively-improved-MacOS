@@ -16,7 +16,7 @@ import { directionAsporbOptions } from '../../constants/directionAspOrb';
 import { storedBaziOptValue } from '../baziStoredOpt';
 // 紫微「传本/排盘」开关选项(纯常量叶子模块,无循环导入风险)。挂载侧据此把传本设置进 record →
 // buildChartZiweiParams 透传 → buildZiweiSnapshotForParams 临时覆盖 ZWEngineOptions(用毕还原),与 sihuaSchool 同范式。
-import { DAXIAN_SPAN_OPTIONS as ZW_DAXIAN_SPAN_OPTIONS, TIANMA_BASIS_OPTIONS as ZW_TIANMA_BASIS_OPTIONS, STAR_SET_OPTIONS as ZW_STAR_SET_OPTIONS, SANPAN_OPTIONS as ZW_SANPAN_OPTIONS, SHANGSHI_OPTIONS as ZW_SHANGSHI_OPTIONS, LEAP_MONTH_OPTIONS as ZW_LEAP_MONTH_OPTIONS, LATE_ZI_OPTIONS as ZW_LATE_ZI_OPTIONS, YEAR_BOUNDARY_OPTIONS as ZW_YEAR_BOUNDARY_OPTIONS, HUOLING_OPTIONS as ZW_HUOLING_OPTIONS, KONG_NAMING_OPTIONS as ZW_KONG_NAMING_OPTIONS, BRIGHTNESS_SOURCE_OPTIONS as ZW_BRIGHTNESS_SOURCE_OPTIONS, LIFE_MASTER_BY_OPTIONS as ZW_LIFE_MASTER_BY_OPTIONS, CHANGSHENG_START_OPTIONS as ZW_CHANGSHENG_START_OPTIONS, CHANGSHENG_DIRECTION_OPTIONS as ZW_CHANGSHENG_DIRECTION_OPTIONS, KONGWANG_STYLE_OPTIONS as ZW_KONGWANG_STYLE_OPTIONS, KUIYUE_OPTIONS as ZW_KUIYUE_OPTIONS, LIU_YUE_BASIS_OPTIONS as ZW_LIU_YUE_BASIS_OPTIONS, LIUNIAN_SIHUA_GAN_OPTIONS as ZW_LIUNIAN_SIHUA_GAN_OPTIONS, ZWEngineOptions } from '../../components/ziwei/ziweiOptions';
+import { DAXIAN_SPAN_OPTIONS as ZW_DAXIAN_SPAN_OPTIONS, TIANMA_BASIS_OPTIONS as ZW_TIANMA_BASIS_OPTIONS, STAR_SET_OPTIONS as ZW_STAR_SET_OPTIONS, SANPAN_OPTIONS as ZW_SANPAN_OPTIONS, SANPAN_LIFE_MASTER_OPTIONS as ZW_SANPAN_LIFE_MASTER_OPTIONS, SHANGSHI_OPTIONS as ZW_SHANGSHI_OPTIONS, LEAP_MONTH_OPTIONS as ZW_LEAP_MONTH_OPTIONS, LATE_ZI_OPTIONS as ZW_LATE_ZI_OPTIONS, YEAR_BOUNDARY_OPTIONS as ZW_YEAR_BOUNDARY_OPTIONS, HUOLING_OPTIONS as ZW_HUOLING_OPTIONS, KONG_NAMING_OPTIONS as ZW_KONG_NAMING_OPTIONS, BRIGHTNESS_SOURCE_OPTIONS as ZW_BRIGHTNESS_SOURCE_OPTIONS, LIFE_MASTER_BY_OPTIONS as ZW_LIFE_MASTER_BY_OPTIONS, CHANGSHENG_START_OPTIONS as ZW_CHANGSHENG_START_OPTIONS, CHANGSHENG_DIRECTION_OPTIONS as ZW_CHANGSHENG_DIRECTION_OPTIONS, KONGWANG_STYLE_OPTIONS as ZW_KONGWANG_STYLE_OPTIONS, KUIYUE_OPTIONS as ZW_KUIYUE_OPTIONS, LIU_YUE_BASIS_OPTIONS as ZW_LIU_YUE_BASIS_OPTIONS, LIUNIAN_SIHUA_GAN_OPTIONS as ZW_LIUNIAN_SIHUA_GAN_OPTIONS, ZWEngineOptions } from '../../components/ziwei/ziweiOptions';
 import { migrateLegacyQimenSchool, applyQijuMethodPatch } from '../../components/dunjia/DunJiaCalc';
 import { GUICE_PRESETS, applyPreset as applyGuicePreset, setOption as setGuiceOption, GUICE_SCHOOL_OPTIONS } from '../../components/guice/guiceSchools';
 import { YONG_GONG_OPTIONS as XCT_YONG_GONG_OPTIONS, PI_KOUJING_LABEL as XCT_PI_KOUJING_LABEL } from '../../components/xiaochengtu/core/xiaochengtuConst';
@@ -495,6 +495,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'minggongMethod', label: '命宫起法', type: 'select', default: 'tongxing', globalCurrent: ()=>storedBaziOptValue('minggongMethod'), group: '盘法', options: [
 			{ value: 'tongxing', label: '通行版（默认）' },
 			{ value: 'shufa', label: '子平数法' },
+			{ value: 'fengyou', label: '星命式（逢酉安身）' },
 		] },
 		{ name: 'fenyeVersion', label: '月律分野', type: 'select', default: 'common', globalCurrent: ()=>storedBaziOptValue('fenyeVersion'), group: '盘法', options: [
 			{ value: 'common', label: '通行版（默认）' },
@@ -505,6 +506,12 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: 'none', label: '不对冲（默认）' },
 			{ value: 'chong', label: '对冲' },
 		] },
+		// 交节比较(只在真太阳时 / 平太阳时档有区别):按真太阳时 = 年柱、月柱、起运拿换算后的出生时刻比交节(八字页缺省);
+		// 按绝对时刻 = 拿出生的钟表时刻比,真太阳时只定日柱、时柱。
+		{ name: 'jieqiFrame', label: '交节比较', type: 'select', default: 'apparent', globalCurrent: ()=>storedBaziOptValue('jieqiFrame'), group: '盘法', options: [
+			{ value: 'apparent', label: '按真太阳时（默认）' },
+			{ value: 'absolute', label: '按绝对时刻' },
+		] },
 		{ name: 'dayunPrecision', label: '起运精度', type: 'select', default: 'precise', globalCurrent: ()=>storedBaziOptValue('dayunPrecision'), group: '盘法', options: [
 			{ value: 'precise', label: '精确(年月日,默认)' },
 			{ value: 'integer', label: '整数(取整岁)' },
@@ -513,11 +520,24 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: 'common', label: '通行版（默认）' },
 			{ value: 'fenye', label: '分野加权' },
 		] },
-		// 节气微调（adjustJieqi）：本地引擎尚未实现该算法 → 暂从挂载设置面隐藏，避免选了不生效误导。
-		// 字段仍由 model/buildFieldObject 保留默认 0（不破坏存档/快照结构）。Java 后端算法（BaZi.java
-		// adjustJieqiInfo）供日后本地实现参考：仅当出生纬度 23.5°<|lat|<66.5° 时调整，把每个节气的儒略日
-		// JDN 平移 delta 天后据以定月柱——北纬 delta=(lat−35)×2、南纬 delta=(lat+35)×2（35°为基准纬度）。
-		// { name: 'adjustJieqi', label: '节气微调', type: 'switch', options: ON_OFF, default: 0, group: '取用' },
+		// 禄刃定格(CnTraditionInput luRenGe):按禄刃位 = 《三命通会》禄位建禄、阳干刃位阳刃,阴干逢劫称月劫、四库按杂气;
+		// 按月令本气比劫 = 本气比肩即建禄、劫财即阳刃(阴干、四库同论)。只换这三格的定格,其余取格不变。
+		{ name: 'luRenGe', label: '禄刃定格', type: 'select', default: 'luren', globalCurrent: ()=>storedBaziOptValue('luRenGe'), group: '盘法', options: [
+			{ value: 'luren', label: '按禄刃位（《三命通会》，默认）' },
+			{ value: 'benqi', label: '按月令本气比劫' },
+		] },
+		// 卦释配卦(CnTraditionInput guaScheme):纳甲 = 天干按纳甲(《欽定協紀辨方書》);天干按方位 = 甲乙震 丙丁离 庚辛兑 壬癸坎、
+		// 戊己按月令寄四维。地支两法同为二十四方位。只换卦释段各柱的卦。
+		{ name: 'guaScheme', label: '卦释配卦', type: 'select', default: 'najia', globalCurrent: ()=>storedBaziOptValue('guaScheme'), group: '盘法', options: [
+			{ value: 'najia', label: '天干按纳甲（默认）' },
+			{ value: 'fangwei', label: '天干按方位' },
+		] },
+		// 节气按纬度调整（记录字段 adjustJieqi，与八字左栏「节气」同一个键）：出生纬度在 23.5°–66.5° 之间时节气整体平移
+		// 北纬 (纬度−35)×2 天、南纬 (纬度+35)×2 天，年柱、月柱、起运随之；本地引擎与计算服务同式（timeFrame.latitudeJieqiShiftDays）。
+		{ name: 'adjustJieqi', label: '节气', type: 'select', default: 0, group: '盘法', options: [
+			{ value: 0, label: '不调整节气（默认）' },
+			{ value: 1, label: '按纬度调整' },
+		] },
 		// 断命流派(CnTraditionInput school):进快照(切「当前主用流派」标注)。merge 进 record.school →
 		// buildChartBaziParams 挂上 params.school → buildBaziSnapshotText 据此标注;缺省 zonghe=现状。各派对照数据恒全算,此项只切主标注。
 		{ name: 'school', label: '主用流派', type: 'select', default: 'zonghe', globalCurrent: ()=>storedBaziOptValue('school'), group: '流派', options: [
@@ -593,6 +613,9 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'tianmaBasis', label: '天马依据', type: 'select', default: 'year', globalCurrent: ()=>ziweiGlobalValue('tianmaBasis'), group: '传本', options: ZW_TIANMA_BASIS_OPTIONS },
 		{ name: 'starSet', label: '星集', type: 'select', default: 'full', globalCurrent: ()=>ziweiGlobalValue('starSet'), group: '传本', options: ZW_STAR_SET_OPTIONS },
 		{ name: 'sanPan', label: '观察盘', type: 'select', default: 'tian', globalCurrent: ()=>ziweiGlobalValue('sanPan'), group: '传本', options: ZW_SANPAN_OPTIONS },
+		// 三盘命主:只在地盘 / 人盘起作用(天盘下不显示)
+		{ name: 'sanPanLifeMaster', label: '三盘命主', type: 'select', default: 'tian', globalCurrent: ()=>ziweiGlobalValue('sanPanLifeMaster'), group: '传本', options: ZW_SANPAN_LIFE_MASTER_OPTIONS,
+			showWhen: (d)=>!!d.sanPan && d.sanPan !== 'tian' },
 		{ name: 'shangShi', label: '天伤天使', type: 'select', default: 'fixed', globalCurrent: ()=>ziweiGlobalValue('shangShi'), group: '传本', options: ZW_SHANGSHI_OPTIONS },
 		{ name: 'leapMonth', label: '闰月归月', type: 'select', default: 'mid_split', globalCurrent: ()=>ziweiGlobalValue('leapMonth'), group: '传本', options: ZW_LEAP_MONTH_OPTIONS },
 		{ name: 'lateZi', label: '晚子时', type: 'select', default: 'global', globalCurrent: ()=>ziweiGlobalValue('lateZi'), group: '传本', options: ZW_LATE_ZI_OPTIONS },

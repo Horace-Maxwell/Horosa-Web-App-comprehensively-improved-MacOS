@@ -119,6 +119,9 @@ export const computeMethods = {
 			lateZiHourUseNextDay: options && options.lateZiHourUseNextDay !== undefined ? options.lateZiHourUseNextDay : defaultLateZiHourUseNextDay(),
 			// 博弈分析(去硬编码:对齐独立 TaiYiMain;默认 0=关闭,与原行为一致)。
 			gameTheory: options && options.gameTheory === 1 ? 1 : 0,
+			// 年月计交界 / 日计积日(与独立太乙页同源;缺省档请求体不变)
+			yearBound: options && options.taiyiYearBound === 'lunar' ? 'lunar' : 'pillar',
+			dayConst: options && options.taiyiDayConst === 'literal' ? 'literal' : 'sync',
 		});
 		if(!pan || pan.source !== 'kintaiyi'){
 			throw new Error('sanshi.taiyi.kintaiyi_unavailable');

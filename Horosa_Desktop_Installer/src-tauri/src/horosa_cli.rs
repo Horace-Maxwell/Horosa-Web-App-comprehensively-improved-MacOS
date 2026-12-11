@@ -1552,12 +1552,27 @@ mod tests {
     }
 
     /// 假本机服务:记下每个请求的路径与是否带令牌;健康探针回指定进程号
-    fn recording_server(health_pid: u64) -> (u16, std::thread::JoinHandle<Vec<String>>) {
-        let server = tiny_http::Server::http("127.0.0.1:0").expect("bind");
+    /// 记录服务:测试做完客户端那一步后调 `join()` 才收工(先投停止标记、排在它前面的请求照样记完)。
+    /// 早先按「800ms 没新请求就收工」,满载机器上客户端第一枪晚到,线程已经走了 → 记录为空的假红。
+    struct RecordingServer {
+        server: std::sync::Arc<tiny_http::Server>,
+        handle: std::thread::JoinHandle<Vec<String>>,
+    }
+
+    impl RecordingServer {
+        fn join(self) -> std::thread::Result<Vec<String>> {
+            self.server.unblock();
+            self.handle.join()
+        }
+    }
+
+    fn recording_server(health_pid: u64) -> (u16, RecordingServer) {
+        let server = std::sync::Arc::new(tiny_http::Server::http("127.0.0.1:0").expect("bind"));
         let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
-        let h = std::thread::spawn(move || {
+        let srv = server.clone();
+        let handle = std::thread::spawn(move || {
             let mut seen = Vec::new();
-            while let Ok(Some(req)) = server.recv_timeout(Duration::from_millis(800)) {
+            while let Ok(Some(req)) = srv.recv_timeout(Duration::from_secs(120)) {
                 let auth = req.headers().iter().any(|h| h.field.equiv("Authorization"));
                 seen.push(format!("{} auth={}", req.url(), auth));
                 let body = json!({ "app": "horosa", "pid": health_pid, "version": "9.9.9" });
@@ -1565,7 +1580,7 @@ mod tests {
             }
             seen
         });
-        (port, h)
+        (port, RecordingServer { server, handle })
     }
 
     fn endpoint_file(port: u16, pid: u32, tag: &str) -> PathBuf {

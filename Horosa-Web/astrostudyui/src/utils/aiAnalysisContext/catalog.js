@@ -132,6 +132,8 @@ export const DEFAULT_TAIYI_OPTIONS = {
 	//   regenerateTaiyiSnapshot 合并时**现取**全局缺省,同一快照内 nongli 与 taiyi/pan 口径一致。
 	timeBasis: 'direct',
 	gameTheory: 0,
+	yearBound: 'pillar',   // 年月计交界
+	dayConst: 'sync',   // 日计积日
 };
 
 export const ANALYSIS_TECHNIQUE_LABELS = {

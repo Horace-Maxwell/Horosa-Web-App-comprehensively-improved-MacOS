@@ -365,70 +365,7 @@ fn main() {
             } else if id == MENU_SHOW_DIAGNOSTICS {
                 let _ = open_diagnostics_window(app);
             } else if id == MENU_CHECK_UPDATES {
-                // 菜单「检查更新」并轨(消全量旁路):主窗口在时走非阻塞事件流(UpdateNotifier,
-                // 天然增量,与自动检查同一条路)——此前菜单永远走老阻塞 check_for_updates 的
-                // 全量 runtime 下载,同一次更新两个入口体积差 10 倍。无主窗口(启动早期/异常)
-                // 或 HOROSA_MENU_UPDATE_LEGACY=1 时保留老路,老函数整体不删。
-                let legacy =
-                    std::env::var("HOROSA_MENU_UPDATE_LEGACY").ok().as_deref() == Some("1");
-                let has_main = app.get_webview_window(MAIN_WINDOW_LABEL).is_some();
-                if !legacy && has_main {
-                    let app_handle = app.clone();
-                    thread::spawn(move || match update_check_silent(app_handle.clone()) {
-                        Ok(avail) if avail.available => {
-                            let mut payload = serde_json::json!({
-                                "phase": "available",
-                                "currentVersion": avail.current_version,
-                                "latestVersion": avail.latest_version,
-                                "runtimeNeedsUpdate": avail.runtime_needs_update,
-                                "notes": avail.notes,
-                                "releaseUrl": avail.release_url,
-                            });
-                            if let Some(mode) = avail.update_mode {
-                                payload["mode"] = serde_json::json!(mode);
-                            }
-                            if let Some(bytes) = avail.download_bytes {
-                                payload["downloadBytes"] = serde_json::json!(bytes);
-                            }
-                            if let Some(pct) = avail.reuse_pct {
-                                payload["reusePct"] = serde_json::json!(pct);
-                            }
-                            emit_update_event(&app_handle, &payload.to_string());
-                        }
-                        Ok(_) => {
-                            emit_update_event(
-                                &app_handle,
-                                &serde_json::json!({
-                                    "phase": "uptodate",
-                                    "message": "已是最新版本",
-                                })
-                                .to_string(),
-                            );
-                        }
-                        Err(err) => {
-                            emit_update_event(
-                                &app_handle,
-                                &serde_json::json!({
-                                    "phase": "error",
-                                    "message": format!("检查更新失败:{err}"),
-                                })
-                                .to_string(),
-                            );
-                        }
-                    });
-                } else {
-                    let app_handle = app.clone();
-                    thread::spawn(move || {
-                        if let Err(err) = check_for_updates(app_handle.clone()) {
-                            MessageDialog::new()
-                                .set_level(MessageLevel::Error)
-                                .set_title(shell_text("dlg.update_failed.title"))
-                                .set_description(format!("{err:#}"))
-                                .set_buttons(MessageButtons::Ok)
-                                .show();
-                        }
-                    });
-                }
+                request_update_check(app);
             } else if id == MENU_REINSTALL_RUNTIME {
                 // 引导在途时单飞拒绝(已记账本),菜单侧无需再提示
                 let _ = trigger_reinstall(app.clone());
@@ -622,5 +559,73 @@ mod cli_args_tests {
         assert_eq!(out[0], "horosa");
         assert_eq!(out[1], "--horosa-cli");
         assert_eq!(out[2], "re\u{FFFD}c");
+    }
+}
+
+/// 「检查更新」单一入口:菜单与偏好设置「立即检查更新」同走这一条(此前偏好设置那颗按钮仍走老阻塞路径 ——
+/// 全量下载、服务还在跑就先删运行环境、旧后端停不掉成孤儿、失败不恢复)。
+pub(crate) fn request_update_check(app: &AppHandle) {
+    // 菜单「检查更新」并轨(消全量旁路):主窗口在时走非阻塞事件流(UpdateNotifier,
+    // 天然增量,与自动检查同一条路)——此前菜单永远走老阻塞 check_for_updates 的
+    // 全量 runtime 下载,同一次更新两个入口体积差 10 倍。无主窗口(启动早期/异常)
+    // 或 HOROSA_MENU_UPDATE_LEGACY=1 时保留老路,老函数整体不删。
+    let legacy = std::env::var("HOROSA_MENU_UPDATE_LEGACY").ok().as_deref() == Some("1");
+    let has_main = app.get_webview_window(MAIN_WINDOW_LABEL).is_some();
+    if !legacy && has_main {
+        let app_handle = app.clone();
+        thread::spawn(move || match update_check_silent(app_handle.clone()) {
+            Ok(avail) if avail.available => {
+                let mut payload = serde_json::json!({
+                    "phase": "available",
+                    "currentVersion": avail.current_version,
+                    "latestVersion": avail.latest_version,
+                    "runtimeNeedsUpdate": avail.runtime_needs_update,
+                    "notes": avail.notes,
+                    "releaseUrl": avail.release_url,
+                });
+                if let Some(mode) = avail.update_mode {
+                    payload["mode"] = serde_json::json!(mode);
+                }
+                if let Some(bytes) = avail.download_bytes {
+                    payload["downloadBytes"] = serde_json::json!(bytes);
+                }
+                if let Some(pct) = avail.reuse_pct {
+                    payload["reusePct"] = serde_json::json!(pct);
+                }
+                emit_update_event(&app_handle, &payload.to_string());
+            }
+            Ok(_) => {
+                emit_update_event(
+                    &app_handle,
+                    &serde_json::json!({
+                        "phase": "uptodate",
+                        "message": "已是最新版本",
+                    })
+                    .to_string(),
+                );
+            }
+            Err(err) => {
+                emit_update_event(
+                    &app_handle,
+                    &serde_json::json!({
+                        "phase": "error",
+                        "message": format!("检查更新失败:{err}"),
+                    })
+                    .to_string(),
+                );
+            }
+        });
+    } else {
+        let app_handle = app.clone();
+        thread::spawn(move || {
+            if let Err(err) = check_for_updates(app_handle.clone()) {
+                MessageDialog::new()
+                    .set_level(MessageLevel::Error)
+                    .set_title(shell_text("dlg.update_failed.title"))
+                    .set_description(format!("{err:#}"))
+                    .set_buttons(MessageButtons::Ok)
+                    .show();
+            }
+        });
     }
 }

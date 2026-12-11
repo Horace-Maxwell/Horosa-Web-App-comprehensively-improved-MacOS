@@ -21,8 +21,10 @@ def compute(chart, date, fixedObjects=False, nodeRetrograde=False):
     """
     
     sun = chart.getObject(const.SUN)
-    prevSr = ephem.prevSolarReturn(date, sun.lon, chart.flags)
-    nextSr = ephem.nextSolarReturn(date, sun.lon, chart.flags)
+    # 返照求根在盘外:套本盘的岁差上下文(恒星黄道选非缺省岁差时,不套就按 Lahiri 求、与本命太阳不同一坐标)
+    with chart._siderealContext():
+        prevSr = ephem.prevSolarReturn(date, sun.lon, chart.flags)
+        nextSr = ephem.nextSolarReturn(date, sun.lon, chart.flags)
     
     # In one year, rotate chart 30º
     # 目标时刻恰为返照点时 prevSr==nextSr(分母为 0,如生日当天整点起小限):

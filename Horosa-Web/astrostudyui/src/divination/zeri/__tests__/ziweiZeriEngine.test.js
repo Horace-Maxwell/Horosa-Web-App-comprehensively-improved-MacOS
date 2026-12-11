@@ -9,6 +9,7 @@ import { ZIWEI_CONDITION_TYPES, makeZiweiZeriEvalCtx, compileZiweiTree, newZiwei
 import { computeZiweiScanPan, evaluateZiweiTree, scanZiwei, explainZiweiAt, ZIWEI_ZERI_DEFAULT_COMPAT } from '../ziweiZeriScanEngine';
 import fs from 'fs';
 import path from 'path';
+import { cpuNow } from '../../../test/cpuClock';
 
 const GEO = { zone: '+08:00', gpsLon: 116.46, gpsLat: 39.9 };
 const anchorPan = ()=>computeZiweiScanPan(GEO, {}, '2026-01-01', '12:30:00');
@@ -276,11 +277,13 @@ describe('lite↔Java 24 例网格扩锚+plateKey 不变量+性能哨兵', ()=>{
 
 	it('🔴 性能哨兵:24 样均值 <10ms/盘(A档纯前端预算;lite 实测 0.13ms,10ms=红线)', ()=>{
 		computeZiweiScanPan(GEO, {}, '2026-01-01', '00:30:00');	// 预热
-		const t0 = Date.now();
+		// 量本进程 CPU 时间而不是墙钟:哨兵要拦的是「每盘算力变重」,墙钟在发版基线全套件并行时会被调度排队拖长
+		// (单跑 14ms 总 / 并行满载 264ms 均值的假红),CPU 时间不随别的进程抢核变化。红线不变。
+		const c0 = cpuNow();
 		for(let h = 0; h < 24; h++){
 			computeZiweiScanPan(GEO, {}, '2026-01-02', `${String(h).padStart(2, '0')}:30:00`);
 		}
-		const avg = (Date.now() - t0) / 24;
+		const avg = (cpuNow() - c0) / 24;
 		expect(avg).toBeLessThan(10);
 	});
 });

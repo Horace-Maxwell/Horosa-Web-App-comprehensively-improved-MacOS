@@ -246,7 +246,7 @@
   bind('repairRuntimeBtn', () => invoke('trigger_runtime_repair_command'));
   bind('checkUpdatesBtn', async () => {
     await invoke('trigger_update_check_command');
-    showToast('正在检查，查完会弹出结果');
+    showToast('正在检查，结果见主窗口的更新卡');
     // 检查在主窗口那边跑;过一会儿重读一次,好把「上次检查」刷新
     setTimeout(() => loadPayload().catch(() => {}), 8000);
   });

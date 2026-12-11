@@ -46,8 +46,11 @@ class CnTraditionInput extends Component{
 		this.onShowShenShaChange = this.onShowShenShaChange.bind(this);
 		this.onFenyeVersionChange = this.onFenyeVersionChange.bind(this);
 		this.onSouthMonthChange = this.onSouthMonthChange.bind(this);
+		this.onJieqiFrameChange = this.onJieqiFrameChange.bind(this);
 		this.onDayunPrecisionChange = this.onDayunPrecisionChange.bind(this);
 		this.onShowXiaoyunChange = this.onShowXiaoyunChange.bind(this);
+		this.onGuaSchemeChange = this.onGuaSchemeChange.bind(this);
+		this.onLuRenGeChange = this.onLuRenGeChange.bind(this);
 		this.onCangVersionChange = this.onCangVersionChange.bind(this);
 		this.onZodiacBoundaryChange = this.onZodiacBoundaryChange.bind(this);
 		this.onAgeStyleChange = this.onAgeStyleChange.bind(this);
@@ -154,6 +157,16 @@ class CnTraditionInput extends Component{
 		}
 	}
 
+	onJieqiFrameChange(val){
+		let opt = {
+			...this.props.baziOpt,
+			jieqiFrame: val,
+		};
+		if(this.props.onBaziOptChange){
+			this.props.onBaziOptChange(opt);
+		}
+	}
+
 	onDayunPrecisionChange(val){
 		let opt = {
 			...this.props.baziOpt,
@@ -178,6 +191,26 @@ class CnTraditionInput extends Component{
 		let opt = {
 			...this.props.baziOpt,
 			cangVersion: val,
+		};
+		if(this.props.onBaziOptChange){
+			this.props.onBaziOptChange(opt);
+		}
+	}
+
+	onLuRenGeChange(val){
+		let opt = {
+			...this.props.baziOpt,
+			luRenGe: val,
+		};
+		if(this.props.onBaziOptChange){
+			this.props.onBaziOptChange(opt);
+		}
+	}
+
+	onGuaSchemeChange(val){
+		let opt = {
+			...this.props.baziOpt,
+			guaScheme: val,
 		};
 		if(this.props.onBaziOptChange){
 			this.props.onBaziOptChange(opt);
@@ -579,21 +612,21 @@ class CnTraditionInput extends Component{
 								<Option value='zizheng'>子正换日（24点换日·时干今日）</Option>
 							</Select>
 						</div>
-						{/* 节气微调（adjustJieqi）：本地引擎尚未实现该算法（Java 后端是把节气 JDN 平移 (|lat|−35)×2 天），
-						    选了不生效 → 暂隐藏该控件，避免误导（字段保留 model 默认 0，不删；待本地实现节气纬度平移后再恢复）。
+						{/* 节气按纬度调整（记录字段 adjustJieqi）：本地引擎与计算服务同式 —— 纬度在 23.5°–66.5° 之间时，
+						    节气整体平移（北纬 (纬度−35)×2 天、南纬 (纬度+35)×2 天），年柱、月柱、起运随之；见 timeFrame.latitudeJieqiShiftDays */}
 						<div className="horosa-field-block">
 							<div className="horosa-field-label">节气</div>
-							<Select size='small' style={{width: '100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown" value={fields.adjustJieqi.value} onChange={this.onChangeAdjustJieqi}>
-								<Option value={0}>不调整节气</Option>
-								<Option value={1}>按纬度调整</Option>
+							<Select size='small' style={{width: '100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown" value={Number(fields.adjustJieqi && fields.adjustJieqi.value) === 1 ? 1 : 0} onChange={this.onChangeAdjustJieqi}>
+								<Option value={0} title="节气按天文交节时刻取，不随出生地纬度变（通行排法）">不调整节气</Option>
+								<Option value={1} title="以北纬 / 南纬 35° 为准，纬度每差 1° 节气平移 2 天（北纬更高推后、更低提前；南纬反之）；回归线以内、极圈以外不调">按纬度调整</Option>
 							</Select>
 						</div>
-						*/}
 						<div className="horosa-field-block">
 							<div className="horosa-field-label">命宫起法</div>
 							<Select value={(this.props.baziOpt && this.props.baziOpt.minggongMethod) || 'tongxing'} onChange={this.onMingGongMethodChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value="tongxing">通行版</Option>
 								<Option value="shufa">子平数法</Option>
+								<Option value="fengyou">星命式（逢酉安身）</Option>
 							</Select>
 						</div>
 						<div className="horosa-field-block">
@@ -611,6 +644,13 @@ class CnTraditionInput extends Component{
 							</Select>
 						</div>
 						<div className="horosa-field-block">
+							<div className="horosa-field-label">交节比较</div>
+							<Select value={(this.props.baziOpt && this.props.baziOpt.jieqiFrame) || 'apparent'} onChange={this.onJieqiFrameChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
+								<Option value="apparent" title="时间算法选了真太阳时 / 平太阳时:年柱、月柱、起运都拿换算后的出生时刻比交节(传统排法,先校时再照排)">按真太阳时</Option>
+								<Option value="absolute" title="交节是与出生地无关的天文瞬间:年柱、月柱、起运拿出生的绝对时刻比,真太阳时只定日柱、时柱">按绝对时刻</Option>
+							</Select>
+						</div>
+						<div className="horosa-field-block">
 							<div className="horosa-field-label">起运精度</div>
 							<Select value={(this.props.baziOpt && this.props.baziOpt.dayunPrecision) || 'precise'} onChange={this.onDayunPrecisionChange} disabled={outOfDomain} title={outOfDomain ? OUT_OF_DOMAIN_TITLE : undefined} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value="precise">精确(年月日)</Option>
@@ -622,6 +662,20 @@ class CnTraditionInput extends Component{
 							<Select value={(this.props.baziOpt && this.props.baziOpt.cangVersion) || 'common'} onChange={this.onCangVersionChange} disabled={outOfDomain} title={outOfDomain ? OUT_OF_DOMAIN_TITLE : undefined} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value="common">通行版</Option>
 								<Option value="fenye">分野加权</Option>
+							</Select>
+						</div>
+						<div className="horosa-field-block">
+							<div className="horosa-field-label">禄刃定格</div>
+							<Select value={(this.props.baziOpt && this.props.baziOpt.luRenGe) || 'luren'} onChange={this.onLuRenGeChange} disabled={outOfDomain} title={outOfDomain ? OUT_OF_DOMAIN_TITLE : undefined} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
+								<Option value="luren" title="月令是日主禄位为建禄格、是阳干刃位为阳刃格；阴干逢劫财之月称月劫格，四库月按杂气透干（《三命通会》）">按禄刃位</Option>
+								<Option value="benqi" title="月令本气是比肩即建禄格、是劫财即阳刃格，阴干、四库月同论">按月令本气比劫</Option>
+							</Select>
+						</div>
+						<div className="horosa-field-block">
+							<div className="horosa-field-label">卦释配卦</div>
+							<Select value={(this.props.baziOpt && this.props.baziOpt.guaScheme) || 'najia'} onChange={this.onGuaSchemeChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
+								<Option value="najia" title="天干按纳甲配卦：乾纳甲壬、坤纳乙癸、震纳庚、巽纳辛、坎纳戊、离纳己、艮纳丙、兑纳丁（《钦定协纪辨方书》）">天干按纳甲</Option>
+								<Option value="fangwei" title="天干按方位配卦：甲乙震、丙丁离、庚辛兑、壬癸坎，戊己按月令寄四维（春夏戊巽己坤，秋冬戊乾己艮）">天干按方位</Option>
 							</Select>
 						</div>
 						<div className="horosa-field-block">

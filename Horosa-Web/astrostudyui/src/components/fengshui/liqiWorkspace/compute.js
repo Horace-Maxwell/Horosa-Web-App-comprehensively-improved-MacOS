@@ -11,7 +11,7 @@ import { fuxing } from '../fuxing';
 import { jingyin } from '../jingyin';
 import { dagua } from '../dagua';
 import { xingshi } from '../xingshi';
-import { dayCourse, zaoMing, yearGods } from '../zeri';
+import { dayCourse, zaoMing, yearGods, liChunYearOfDate } from '../zeri';
 import { xuankongLiufa } from '../xuankongLiufa';
 import { mingli } from '../mingli';
 import { shanAtDeg, chuanshanAt, toudiAt, fenjinAt, gua64AtDeg, najiaYinYang } from '../liqiCore';
@@ -58,7 +58,8 @@ export function computeLiqi(school, state, env){
 				laiLong: zr.laiLong || undefined, zhuMing: zr.zhuYear ? { year: +zr.zhuYear, isMale: zr.zhuMale } : undefined,
 				showDeep: zr.showDeep, yongShi: zr.yongShi, hourGanZhi: zr.hourGanZhi, yun: zr.yun,
 				zibaiA: zr.zibaiA, zibaiB: zr.zibaiB, chongFuStar: zr.chongFuStar, chongFuGong: zr.chongFuGong, dongCombo: zr.dongCombo }); }catch(e){ _zm = null; } }
-			const _yg = yearGods(zr.year);
+			// 年神与同卡日课 / 造命同以立春换年(元旦→立春之间仍是上一年的太岁、岁破)
+			const _yg = yearGods(_ok ? liChunYearOfDate(zr.year, _m, _d) : zr.year);
 			return { available: true, isZeri: true, yg: _yg, course: _course, zaoming: _zm, zuoShan: zr.zuoShan, zuoShanCheck: zuoShanYearCheck(zr.zuoShan, _yg) }; }
 		case 'liufa': return xuankongLiufa({ yun: lf.yun, zuoShan: lf.zuoShan, xiangShan: lf.xiangShan, year: lf.year });
 		case 'mingli': return mingli({ mingYear: ml.mingYear, isMale: ml.isMale, zhaiZuoGua: ml.zhaiZuoGua });

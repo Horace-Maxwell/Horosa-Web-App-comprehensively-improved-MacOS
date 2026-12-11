@@ -46,9 +46,10 @@ public class PaiBaZiController {
 
 		params.put("_calRev", NongliHelper.CALENDAR_CACHE_REV);   // 历法口径代次:只进缓存键,不参与计算
 		Object obj = ParamHashCacheHelper.get("/bazi/direct", params, (args)->{
-			BaZiDirect bz = new BaZiDirect(ad, dtstr, zone, lon, lat, timealg, zodiacalLon, godKeyPos, after23NewDay, gender, adjustJieqi, lateZiHourUseNextDay);
+			BaZiDirect bz = new BaZiDirect(ad, dtstr, zone, lon, lat, timealg, zodiacalLon, godKeyPos, after23NewDay, gender, adjustJieqi, lateZiHourUseNextDay, "absolute".equals(params.get("jieqiFrame")));
 			bz.setMinggongMethod(minggongMethod);
 			bz.setSouthMonthFlip("chong".equals(params.get("southMonth")));
+			bz.setGuaScheme((String) params.get("guaScheme"));
 			bz.calculate(phaseType);
 			Map<String, Object> res = new HashMap<String, Object>();
 			res.put("bazi", bz);
@@ -98,6 +99,10 @@ public class PaiBaZiController {
 		}
 		// 南半球月令:chong = 对冲(仅南纬生效),其余 = 不对冲(缺省,与八字主盘同口径)
 		map.put("southMonth", "chong".equals(TransData.getValueAsString("southMonth")) ? "chong" : "none");
+		// 卦释配卦:fangwei = 天干按方位;其余 = 缺省纳甲(进缓存键)
+		map.put("guaScheme", "fangwei".equals(TransData.getValueAsString("guaScheme")) ? "fangwei" : "najia");
+		// 交节比较口径:absolute = 按出生的绝对时刻比交节;其余 = 缺省真太阳时档(进缓存键)
+		map.put("jieqiFrame", "absolute".equals(TransData.getValueAsString("jieqiFrame")) ? "absolute" : "apparent");
 		boolean after23NewDay = TransData.getValueAsInt("after23NewDay", 1) == 1;
 		map.put("after23NewDay", after23NewDay);
 

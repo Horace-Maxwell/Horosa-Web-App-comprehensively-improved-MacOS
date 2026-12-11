@@ -297,6 +297,7 @@ export function buildFieldObject(record){
 		indiaVargaVariant: { value: record.indiaVargaVariant !== undefined && record.indiaVargaVariant !== null ? record.indiaVargaVariant : missing(record, 'indiaVargaVariant', undefined) },
 		indiaKarakaScheme: { value: record.indiaKarakaScheme !== undefined && record.indiaKarakaScheme !== null ? record.indiaKarakaScheme : missing(record, 'indiaKarakaScheme', undefined) },
 		indiaYuddhaCriterion: { value: record.indiaYuddhaCriterion !== undefined && record.indiaYuddhaCriterion !== null ? record.indiaYuddhaCriterion : missing(record, 'indiaYuddhaCriterion', undefined) },
+		indiaPanelBasis: { value: record.indiaPanelBasis !== undefined && record.indiaPanelBasis !== null ? record.indiaPanelBasis : missing(record, 'indiaPanelBasis', undefined) },
 		// 大运流派开关(21 键 JSON 对象)+年盘地点:漏透传 = AI 挂载复算按默认口径(账实不符)。
 		indiaDashaVariants: { value: record.indiaDashaVariants !== undefined && record.indiaDashaVariants !== null ? record.indiaDashaVariants : missing(record, 'indiaDashaVariants', undefined) },
 		indiaVarshaLat: { value: record.indiaVarshaLat !== undefined && record.indiaVarshaLat !== null ? record.indiaVarshaLat : missing(record, 'indiaVarshaLat', undefined) },

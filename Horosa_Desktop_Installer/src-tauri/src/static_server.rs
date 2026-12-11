@@ -64,6 +64,22 @@ fn wait_port_bindable(port: u16, budget: Duration) -> bool {
     }
 }
 
+/// 同口原地重建静态服务器(页面 origin 不变,本地数据分区不换):旧的已被关停旗标叫停时,等原口放出来(至多 1.5 s)再起。
+/// 更新应用失败后的恢复用(cleanup_state 连静态服务器一起停了,不重建则未加载过的分块与刷新都会失败,只能等看门狗)。
+pub(crate) fn rebuild_static_server_same_port(
+    slot: &Mutex<Option<Arc<AtomicBool>>>,
+    frontend_dir: PathBuf,
+    port: u16,
+) -> Result<()> {
+    if !wait_port_bindable(port, Duration::from_millis(1500)) {
+        return Err(anyhow!("静态服务原口 {port} 仍被占用"));
+    }
+    let shutdown = Arc::new(AtomicBool::new(false));
+    start_static_server(frontend_dir, port, shutdown.clone())?;
+    replace_web_shutdown(slot, Some(shutdown));
+    Ok(())
+}
+
 /// 换静态服务器关停旗标:旧旗标先置 true 再换(旧服务器的工作线程 250 ms 内收工、监听口随之释放),
 /// 不留一台没人管、一直占着口的旧服务器。
 pub(crate) fn replace_web_shutdown(

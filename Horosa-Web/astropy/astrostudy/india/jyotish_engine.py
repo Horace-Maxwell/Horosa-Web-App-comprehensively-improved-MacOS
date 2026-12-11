@@ -47,7 +47,7 @@ class JyotishEngine(AyurdayaMixin, NadiVargaMixin, FactorsMixin, DashasMixin, Pa
 
     def __init__(self, perchart, chartnum=1, d1_perchart=None, dasha_seed=None, sthira_start=None, dasha_system=None,
                  dasha_year_days=None, varga_variants=None, karaka_scheme=None, yuddha_criterion=None,
-                 dasha_variants=None):
+                 dasha_variants=None, panel_basis=None):
         self.perchart = perchart
         # 流派开关(21 枚举键):容错规范化;缺省/坏值 = 全默认 = 今日行为字节一致。
         from astrostudy.india.dasha_variants import resolve_variants as _rv
@@ -90,6 +90,25 @@ class JyotishEngine(AyurdayaMixin, NadiVargaMixin, FactorsMixin, DashasMixin, Pa
         self.d1_asc = safe_get(self.d1_chart, const.ASC)
         self.d1_sun = safe_get(self.d1_chart, const.SUN)
         self.d1_moon = safe_get(self.d1_chart, const.MOON)
+        # 右栏取盘(分盘视图下才有区别;D1 视图三档逐字节相同):
+        #   'display'(缺省)= 右栏各项跟着所显示的分盘算;
+        #   'time_d1' = 出生时刻类量(昼夜、月相 Paksha、六力时间类子项、Panchaka 上升)取本命 D1,其余跟显示盘;
+        #   'd1' = 再加 KP / Jaimini 卡拉卡 / 星战 / 补救 / 敌友临时关系 / 燃烧也取本命 D1。
+        _pb = str(panel_basis or 'display')
+        self.panel_basis = _pb if _pb in ('display', 'time_d1', 'd1') else 'display'
+        _pos_d1 = self.panel_basis == 'd1'
+        _time_d1 = self.panel_basis in ('time_d1', 'd1')
+        # 位置类取盘(pa_*)与出生时刻类取盘(ta_*)
+        self.pa_perchart, self.pa_chart = (d1p, self.d1_chart) if _pos_d1 else (perchart, self.chart)
+        self.pa_asc, self.pa_sun, self.pa_moon = ((self.d1_asc, self.d1_sun, self.d1_moon) if _pos_d1
+                                                  else (self.asc, self.sun, self.moon))
+        self.ta_perchart, self.ta_chart = (d1p, self.d1_chart) if _time_d1 else (perchart, self.chart)
+        self.ta_asc, self.ta_sun, self.ta_moon = ((self.d1_asc, self.d1_sun, self.d1_moon) if _time_d1
+                                                  else (self.asc, self.sun, self.moon))
+        self.pa_basis = 'd1' if _pos_d1 else 'display'
+        self.ta_basis = 'd1' if _time_d1 else 'display'
+        # 分盘视图(显示盘与本命 D1 不是同一张)才有取盘之别;D1 视图三档逐字节相同。
+        self.is_varga_view = (self.chartnum != 1 and d1p is not perchart)
 
     def _note_partial(self, name):
         """子块里「这一段没算出来」的落账(compute() 汇入 partialErrors;页面 / AI 快照据此写明未能计算)。
@@ -166,7 +185,7 @@ class JyotishEngine(AyurdayaMixin, NadiVargaMixin, FactorsMixin, DashasMixin, Pa
 
 def build_jyotish(perchart, chartnum=1, d1_perchart=None, dasha_seed=None, sthira_start=None, dasha_system=None,
                   dasha_year_days=None, varga_variants=None, karaka_scheme=None, yuddha_criterion=None,
-                  dasha_variants=None):
+                  dasha_variants=None, panel_basis=None):
     """在 perchart(可为分盘) 上计算 Jyotish；d1_perchart 提供 always-D1 子项的 D1 盘。
 
     chartnum==1 且 d1_perchart 为 None、dasha_seed/dasha_system 缺省时退化为重构前行为
@@ -179,4 +198,4 @@ def build_jyotish(perchart, chartnum=1, d1_perchart=None, dasha_seed=None, sthir
                          dasha_year_days=dasha_year_days,
                          varga_variants=varga_variants, karaka_scheme=karaka_scheme,
                          yuddha_criterion=yuddha_criterion, dasha_variants=dasha_variants,
-                         sthira_start=sthira_start, dasha_system=dasha_system).compute()
+                         sthira_start=sthira_start, dasha_system=dasha_system, panel_basis=panel_basis).compute()

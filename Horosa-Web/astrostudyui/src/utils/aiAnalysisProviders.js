@@ -379,8 +379,14 @@ const MODEL_PRICING = [
 // - anthropic:input_tokens 不含缓存部分 → in·p + read·cacheIn + write·cacheWrite;
 // - 其余(openai 家族含 DeepSeek,prompt_tokens 已含 cached)→ (in−read)·p + read·cacheIn(缺价档=不打折)。
 // 无 extra / 无缓存计量 / 无价档:与旧公式逐位相同。cacheSavings=相对全价的节省(可为负:写入贵于读)。
+// Anthropic 型号名有两种写法:官方连字符(claude-opus-4-6)与 OpenRouter 等中转的点号(anthropic/claude-opus-4.6、claude-3.5-sonnet)。
+// 价档 / 窗口表按连字符写,查表前把 claude- 名里的「数字.数字」归一成「数字-数字」(ANTHROPIC_FAMILY_RE 本就 [-.] 两种都认)
+function canonicalClaudeId(m){
+	return m.replace(/(^|[/:])(claude-[a-z0-9.-]+)/g, (all, lead, id)=>lead + id.replace(/(\d)\.(\d)/g, '$1-$2'));
+}
+
 export function estimateUsageCost(model, inputTokens, outputTokens, extra){
-	const m = ('' + (model || '')).toLowerCase();
+	const m = canonicalClaudeId(('' + (model || '')).toLowerCase());
 	if(!m){ return null; }
 	const slash = m.lastIndexOf('/');
 	const bare = slash >= 0 ? m.substring(slash + 1) : m;
@@ -503,7 +509,7 @@ export const MODEL_CONTEXT_WINDOWS = [
 ];
 
 export function contextWindowForModel(model){
-	const m = `${model || ''}`.toLowerCase().trim();
+	const m = canonicalClaudeId(`${model || ''}`.toLowerCase().trim());
 	if(!m) return null;
 	const hit = MODEL_CONTEXT_WINDOWS.find((e)=>m.indexOf(e.match) === 0 || m.indexOf(`/${e.match}`) >= 0 || m.indexOf(`:${e.match}`) >= 0 || m.indexOf(e.match) > 0);
 	return hit ? hit.tokens : null;

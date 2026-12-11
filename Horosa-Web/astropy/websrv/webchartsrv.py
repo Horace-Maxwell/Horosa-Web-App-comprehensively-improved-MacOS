@@ -132,7 +132,7 @@ _CLASSICAL_ECHO_KEYS = (
 
 class WebChartSrv:
     exposed = True
-    PD_SYNC_REV = 'pd_method_sync_v29'
+    PD_SYNC_REV = 'pd_method_sync_v30'
     WARMED = False  # PD warmup 完成置 True;/healthz 据此报「真就绪」(P0 启动稳健化,纯增量)
     PD_WARMUP_SAMPLE = {
         'date': '2028/04/06',
@@ -268,6 +268,15 @@ class WebChartSrv:
                     'houses': guostar.allTerm()
                 }
             }
+            # 盘主(Almuten Figuris):五要点(日 / 月 / 上升 / 福点 / 前次朔望)尊贵分 + 七政宫位分,
+            # 与古典分析 almutem 同一函数、在本请求的界系 / 三分集临界区内算;显赫页签「盘主有力」读它,
+            # 择日扫描的显赫计分走 election_scan_ext._almuten_winner(两路对拍见 test_election_scan_tab_parity)。
+            try:
+                from astrostudy.astroextra_parts.analysis import almuten_table as _almuten_table
+                _alm = _almuten_table(perchart)
+                obj['chart']['almutenFiguris'] = {'winner': _alm.get('winner'), 'totals': _alm.get('totals')}
+            except Exception:
+                traceback.print_exc()
             # 古典口径键条件回显(请求带了才回显 → 默认响应字节零变)。全量 22 键与
             # helper.getChartObj 同清单:前端派生盘(chartParams 透传链,25+ 调用点)读
             # chartObj.params 续传口径,白名单缺谁谁静默回默认(与主盘分叉+缓存键丢维)。

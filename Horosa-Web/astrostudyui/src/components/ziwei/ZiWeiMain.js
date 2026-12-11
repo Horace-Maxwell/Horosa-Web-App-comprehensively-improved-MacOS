@@ -28,11 +28,11 @@ import { saveModuleAISnapshotLazy, saveModuleAISnapshot } from '../../utils/modu
 import { ziweirulesCached } from '../../services/rules';
 import { calcZiwei, deriveSanPan, applyLifeMasterOption } from './ZiweiCalc';
 import { detectPatterns } from './ziweiPatterns';
-import { ZWEngineOptions, ziweiNeedsLocalEngine, collectEngineOpts } from './ziweiOptions';
+import { ZWEngineOptions, ziweiNeedsLocalEngine, collectEngineOpts, sanPanLifeMasterOf } from './ziweiOptions';
 
 import { getLayoutViewportWidth } from '../../utils/shellZoom';   // 版面尺寸一律读布局域(壳缩放下 documentElement.client* 恒为物理域)
 import { periodFromLuckSel, ziweiSnapshotMeta, buildZiWeiSnapshotText, buildZiWeiInfoData } from './main/snapshot';
-import { buildZiweiBirthParams, localEngineMemoKey } from './main/headless';
+import { buildZiweiBirthParams, localEngineMemoKey, sanPanMemoTag } from './main/headless';
 export { buildZiweiBirthParams, warmZiweiBirth, buildZiweiSnapshotForParams, ZW_ENGINE_SWITCH_KEYS, applyZiweiRecordOverride, localEngineMemoKey } from './main/headless';
 const TabPane = Tabs.TabPane;
 
@@ -280,21 +280,21 @@ class ZiWeiMain extends Component{
 				const opts = { timeAlg: params.timeAlg, after23NewDay: params.after23NewDay, lateZiHourUseNextDay: params.lateZiHourUseNextDay, lateZi: ZWEngineOptions.lateZi, yearBoundary: ZWEngineOptions.yearBoundary, ...collectEngineOpts(ZWEngineOptions), lifeMasterBy: ZWEngineOptions.lifeMasterBy || 'ming_branch' };
 				// ⚠️ lifeMasterBy 显式选项(默认 'ming_branch' 命宫支 = Java 同源;fallback 字面量保留防单例缺位)。
 				//    历史上此处钉死生年支防「翻拨开关误改命主」——现由显式选项+ziweiCalc 哨兵金标接防
-				//    (命主按天盘命宫支且不随观察盘移;year_branch = 生年支档)。
+				//    (命主按天盘命宫支,缺省不随观察盘移 —— 三盘命主 = 随观察盘命宫重取时由 deriveSanPan 重取;year_branch = 生年支档)。
 				// 签名记忆:同 生辰+引擎开关+三盘 往返切换(A→B→A)免重算本地引擎全套
 				// (calcZiwei+deriveSanPan+detectPatterns ≈50-200ms)。缓存值冻结存放,
 				// 使用时浅拷贝再 spread 进 result.chart,防调用侧改写污染缓存。
 				// 星曜生年四化与格局都随当前四化流派(含自定义 / 随盘四化表)算:键带流派与生效中的四化表,
 				// 否则切流派后命中旧流派的记忆(亮度在本地盘里恒存基础值、显示层另叠,不入键)。
-				const memoKey = localEngineMemoKey(birth, opts, ZWEngineOptions.sanPan || 'tian');
+				const memoKey = localEngineMemoKey(birth, opts, sanPanMemoTag(ZWEngineOptions));
 				let memoVal = this._localEngineMemo.get(memoKey);
 				if(!memoVal){
 					let localChart = calcZiwei(birth, opts);
 					if(ZWEngineOptions.sanPan && ZWEngineOptions.sanPan !== 'tian'){
 						const alt = localChart.dualAlt;
-						localChart = deriveSanPan(localChart, ZWEngineOptions.sanPan);
+						localChart = deriveSanPan(localChart, ZWEngineOptions.sanPan, sanPanLifeMasterOf(ZWEngineOptions));
 						// 晚子时双盘:次日盘同样按所选三盘观察(此前地盘 / 人盘只作用于当日盘)
-						if(alt){ localChart = { ...localChart, dualAlt: deriveSanPan(alt, ZWEngineOptions.sanPan) }; }
+						if(alt){ localChart = { ...localChart, dualAlt: deriveSanPan(alt, ZWEngineOptions.sanPan, sanPanLifeMasterOf(ZWEngineOptions)) }; }
 					}
 					let localPatterns = null;
 					let dualPatterns = null;

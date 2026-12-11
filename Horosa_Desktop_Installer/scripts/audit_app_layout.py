@@ -29,6 +29,7 @@
   python3 scripts/audit_app_layout.py --quick      # 少量组合,本地快验
 """
 import http.server
+import svc_ports   # 本机后端端口单一来源(HOROSA_CHART_PORT / HOROSA_SERVER_PORT,缺省 8899 / 9999)
 import socketserver
 import sys
 import threading
@@ -289,7 +290,7 @@ def backend_up():
     后端不在时主内容区塌成空态,人为压缩 30% 与原本就空 **测不出差别** → 报成「判据无判别力」,
     实际是环境不满足(2026-09-04 实抓:停后端后 FILL/WIDTH-FILL 自证必假红,起回即全绿)。"""
     import socket
-    for port in (9999, 8899):
+    for port in (svc_ports.SERVER_PORT, svc_ports.CHART_PORT):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sk:
             sk.settimeout(1.0)
             if sk.connect_ex(("127.0.0.1", port)) != 0:
@@ -298,7 +299,7 @@ def backend_up():
     # 自证按「判据无判别力」假红)。排盘服务必须 200 + JSON {"service": "chart"} 才算在。
     try:
         import json, urllib.request
-        with urllib.request.urlopen("http://127.0.0.1:8899/healthz", timeout=3) as resp:
+        with urllib.request.urlopen(svc_ports.CHART_ROOT + "/healthz", timeout=3) as resp:
             body = json.loads(resp.read().decode("utf-8", "replace"))
         if not (isinstance(body, dict) and body.get("service") == "chart"):
             return "8899(在监听但不是排盘服务:healthz 答的不是 chart)"

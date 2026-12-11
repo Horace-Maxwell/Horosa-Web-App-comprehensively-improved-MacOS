@@ -134,4 +134,19 @@ describe('大运起点 21 档 / 年长 5 档 / 交点 2 档 / Chara Kāraka 2 �
 		bodies = [];
 		expect((await firstIndiaBody({ indiaKarakaScheme: '8' })).karakaScheme).toBeUndefined();
 	});
+	test('右栏取盘 3 档:挂分盘时 time_d1 / d1 送达 panelBasis,缺省跟显示盘不下发', async ()=>{
+		expect(AstroConst.INDIA_PANEL_BASIS_OPTIONS.map((o)=>o.value)).toEqual(['display', 'time_d1', 'd1']);
+		const f = fieldOf('indiaPanelBasis');
+		expect(f.default).toBe('display');
+		expect(f.showWhen({ indiaChartnum: 1 })).toBe(false);   // 挂 D1 三档相同:不显示
+		expect(f.showWhen({ indiaChartnum: 9 })).toBe(true);
+		for(const pb of ['time_d1', 'd1']){
+			bodies = [];
+			const body = await firstIndiaBody({ indiaChartnum: 9, indiaPanelBasis: pb });
+			expect(body.chartnum).toBe(9);
+			expect(body.panelBasis).toBe(pb);
+		}
+		bodies = [];
+		expect((await firstIndiaBody({ indiaChartnum: 9, indiaPanelBasis: 'display' })).panelBasis).toBeUndefined();
+	});
 });

@@ -65,7 +65,7 @@ describe('宿主:冻结 / 回写 / 方案', ()=>{
 		page.southMonth = 'none';   // 扫描之后内嵌页又改了
 		h.onPickInterval({ start: '2026-01-15 10:00', pick: '2026-01-15 10:00' });
 		await Promise.resolve(); await Promise.resolve();
-		expect(applied[applied.length - 1]).toEqual({ southMonth: 'chong', minggongMethod: 'tongxing', tianyiSchool: 'xieji' });
+		expect(applied[applied.length - 1]).toEqual({ southMonth: 'chong', minggongMethod: 'tongxing', tianyiSchool: 'xieji', jieqiFrame: 'apparent' });
 		expect(h.baziHook.fun).toHaveBeenCalled();
 	});
 	test('方案:带页面键照方案回写、缺的页面键逐键回出厂值;旧方案一个页面键都没带 → 全出厂值;单改工作台参数不碰页面', ()=>{

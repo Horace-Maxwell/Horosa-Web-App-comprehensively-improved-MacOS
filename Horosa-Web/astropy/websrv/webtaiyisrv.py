@@ -577,6 +577,10 @@ class TaiYiSrv:
             _ty_jieqi.set_hour_gan_use_next_day(late_zi_hour_use_next_day)
             style = _to_int(data.get("style"), 3)
             tn = _to_int(data.get("tn"), 0)
+            # 年月计交界(pillar 缺省 / lunar 农历年月)、日计积日(sync 缺省 / literal 各派原常数):其余值一律当缺省;
+            # 命法(style 5)另走一路,两项不涉(页面在命法盘下不列这两项)
+            year_bound = "lunar" if data.get("yearBound") == "lunar" and style != 5 else "pillar"
+            day_const = "literal" if data.get("dayConst") == "literal" else "sync"
             sex = "女" if data.get("sex") in ["女", "female", "Female", 0, "0"] else "男"
             style_for_pan = 3 if style == 5 else style
             tn_for_pan = 0 if style == 5 else tn
@@ -584,7 +588,7 @@ class TaiYiSrv:
             _pillars, _jie = _moment_context(data, (year, month, day, hour, minute))
             _ty_jieqi.set_moment_context((year, month, day, hour, minute), _jie, _pillars)
             try:
-                ty = Taiyi(year, month, day, hour, minute)
+                ty = Taiyi(year, month, day, hour, minute, year_bound=year_bound, day_const=day_const)
                 gt_missing = None
                 if style == 5:
                     raw = ty.taiyi_life(sex)

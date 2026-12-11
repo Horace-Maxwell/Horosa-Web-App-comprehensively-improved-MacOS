@@ -4,7 +4,7 @@ import swisseph
 from flatlib import const
 from flatlib.datetime import Datetime
 from astrostudy.perchart import PerChart, parse_terms_variant, push_classical_request, pop_classical_request
-from astrostudy.perpredict import dateSolarReturn, dateLunarReturn
+from astrostudy.perpredict import dateSolarReturn, dateLunarReturn, solarReturnNearAnniversary
 from astrostudy.thirteenthchart import HarmonicChart, DraconicChart
 from astrostudy.astroextra_parts.common import (
     PLANET_SWISS_IDS, DEFAULT_EVENT_PLANETS, norm360, norm180, angle_distance, safe_float, geo_to_degree, base_params,
@@ -174,13 +174,16 @@ def build_return_timeline(data):
     sun = perchart.chart.getObject(const.SUN)
     moon = perchart.chart.getObject(const.MOON)
     rows = []
+    birth_astro = astro_year(int(perchart.year))
     for astro_y in range(start_astro, start_astro + count):
         year = display_year(astro_y)
         seed_date = format_civil_date(astro_y, 1, 1, '/')
-        solar_seed = Datetime(seed_date, params.get('time', '12:00:00'), params.get('zone', '+00:00'))
-        solar_dt = dateSolarReturn(solar_seed, sun.lon, perchart.zodiacal)
-        lunar_seed = Datetime(seed_date, params.get('time', '12:00:00'), params.get('zone', '+00:00'))
-        lunar_dt = dateLunarReturn(lunar_seed, moon.lon, perchart.zodiacal)
+        # 太阳返照 = 这一年生日那一次(与返照页单盘同一口径、同一求根):此前从「1 月 1 日 + 出生钟点」往后找,
+        # 元旦前后出生的人当年那次落在上一年 12-31 / 元旦出生钟点之前时被跳过,下一年的返照列进本行、与下一行重复。
+        solar_dt = solarReturnNearAnniversary(perchart.chart, astro_y - birth_astro, perchart.zodiacal)
+        # 月亮返照 = 该年首个(帮助与页面说明的口径):从 1 月 1 日 0 点起找。此前从出生钟点起找,元旦当天早于出生钟点的那次被跳过。
+        lunar_seed = Datetime(seed_date, '00:00:00', params.get('zone', '+00:00'))
+        lunar_dt = dateLunarReturn(lunar_seed, moon.lon, perchart.zodiacal, sidereal_mode=perchart.chart.sidereal_mode)
         solar_params = chart_params_from_jd(params, solar_dt.jd)
         lunar_params = chart_params_from_jd(params, lunar_dt.jd)
         try:
@@ -321,11 +324,13 @@ def build_relocation(data):
     return {'chart': chart_obj, 'relocLat': reloc_lat, 'relocLon': reloc_lon, 'natalLat': natal_lat, 'natalLon': natal_lon}
 
 
-def compute_prenatal_syzygy(data):
+def compute_prenatal_syzygy(data, chart=None):
     """ G11 产前朔望:自出生时刻回溯,求最近的朔(日月合,elongation=0°)与望(日月冲,elongation=180°),
         取更晚(更接近出生)者为产前朔望。取度:朔→合相黄经;望→望时地平之上发光体黄经(无则取月)。
         params: date/time/zone/lat/lon。返回 {type, jd, datetime, date, time, sunLon, moonLon,
-        daysBeforeBirth, hylegDegree, hylegBody, hylegSign, hylegSignlon}。 """
+        daysBeforeBirth, hylegDegree, hylegBody, hylegSign, hylegSignlon}。
+        黄经按本命盘的黄道制给出(chart 缺省时按 data 起本命盘;回归黄道零开销):恒星黄道下与盘上各点同一坐标,
+        此前一律给回归黄经 —— 摘要卡取度与同页恒星盘差一个岁差,主限法把它当释放点时与恒星盘各点混算。 """
     date = data.get('date')
     time = data.get('time', '12:00:00')
     zone = data.get('zone', '+00:00')
@@ -396,6 +401,13 @@ def compute_prenatal_syzygy(data):
         except Exception:
             hyleg_body, hyleg_degree = const.MOON, moon_lon
 
+    # 地平上下判断用的是回归黄经(赤道坐标按本日真春分点);判完再换成本命盘的黄道制
+    offset = _sidereal_offset(data, chart, syz_jd)
+    if offset:
+        sun_lon = (sun_lon - offset) % 360.0
+        moon_lon = (moon_lon - offset) % 360.0
+        hyleg_degree = (hyleg_degree - offset) % 360.0
+
     det = date_time_from_jd(syz_jd, zone)
     return {
         'type': syz_type,
@@ -411,6 +423,24 @@ def compute_prenatal_syzygy(data):
         'hylegSign': sign_name_from_lon(hyleg_degree),
         'hylegSignlon': round(hyleg_degree % 30.0, 4),
     }
+
+
+def _sidereal_offset(data, chart, jd):
+    """本命盘为恒星黄道时,回归黄经减去它即该盘的恒星黄经(岁差按盘所选,含自定义);回归黄道返回 0。"""
+    if chart is None:
+        z = (data or {}).get('zodiacal')
+        if not (z == 1 or z == '1' or z == const.SIDEREAL):
+            return 0.0
+        try:
+            chart = PerChart(base_params(data)).chart
+        except Exception:
+            traceback.print_exc()
+            return 0.0
+    if getattr(chart, 'zodiacal', const.TROPICAL) != const.SIDEREAL:
+        return 0.0
+    from flatlib.ephem import swe as _flswe
+    with chart._siderealContext():
+        return _flswe.tropicalOffset(jd, chart.flags)
 
 
 def build_draconic(data):

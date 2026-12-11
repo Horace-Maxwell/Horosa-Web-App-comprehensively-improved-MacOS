@@ -1691,6 +1691,30 @@ fn diagnostics_redacts_secrets() {
     assert_eq!(redact_secrets("nothing here"), "nothing here");
 }
 
+// 小写后变长的字符(「İ」→ i + 组合点)排在密钥前面:下标不许错位,密钥照样整把遮掉、原文其余部分原样保留
+#[test]
+fn redact_secrets_not_misaligned_by_case_expanding_chars() {
+    let cases = [
+        "地点 İstanbul · Authorization: Bearer abcdef1234567890",
+        "İİİİİİ Authorization: Bearer abcdef1234567890",
+        "İİİİİİİİİİİİ key sk-ABCDEFGH12345678",
+        "İİİİİİİİ api_key=ZZZZZZ999999",
+    ];
+    for c in cases {
+        let out = redact_secrets(c);
+        assert!(!out.contains("abcdef"), "{} → {}", c, out);
+        assert!(!out.contains("ABCDEFGH"), "{} → {}", c, out);
+        assert!(!out.contains("ZZZZZZ"), "{} → {}", c, out);
+        assert!(out.contains("***"), "{} → {}", c, out);
+        assert!(
+            out.starts_with(c.split_whitespace().next().unwrap()),
+            "{} → {}",
+            c,
+            out
+        );
+    }
+}
+
 // 新协议 helper 模板契约:定义不执行 / wait→app→runtime 时序 / 危险旧序零回潮
 #[test]
 fn update_helper_script_runtime_swap_after_wait_and_app() {
@@ -4207,8 +4231,8 @@ fn stop_script_kills_within_time_budget() {
             .spawn()
             .expect("spawn marked sleeper")
     };
-    let mut py = spawn_marked_sleeper("webchartsrv.py");
-    let mut java = spawn_marked_sleeper("astrostudyboot.jar");
+    let py = spawn_marked_sleeper("webchartsrv.py");
+    let java = spawn_marked_sleeper("astrostudyboot.jar");
     let mut innocent = Command::new("/bin/sleep")
         .arg("100")
         .spawn()
@@ -4218,6 +4242,30 @@ fn stop_script_kills_within_time_budget() {
     fs::write(work.join(".horosa_java.9999.pid"), java.id().to_string()).expect("write java pid");
     fs::write(work.join(".horosa_web.8000.pid"), innocent.id().to_string())
         .expect("write innocent pid");
+    // 两个假服务是本测试进程的子进程:被杀后成僵尸,kill -0 对僵尸仍成功 —— 不收尸的话停服脚本每个都要轮询满 1.2s
+    // 才判停(真服务不是它的子进程,不会这样),量出来的是测试夹具而不是脚本,负载高时还会被拖过 3s 假红。
+    // 所以脚本跑的同时由收尸线程即时 wait 掉它们;收尸线程同时就是「必须被停掉」的判据(10s 内没退 = 没被停)。
+    let reaper = thread::spawn(move || {
+        let mut kids = [("py", py, false), ("java", java, false)];
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline && kids.iter().any(|k| !k.2) {
+            for k in kids.iter_mut() {
+                if !k.2 && k.1.try_wait().expect("try_wait").is_some() {
+                    k.2 = true;
+                }
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        kids.iter_mut()
+            .map(|k| {
+                if !k.2 {
+                    let _ = k.1.kill();
+                    let _ = k.1.wait();
+                }
+                (k.0, k.2)
+            })
+            .collect::<Vec<_>>()
+    });
     let started = Instant::now();
     let status = Command::new("/bin/bash")
         .arg(work.join("stop_horosa_local.sh"))
@@ -4232,19 +4280,10 @@ fn stop_script_kills_within_time_budget() {
         elapsed < Duration::from_secs(3),
         "stop script too slow: {elapsed:?}"
     );
-    // 两个假服务必须已死。它们是本测试进程的子进程,被杀后先成僵尸(kill -0 对僵尸
-    // 仍成功),必须用 try_wait 收尸判定;轮询 ≤2s 防 wait 永久阻塞。
-    fn assert_reaped(label: &str, child: &mut std::process::Child) {
-        for _ in 0..40 {
-            if child.try_wait().expect("try_wait").is_some() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(50));
-        }
-        panic!("{label} sleeper must be stopped by script");
+    // 两个假服务必须已被脚本停掉(收尸线程在 10s 内等到它们退出)
+    for (label, reaped) in reaper.join().expect("reaper") {
+        assert!(reaped, "{label} sleeper must be stopped by script");
     }
-    assert_reaped("py", &mut py);
-    assert_reaped("java", &mut java);
     // 无辜进程必须还活着(指纹校验拒杀),pid 文件应被清理。
     assert!(
         innocent.try_wait().expect("try_wait innocent").is_none(),
@@ -5300,4 +5339,149 @@ mod download_resume {
         handle.join().unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
+}
+
+/// 更新应用失败后:本次流程停过服才立即拉起(按看门狗同一路径),没停过不动正在跑的服务;
+/// 两处 cleanup_state 之后都记「已停服」,失败分支读记号并清掉。
+#[test]
+fn failed_update_apply_restores_services_immediately() {
+    assert!(should_restore_services_after_failed_apply(true));
+    assert!(!should_restore_services_after_failed_apply(false));
+    let src = include_str!("updater_staged.rs");
+    let body_of = |name: &str| -> &str {
+        let at = src.find(name).unwrap_or_else(|| panic!("缺 {name}"));
+        let end = at + src[at..].find("\n}\n").expect("函数没收尾");
+        &src[at..end]
+    };
+    let install = body_of("fn run_staged_install(");
+    assert_eq!(install.matches("cleanup_state(app);").count(), 2);
+    assert_eq!(
+        install
+            .matches("cleanup_state(app);\n                STAGED_INSTALL_STOPPED_SERVICES.store(true, Ordering::SeqCst);")
+            .count()
+            + install
+                .matches("cleanup_state(app);\n        STAGED_INSTALL_STOPPED_SERVICES.store(true, Ordering::SeqCst);")
+                .count(),
+        2,
+        "每处停服之后都要记「已停服」"
+    );
+    let cmd = body_of("fn update_install_and_restart(");
+    assert!(cmd.contains("STAGED_INSTALL_STOPPED_SERVICES.swap(false, Ordering::SeqCst)"));
+    assert!(cmd.contains("restore_services_after_failed_apply(&app);"));
+    let restore = body_of("pub(crate) fn restore_services_after_failed_apply(");
+    assert!(restore.contains("restart_local_services(&app_handle, \"update-apply-failed\")"));
+    assert!(restore.contains("thread::spawn("));
+    // 静态服务器也被 cleanup_state 停了:同口重建,且排在拉起后端之前
+    let web = restore
+        .find("rebuild_static_server_same_port(")
+        .expect("缺静态服务器重建");
+    assert!(web < restore.find("restart_local_services(&app_handle").unwrap());
+    // 恢复(或启动 / 修复)正在进行时拒绝开始安装:检查在挂忙守卫之前
+    let busy = install.find("if bootstrap_busy() {").expect("缺忙检查");
+    assert!(busy < install.find("BootstrapBusyGuard::hold()").unwrap());
+}
+
+/// 老的整包更新(check_for_updates)与增量应用同三条护栏:引导在途拒绝 / 全程忙守卫 / 先停服再删运行环境、停过服之后失败立即恢复。
+/// 偏好设置「立即检查更新」与菜单同走 request_update_check(此前那颗按钮直落老路径)。
+#[test]
+fn legacy_update_path_stops_before_delete_and_recovers() {
+    let src = include_str!("updater_check.rs");
+    let entry_at = src
+        .find("pub(crate) fn check_for_updates(")
+        .expect("缺入口");
+    let entry = &src[entry_at..entry_at + src[entry_at..].find("\n}\n").unwrap()];
+    assert!(entry.contains("if bootstrap_busy() {"), "缺忙检查");
+    assert!(entry.contains("restore_services_after_failed_apply(&app);"));
+    // 忙守卫从停服那一刻挂起(停服助手里先挂再停再记),联网查询 / 对话框期间不挂
+    let helper_at = src
+        .find("fn stop_services_for_update(")
+        .expect("缺停服助手");
+    let helper = &src[helper_at..helper_at + src[helper_at..].find("\n}\n").unwrap()];
+    let hold = helper
+        .find("BootstrapBusyGuard::hold()")
+        .expect("停服前要挂忙守卫");
+    assert!(hold < helper.find("cleanup_state(app);").unwrap());
+    assert!(
+        helper.find("cleanup_state(app);").unwrap() < helper.find("stopped.store(true").unwrap()
+    );
+    let stop = src.find("stop_services_for_update(&app, stopped, busy);\n        for line in clear_selected_assets_internal(").expect("删资产之前要先停服并记已停服");
+    assert!(stop > entry_at);
+    assert!(
+        !src.contains("cleanup_state(&app);\n        stopped.store"),
+        "停服点一律走助手"
+    );
+    // 「都不换」先判、在第一个停服点之前收手
+    let skip = src
+        .find("if !app_should_update && !(runtime_needs_update && runtime_replace_selected) {")
+        .expect("缺先判");
+    assert!(skip < stop);
+    let io = include_str!("desktop_io.rs");
+    let cmd_at = io
+        .find("pub(crate) fn trigger_update_check_command(")
+        .unwrap();
+    let cmd = &io[cmd_at..cmd_at + io[cmd_at..].find("\n}\n").unwrap()];
+    assert!(cmd.contains("request_update_check(&app);"));
+    assert!(
+        !cmd.contains("check_for_updates("),
+        "偏好设置按钮不许直落老阻塞路径"
+    );
+    let main = include_str!("main.rs");
+    assert!(main.contains(
+        "} else if id == MENU_CHECK_UPDATES {\n                request_update_check(app);"
+    ));
+}
+
+/// 修复运行环境 / 重装运行时:复核确认之后、删资产之前停旧会话;引导在新端口拉起前统一补停(旧会话不停 = 孤儿后端)。
+#[test]
+fn reinstall_stops_previous_session_backends() {
+    let install = include_str!("runtime_install.rs");
+    let stop = install
+        .find("stop_previous_session_backends(app);")
+        .expect("复核后要停旧会话");
+    assert!(
+        stop < install
+            .find("for line in clear_selected_assets_internal(app, &decisions)?")
+            .unwrap()
+    );
+    assert!(
+        stop > install
+            .find("wait_for_asset_review(app, window, &review_payload)?")
+            .unwrap()
+    );
+    let boot = include_str!("bootstrap.rs");
+    let at = boot
+        .find("let paths = ensure_runtime_installed(&app, &window, force_runtime_install)?;")
+        .unwrap();
+    let again = boot
+        .find("stop_previous_session_backends(&app);")
+        .expect("引导要补停旧会话");
+    assert!(again > at);
+    assert!(
+        again
+            < boot
+                .find(
+                    "start_static_server(paths.frontend_dir.clone(), web_port, shutdown.clone());"
+                )
+                .unwrap()
+    );
+    let f_at = boot
+        .find("pub(crate) fn stop_previous_session_backends(")
+        .unwrap();
+    let f = &boot[f_at..f_at + boot[f_at..].find("\n}\n").unwrap()];
+    assert!(f.contains("stop_runtime(&prev.paths, Some((prev.backend_port, prev.chart_port)));"));
+}
+
+/// 主界面更新进度卡的进度环与启动窗口同一做法:不靠 <circle pathLength>(旧内核不认时按真实周长 ≈150.8 算,
+/// 满格只画约三分之二),用周长恰为 100 的单位圆放大到 r=24;线宽按放大倍数折回,实际仍是 1.8。
+#[test]
+fn update_card_progress_ring_does_not_rely_on_path_length() {
+    let src = include_str!("ui_launcher.rs");
+    assert!(!src.contains("pathLength"));
+    assert!(src.contains(
+        r#"<circle class="hip-arc" r="15.915494" transform="translate(32 32) scale(1.507964) rotate(-90)"/>"#
+    ));
+    let unit_r = 15.915494_f64;
+    assert!((2.0 * std::f64::consts::PI * unit_r - 100.0).abs() < 1e-4);
+    assert!((unit_r * 1.507964 - 24.0).abs() < 1e-3);
+    assert!((1.1937_f64 * 1.507964 - 1.8).abs() < 1e-3);
 }

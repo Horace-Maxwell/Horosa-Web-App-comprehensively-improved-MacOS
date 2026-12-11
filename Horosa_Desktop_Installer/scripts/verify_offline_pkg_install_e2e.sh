@@ -58,8 +58,23 @@ env -i \
   HOME="${WORK}" \
   HOROSA_RUNTIME_SHARED_ROOT="${SHARED}" \
   HOROSA_APP_PATH="${APP_IN_PAYLOAD:-${WORK}/no-app.app}" \
-  /bin/bash "${POSTINSTALL}" "${PKG}" "/Applications" "/" > "${WORK}/postinstall.out" 2>&1
-PI_RC=$?
+  /bin/bash "${POSTINSTALL}" "${PKG}" "/Applications" "/" > "${WORK}/postinstall.out" 2>&1 &
+PI_PID=$!
+# 看门狗:真装正常 1 分钟内完;超时(缺省 600 秒,HOROSA_PKG_E2E_TIMEOUT 可调)就杀整棵进程树、判红并打出卡在哪一步。
+#   2026-12-10 实抓:没有看门狗时真装在调 App 二进制前被系统挡住近 6 小时,打包干等。
+PI_LIMIT="${HOROSA_PKG_E2E_TIMEOUT:-600}"; PI_T=0; PI_RC=""
+while /bin/kill -0 "${PI_PID}" >/dev/null 2>&1; do
+  if [ "${PI_T}" -ge "${PI_LIMIT}" ]; then
+    echo "e2e ERROR: 真装超过 ${PI_LIMIT} 秒未结束,判红;installer.log 最后几行(卡在这之后):" >&2
+    [ -f "${SHARED}/installer.log" ] && tail -n 5 "${SHARED}/installer.log" | sed 's/^/  /' >&2
+    /usr/bin/pkill -9 -P "${PI_PID}" >/dev/null 2>&1 || true
+    /bin/kill -9 "${PI_PID}" >/dev/null 2>&1 || true
+    PI_RC=124
+    break
+  fi
+  /bin/sleep 1; PI_T=$((PI_T + 1))
+done
+if [ -z "${PI_RC}" ]; then wait "${PI_PID}"; PI_RC=$?; fi
 set -e
 
 tail -n 12 "${WORK}/postinstall.out" 2>/dev/null | sed 's/^/[pkg-e2e][postinstall] /'

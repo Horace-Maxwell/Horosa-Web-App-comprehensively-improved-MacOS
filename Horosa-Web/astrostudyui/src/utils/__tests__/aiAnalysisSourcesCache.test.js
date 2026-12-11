@@ -18,6 +18,7 @@ import {
 import { listLocalCharts, upsertLocalChart, flagLocalChart, pinLocalChart, touchLocalChart, removeLocalChart } from '../localcharts';
 import { listLocalCases, upsertLocalCase, flagLocalCase, touchLocalCase, getCaseTypeMeta } from '../localcases';
 import { buildSourceFromArgs } from '../aiTools/tools/castTechnique';
+import { cpuNow } from '../../test/cpuClock';
 
 const CHARTS_KEY = 'horosa.localCharts.v1';
 const CASES_KEY = 'horosa.localCases.v1';
@@ -252,7 +253,7 @@ describe('listAnalysisSources 指纹缓存', ()=>{
 		seedBig(600, 600);
 		expect(findAnalysisSourceById('local-big-0').id).toBe('local-big-0');
 		expect(findAnalysisSourceById('local-case-big-0').id).toBe('local-case-big-0');
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		let ok = 0;
 		for(let i = 0; i < 1000; i++){
 			const cid = i % 2 ? `local-big-${(i * 131) % 600}` : `local-case-big-${(i * 131) % 600}`;
@@ -261,7 +262,7 @@ describe('listAnalysisSources 指纹缓存', ()=>{
 				ok += 1;
 			}
 		}
-		const dt = Date.now() - t0;
+		const dt = cpuNow() - t0;
 		expect(ok).toBe(1000);
 		expect(dt).toBeLessThanOrEqual(50);
 		// 与整表结果同一对象

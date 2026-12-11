@@ -295,6 +295,9 @@ export const INDIA_CHART_FIELDS = [
 	{ name: 'indiaVarshaLon', label: '年盘·经度(空=本命;须与纬度同填才生效)', type: 'text', default: '', group: '行运/年度' },
 	{ name: 'indiaChartnum', label: '挂载分盘（Varga）', type: 'select', default: 1, group: '排盘',
 		options: AstroConst.INDIA_MOUNT_VARGA_OPTIONS.map((o)=>(o.value === 1 ? { value: 1, label: 'D1 命盘（默认）' } : o)) },
+	// 右栏取盘:只在挂分盘时有别(挂 D1 三档相同,故挂 D1 时不显示)。
+	{ name: 'indiaPanelBasis', label: '右栏取盘（分盘时）', type: 'select', options: AstroConst.INDIA_PANEL_BASIS_OPTIONS, default: AstroConst.INDIA_PANEL_BASIS_DEFAULT, group: '排盘',
+		showWhen: (d)=>Number(d.indiaChartnum || 1) !== 1 },
 	// [Windows #80] 附加分盘:主盘之外再挂几张(如婚姻 D9 + 子女 D7),各出一份「宫头 + 星曜落宫」简表。
 	// 整张分盘快照约 2.6 万字,附加张按简表出免得把挂载预算吃穿;缺省不选 = 不发请求、不加段 = 零回归。
 	{ name: 'indiaExtraVargas', label: `附加分盘（简表，最多 ${AstroConst.INDIA_MOUNT_EXTRA_VARGA_MAX} 张）`,

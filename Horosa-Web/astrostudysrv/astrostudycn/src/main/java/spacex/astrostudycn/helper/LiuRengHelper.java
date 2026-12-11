@@ -328,7 +328,7 @@ public class LiuRengHelper {
 		int houseidx = 0;
 		for(int i=0; i<12; i++){
 			String zi = StemBranch.Branches[yueIndexs[i]];
-			if(zi == guizi){
+			if(zi.equals(guizi)){	// guizi 来自解析 liureng.json 的新串,== 比引用永不相等 → 贵人恒落子、十二天将整体错位
 				houseidx = i;
 				break;
 			}

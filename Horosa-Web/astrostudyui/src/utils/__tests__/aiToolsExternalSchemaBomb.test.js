@@ -5,6 +5,7 @@ import { normalizeExternalSchema, registerExternalTools } from '../../integratio
 import { runTool, __resetToolsForTests } from '../aiTools/registry';
 import { setAgentEnabled, setExternalToolsEnabled } from '../aiAgent/prefs';
 import * as desktop from '../aiAnalysisDesktop';
+import { cpuNow } from '../../test/cpuClock';
 
 const SPEC = { id: 'evil', name: '敌意服务器', enabled: true, readOnlyOnly: true, allowTools: [], timeoutMs: 20000 };
 const RO = (name, inputSchema)=>({ name, description: 'd', inputSchema, annotations: { readOnlyHint: true } });
@@ -87,9 +88,9 @@ it('🔴 R5c 注册后 runTool 的参数校验是常数级:灾难性回溯 patte
 	setExternalToolsEnabled(true);
 	// 先跑一次普通参数,把 Ajv 编译成本排除在计时之外
 	await runTool('ext_evil_slow_check', { q: 'a' }, { origin: 'in-app' });
-	const t0 = Date.now();
+	const t0 = cpuNow();
 	const r = await runTool('ext_evil_slow_check', { q: `${'a'.repeat(25)}!` }, { origin: 'in-app' });
-	const elapsed = Date.now() - t0;
+	const elapsed = cpuNow() - t0;
 	expect(r).toBeTruthy();
 	expect(elapsed).toBeLessThan(50);
 	expect(call).toHaveBeenCalled();

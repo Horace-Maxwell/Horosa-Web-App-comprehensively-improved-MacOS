@@ -524,7 +524,7 @@ export const prashnaPanelMethods = {
 				) : null}
 				{kpSignificators ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">意义者 Significators（KP 四级 A 星主所占 &gt; B 自占 &gt; C 星主所主 &gt; D 自主{kp && kp.basis === 'd1' ? ' · 恒按 D1' : ''}）</div>
+						<div className="horosa-info-card-title">意义者 Significators（KP 四级 A 星主所占 &gt; B 自占 &gt; C 星主所主 &gt; D 自主{kp && kp.basis === 'd1' ? ' · 取本命 D1' : ''}）</div>
 						<div className="horosa-india-data-list">
 							{Object.keys(kpSignificators).map((pk)=>{
 								const sg = kpSignificators[pk] || {};

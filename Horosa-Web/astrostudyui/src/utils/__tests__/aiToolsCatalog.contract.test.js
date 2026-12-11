@@ -2,6 +2,7 @@
 // 这些断言是「哨兵」——绿本身不是证据,所以每组都带判别向量。
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 import Ajv from 'ajv';
 import { registerBuiltinTools, BUILTIN_TOOL_DEFS } from '../aiTools';
 import { exportToolManifest, __resetToolsForTests } from '../aiTools/registry';
@@ -182,14 +183,16 @@ describe('只增不删·静态层(import 图守卫)', ()=>{
 		expect(fs.readFileSync(path.join(TOOLS_DIR, 'settingsFacets.js'), 'utf8').indexOf('[ai-tools:never-empty-mount-write]')).toBeGreaterThan(0);
 	});
 	it('判别向量:扫描器在人造违规上必须判红', ()=>{
-		const tmp = path.join(TOOLS_DIR, 'tools', '__probe_forbidden__.js');
+		// 人造违规件写系统临时目录,不往真源码树里写(全量并行时别的测试枚举 src 会撞上半途删掉的临时件)
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'horosa-probe-'));
+		const tmp = path.join(dir, '__probe_forbidden__.js');
 		fs.writeFileSync(tmp, "import { purgeTrash } from '../../unifiedBackup';\nlocalStorage.removeItem('x');\nremoveLocalChart('c');\n");
 		try{
 			const c = code(tmp);
 			expect(/localStorage\.(setItem|removeItem|clear)\s*\(/.test(c)).toBe(true);
 			expect(/removeLocal(Chart|Case)\s*\(/.test(c)).toBe(true);
 			expect(/from\s+['"][^'"]*(unifiedBackup)[^'"]*['"]/.test(c)).toBe(true);
-		}finally{ fs.unlinkSync(tmp); }
+		}finally{ fs.rmSync(dir, { recursive: true, force: true }); }
 	});
 });
 

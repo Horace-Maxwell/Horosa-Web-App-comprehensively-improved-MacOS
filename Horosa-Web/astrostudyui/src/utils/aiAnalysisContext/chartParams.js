@@ -9,7 +9,7 @@ import { ziweiRecordWithDefaults, recordHasZiweiSettingsGen } from '../ziweiReco
 // 调用点在运行时闭包里,模块加载与渲染阶段都踩不到)。
 import { parseYearFromDateStr } from '../dateStrSafe';
 import { ganzhiYearBase } from '../ganzhiYearBase';
-import { buildLocalBaziResult, BAZI_ADJUST_JIEQI_SENT } from '../baziLunarLocal';
+import { buildLocalBaziResult, baziAdjustJieqiValue } from '../baziLunarLocal';
 import { calculate as canpingCalculate, buildSnapshotText as buildCanpingSnapshotText, liunianSeries as canpingLiunianSeries } from '../canpingLocal';
 import {
 	calculate as heluoCalc, daYun as heluoDaYun, judge as heluoJudge, buildSnapshotText as buildHeluoSnapshotText,
@@ -60,11 +60,14 @@ export function buildChartBaziParams(record){
 		tianyiSchool: baziOptFromRecord(record, 'tianyiSchool', 'xieji'),   // 天医口径:与页面起盘参数同名同值域
 		fenyeVersion: baziOptFromRecord(record, 'fenyeVersion', 'common'),
 		southMonth: baziOptFromRecord(record, 'southMonth', 'none'),
+		jieqiFrame: baziOptFromRecord(record, 'jieqiFrame', 'apparent'),   // 交节比较:与页面起盘参数同名同值域
 		dayunPrecision: baziOptFromRecord(record, 'dayunPrecision', 'precise'),
 		cangVersion: baziOptFromRecord(record, 'cangVersion', 'common'),
+		luRenGe: baziOptFromRecord(record, 'luRenGe', 'luren'),   // 禄刃定格:与页面起盘参数同名同值域
+		guaScheme: baziOptFromRecord(record, 'guaScheme', 'najia'),   // 卦释配卦:同上
 		after23NewDay: fields.after23NewDay.value,
 		lateZiHourUseNextDay: fields.lateZiHourUseNextDay && fields.lateZiHourUseNextDay.value !== undefined ? fields.lateZiHourUseNextDay.value : defaultLateZiHourUseNextDay(),
-		adjustJieqi: BAZI_ADJUST_JIEQI_SENT,   // 与八字页同一来源:本地引擎不实现,恒 0(旧记录的 1 不下发)
+		adjustJieqi: baziAdjustJieqiValue(fields.adjustJieqi && fields.adjustJieqi.value),   // 节气按纬度调整:与八字页同一函数取值(记录字段)
 	};
 	// 断命流派:仅挂载侧显式设置时才挂(builder 据此切「当前主用流派」标注),缺省不挂 → 默认 传统综合 = 现状字节级一致。
 	// 对称紫微 sihuaSchool;各派对照数据恒全算,此项只切主标注。后端 /bazi/birth 不读该字段,由 buildBaziSnapshotText 本地消费。
@@ -190,7 +193,7 @@ export function buildChartZiweiParams(rawRecord){
 	}
 	// 传本/排盘开关:仅挂载侧显式覆盖(非默认,record 里才有)时挂上 → buildZiweiSnapshotForParams 临时切 ZWEngineOptions;
 	// 缺省不挂 → builder 回退全局单例 = 现状字节级一致。后端 /ziwei/birth 不读这些键(由本地引擎消费)。
-	['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
+	['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'sanPanLifeMaster', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
 		'brightnessSource', 'lifeMasterBy', 'liuYueBasis', 'liunianSihuaGan', 'changshengStart', 'changshengDirection', 'kuiYue', 'kongwangStyle', 'flowLuanXi', 'flowHuoLing', 'flowShenshaOnChart', 'childLimit', 'zhongxian', 'huoPan', 'qishuWei', 'borrowPalace', 'taiSuiRuGua'].forEach((k)=>{
 		if(record && record[k] !== undefined && record[k] !== null && `${record[k]}` !== ''){
 			params[k] = record[k];

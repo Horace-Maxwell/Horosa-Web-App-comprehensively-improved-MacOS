@@ -8,6 +8,7 @@
 import { personBazi, hehunPair } from '../components/calendar/riziEngine';
 import { pairStemRelations, pairBranchRelations, crossBranchFormations } from './baziLunarLocal';
 import { calcZiwei, deriveSanPan } from '../components/ziwei/ZiweiCalc';
+import { sanPanLifeMasterOf } from '../components/ziwei/ziweiOptions';
 import { sihuaTableFor, zwSihuaSchoolLabel, ZWSchool } from '../constants/ZWConst';
 
 const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
@@ -184,7 +185,8 @@ function sihuaSourceText(sh, who){
 const SAN_PAN_LABEL = { di: '地盘', ren: '人盘' };
 function pairChartOf(person){
 	const chart = calcZiwei(person.birth, person.opts || {});
-	return person.sanPan && SAN_PAN_LABEL[person.sanPan] ? deriveSanPan(chart, person.sanPan) : chart;
+	return person.sanPan && SAN_PAN_LABEL[person.sanPan]
+		? deriveSanPan(chart, person.sanPan, sanPanLifeMasterOf({ sanPanLifeMaster: person.sanPanLifeMaster, lifeMasterBy: (person.opts || {}).lifeMasterBy })) : chart;
 }
 function huaInto(fromChart, intoChart, table){
 	const gan = fromChart && fromChart.yearGan;

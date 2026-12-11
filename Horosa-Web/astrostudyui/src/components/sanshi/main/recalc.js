@@ -297,6 +297,8 @@ export const recalcMethods = {
 			`${safe(mergedOptions.gameTheory)}`,
 			mergedOptions.taiyiSchool ? JSON.stringify(normalizeTaiyiSchool(mergedOptions.taiyiSchool)) : '',
 			`${safe(mergedOptions.taiyiTimeBasis)}`,   // 曾漏:改太乙时间基准签名不变 → 去重直接不重算
+			`${safe(mergedOptions.taiyiYearBound)}`,
+			`${safe(mergedOptions.taiyiDayConst)}`,
 			lrCastKey,
 			`${safe(mergedOptions.yearShenShaSort)}`,
 			`${safe(mergedOptions.tuWangShuai)}`,
@@ -328,6 +330,8 @@ export const recalcMethods = {
 			mergedOptions.taiyiSchool ? JSON.stringify(normalizeTaiyiSchool(mergedOptions.taiyiSchool)) : '',
 			// getKintaiyiPan 读的键须全入(时间基准曾漏 → 切「真太阳时」命中旧盘;换日两项同理补齐)
 			`${safe(mergedOptions.taiyiTimeBasis)}`,
+			`${safe(mergedOptions.taiyiYearBound)}`,
+			`${safe(mergedOptions.taiyiDayConst)}`,
 			`${safe(mergedOptions.after23NewDay)}`,
 			`${safe(mergedOptions.lateZiHourUseNextDay)}`,
 		].join('|');

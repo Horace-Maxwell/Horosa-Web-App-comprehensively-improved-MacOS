@@ -339,7 +339,7 @@ fn emit_overlay(
           #${{CARD_ID}} .hip-axis {{ fill: none; stroke: var(--hip-rn); stroke-width: 1.5; stroke-linecap: round; }}
           #${{CARD_ID}} .hip-cap {{ fill: var(--hip-rn); stroke: var(--hip-bg); stroke-width: 1.2; }}
           #${{CARD_ID}} .hip-trk {{ fill: none; stroke: var(--hip-trk); stroke-width: 1.6; }}
-          #${{CARD_ID}} .hip-arc {{ fill: none; stroke: var(--hip-prog); stroke-width: 1.8; stroke-dasharray: 0 100; transition: stroke-dasharray 0.4s ease; }}
+          #${{CARD_ID}} .hip-arc {{ fill: none; stroke: var(--hip-prog); stroke-width: 1.1937; stroke-dasharray: 0 100; transition: stroke-dasharray 0.4s ease; }}
           #${{CARD_ID}} .hip-head {{ fill: var(--hip-prog); stroke: var(--hip-bg); stroke-width: 1.4; }}
           #${{CARD_ID}} .hip-glyph {{ fill: var(--hip-glyph); }}
           #${{CARD_ID}}[data-indeterminate='true'] .hip-head,
@@ -382,6 +382,7 @@ fn emit_overlay(
             font-size: 12.5px;
             line-height: 1.55;
             color: var(--hip-mut);
+            word-break: break-word;
             overflow-wrap: anywhere;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -417,7 +418,7 @@ fn emit_overlay(
           <circle class="hip-cap" cx="13.6" cy="16.6" r="1.7"/>
           <circle class="hip-cap" cx="50.4" cy="47.4" r="1.7"/>
           <g class="hip-orbit-g">
-            <circle class="hip-arc" cx="32" cy="32" r="24" pathLength="100" transform="rotate(-90 32 32)"/>
+            <circle class="hip-arc" r="15.915494" transform="translate(32 32) scale(1.507964) rotate(-90)"/>
             <animateTransform class="hip-orbit" attributeName="transform" type="rotate" values="0 32 32;360 32 32" dur="2.2s" repeatCount="indefinite" begin="indefinite"/>
           </g>
           <circle class="hip-head" cx="32" cy="8" r="2.6"/>

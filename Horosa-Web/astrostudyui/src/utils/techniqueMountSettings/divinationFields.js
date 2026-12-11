@@ -1,7 +1,7 @@
 // 卜类技法的挂载字段组(奇门 / 太乙 / 六壬 / 金口诀 / 六爻 / 卜卦 / 择日 / 三式合一等)与扁平键读取
 // 从 techniqueMountSettings.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
 import { PAIPAN_OPTIONS as QIMEN_PAIPAN_OPTIONS, TUIYAN_VIEW_OPTIONS as QIMEN_TUIYAN_VIEW_OPTIONS, TUIYAN_GONG_OPTIONS as QIMEN_TUIYAN_GONG_OPTIONS, QIJU_METHOD_SHIJIA_OPTIONS as QIMEN_QIJU_METHOD_SHIJIA_OPTIONS, qijuMethodOptionsFor, qijuMethodSelectValue, SCHOOL_OPTIONS as QIMEN_SCHOOL_OPTIONS, ZHIRUN_LEAP_OPTIONS as QIMEN_ZHIRUN_LEAP_OPTIONS, qijuMethodUsesJieqiFa, ZHISHI_OPTIONS as QIMEN_ZHISHI_OPTIONS, YUEJIA_QIJU_OPTIONS as QIMEN_YUEJIA_QIJU_OPTIONS, KONG_MODE_OPTIONS as QIMEN_KONG_MODE_OPTIONS, MA_MODE_OPTIONS as QIMEN_MA_MODE_OPTIONS, CHART_CATEGORY_OPTIONS as QIMEN_CHART_CATEGORY_OPTIONS, SEX_OPTIONS as QIMEN_SEX_OPTIONS, YIXING_OPTIONS as QIMEN_YIXING_OPTIONS, GODS_PRESET_OPTIONS as QIMEN_GODS_PRESET_OPTIONS, godsPresetApplies as qimenGodsPresetApplies, ANGAN_MODE_OPTIONS as QIMEN_ANGAN_MODE_OPTIONS, JIGONG_MODE_OPTIONS as QIMEN_JIGONG_MODE_OPTIONS, FEI_MEN_ZHONG_CAN_LABELS as QIMEN_FEI_MEN_ZHONG_CAN_LABELS, mixLayerDefaultLabel as qimenMixLayerDefaultLabel, MIX_LAYER_LABELS as QIMEN_MIX_LAYER_LABELS, SHIFT_ZHIFU_OPTIONS as QIMEN_SHIFT_ZHIFU_OPTIONS, YEARJIA_JU_OPTIONS as QIMEN_YEARJIA_JU_OPTIONS, DAYJIA_JU_OPTIONS as QIMEN_DAYJIA_JU_OPTIONS, KEJIA_FENDUN_OPTIONS as QIMEN_KEJIA_FENDUN_OPTIONS, JINHAN_MENPAI_OPTIONS as QIMEN_JINHAN_MENPAI_OPTIONS } from '../../components/dunjia/DunJiaCalc';
-import { STYLE_OPTIONS as TAIYI_STYLE_OPTIONS, METHOD_OPTIONS as TAIYI_METHOD_OPTIONS, TIME_BASIS_OPTIONS as TAIYI_TIME_BASIS_OPTIONS, GAME_THEORY_OPTIONS as TAIYI_GAME_THEORY_OPTIONS } from '../../components/taiyi/TaiYiCalc';
+import { STYLE_OPTIONS as TAIYI_STYLE_OPTIONS, METHOD_OPTIONS as TAIYI_METHOD_OPTIONS, TIME_BASIS_OPTIONS as TAIYI_TIME_BASIS_OPTIONS, GAME_THEORY_OPTIONS as TAIYI_GAME_THEORY_OPTIONS, YEAR_BOUND_OPTIONS as TAIYI_YEAR_BOUND_OPTIONS, DAY_CONST_OPTIONS as TAIYI_DAY_CONST_OPTIONS } from '../../components/taiyi/TaiYiCalc';
 // 太乙流派五轴(纯 core 叶子;regenerateTaiyiSnapshot 组装 school_* → applyTaiyiSchool 几何重算)。
 import { TAIYI_SCHOOL_OPTIONS } from '../../components/taiyi/core/taiyiSchool';
 // 六壬占事类型(叶子数据;builder [占断向导] 段消费)。
@@ -222,6 +222,9 @@ const taiyiNotLife = (d)=>Number(d && d.style) !== 5;
 export const TAIYI_FIELDS = [
 	{ name: 'style', label: '盘式', type: 'select', default: 3, group: '盘式', options: TAIYI_STYLE_OPTIONS },
 	{ name: 'tn', label: '古法公式', type: 'select', default: 0, group: '盘式', options: TAIYI_METHOD_OPTIONS, showWhen: taiyiNotLife },
+	// 年月计交界 / 日计积日:fetchTaiyiPan 非缺省档才下发,计算服务与本地引擎同口径改积数;命法盘走时计不涉,日计积日只在日计盘起作用
+	{ name: 'yearBound', label: '年月计交界', type: 'select', default: 'pillar', group: '盘式', options: TAIYI_YEAR_BOUND_OPTIONS, showWhen: taiyiNotLife },
+	{ name: 'dayConst', label: '日计积日', type: 'select', default: 'sync', group: '盘式', options: TAIYI_DAY_CONST_OPTIONS, showWhen: (d)=>Number(d && d.style) === 2 },
 	{ name: 'timeBasis', label: '时间基准', type: 'select', default: 'direct', group: '盘式', options: TAIYI_TIME_BASIS_OPTIONS },
 	{ name: 'gameTheory', label: '博弈', type: 'select', default: 0, group: '盘式', options: TAIYI_GAME_THEORY_OPTIONS, showWhen: taiyiNotLife },
 	// 命法盘性别:仅盘式=太乙命法(style=5)时,fetchTaiyiPan→后端 webtaiyisrv:401/521 消费 sex 改命法盘 → showWhen 条件揭示,默认男 prune 零回归。
@@ -418,7 +421,7 @@ export const JINKOU_FIELDS = [
 	// 贵神体系：默认 0（六壬法贵人）=== JinKouMain state.guireng:0（修原 schema 误标默认 2 → prune 误判持久化的 bug）。
 	// 页面本身锁 0（左栏无此控件，参考典籍亦无「遁甲法/星占法贵人」之目），故 1/2 只在
 	// 挂载快照里生效、与页面所见不一致 —— 标签明示，避免用户以为改了它页面会跟着变。
-	// 流派差异请改用「贵人昼夜表」（实务派 / 大六壬古法），那一档页面与快照同步。
+	// 流派差异请改用「贵人昼夜表」（实务派 / 六壬古法 / 贵人歌），那一档页面与快照同步。
 	{ name: 'guireng', label: '贵神体系', type: 'select', default: 0, group: '取神', options: [
 		{ value: 0, label: '六壬法贵人（默认，与页面一致）' },
 		{ value: 2, label: '星占法贵人（仅快照，页面不变）' },
@@ -447,6 +450,7 @@ export const JINKOU_FIELDS = [
 	{ name: 'schoolGuiTable', label: '贵人昼夜表', type: 'select', default: 'shiwu', group: '流派', options: [
 		{ value: 'shiwu', label: '实务派（默认）' },
 		{ value: 'liuren', label: '六壬古法' },
+		{ value: 'gejue', label: '贵人歌（前支为昼）' },
 	] },
 	{ name: 'schoolGuiPan', label: '起贵神盘', type: 'select', default: 'di', group: '流派', options: [
 		{ value: 'di', label: '地盘法（默认）' },
@@ -832,7 +836,7 @@ const SANSHI_LIURENG_LOCKED_KEYS = ['castMethod', 'xuanShiZhi', 'yanShuNum', 'zh
 // 🔴 太乙子组键名必须对齐三式合一页面存档:页面 state.options 用 taiyiStyle/taiyiAccum/taiyiSchema(对象),
 // 而 TAIYI_FIELDS 用 style/tn/school_* —— 且 options.school 已被奇门盘式(字符串)占用、sex 与奇门共键(1/0)。
 // 曾原名平铺 → 存过的三式合一事盘太乙盘式/公式/流派挂载重算全落默认(regenerateTaiyiSnapshot 双源读已配套)。
-const SANSHI_TAIYI_RENAME = { style: 'taiyiStyle', tn: 'taiyiAccum', timeBasis: 'taiyiTimeBasis' };   // 三式太乙区已有同源控件,齿轮同名
+const SANSHI_TAIYI_RENAME = { style: 'taiyiStyle', tn: 'taiyiAccum', timeBasis: 'taiyiTimeBasis', yearBound: 'taiyiYearBound', dayConst: 'taiyiDayConst' };   // 三式太乙区已有同源控件,齿轮同名
 
 const reTagSanshiTaiyi = (fields)=>fields
 	.filter((f)=>!SANSHI_SHARED_TIME_KEYS.includes(f.name))

@@ -368,8 +368,8 @@ describe('十二建星外环(奇门页)', ()=>{
 describe('奇门页转盘中宫的暗干(飞布 / 满盘旋转飞两法把暗干排入中五宫)', ()=>{
 	const CENTER_AN = /五合.<\/div><\/div><div class="horosa-qimen-ov is-minor" data-qimen-ov="anGan" title="暗干 ([^" ]+)( · 暗支 ([^"]+))?"[^>]*><div class="horosa-qimen-ov-line"><span class="horosa-qimen-ov-pre">暗<\/span>([^<]+)<\/div>/;
 	const count = (html)=>(html.match(/data-qimen-ov="anGan"/g) || []).length;
-	it('两法:中宫格两行大字下方多一行「暗 X」,内容 = 排盘结果里中五宫的暗干暗支(与快照「暗干分布」的中宫同一个值)', ()=>{
-		['zhishi_fei', 'manpan_fei'].forEach((mode)=>{
+	it('两法(满盘旋转飞两种起法都算):中宫格两行大字下方多一行「暗 X」,内容 = 排盘结果里中五宫的暗干暗支(与快照「暗干分布」的中宫同一个值)', ()=>{
+		['zhishi_fei', 'manpan_fei', 'manpan_fei_wu'].forEach((mode)=>{
 			const pan = panAt({ anGanMode: mode, showAnZhi: true });
 			const c5 = cellOf(pan, 5);
 			expect([mode, !!c5.anGan]).toEqual([mode, true]);

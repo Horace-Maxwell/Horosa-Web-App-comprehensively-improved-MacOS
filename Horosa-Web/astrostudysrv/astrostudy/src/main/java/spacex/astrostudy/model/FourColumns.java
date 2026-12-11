@@ -78,7 +78,8 @@ public class FourColumns {
 		this.day.setRiYuan();
 	}
 	
-	// 命宫起法:shufa=子平数法表(默认,月序时序定宫,见 _minggong 12×12)/xingming=通行版(与前端本地引擎同式:命宫子上起正月逆数至生月、加生时顺数逢卯;身宫月序加时序)。只影响命宫/身宫,不动四柱/大运/胎元。
+	// 命宫起法:shufa=子平数法表(默认,月序时序定宫,见 _minggong 12×12)/xingming=通行版(与前端本地引擎同式:命宫子上起正月逆数至生月、加生时顺数逢卯;身宫月序加时序)
+	// /fengyou=星命式(命宫同通行版逢卯安命;身宫子上起正月顺数至生月、加生时逆数逢酉安身)。只影响命宫/身宫,不动四柱/大运/胎元。
 	public String minggongMethod = "shufa";
 
 	public void setupThreeSpec(PhaseType phaseType, Map<String, Object> sunInfo, Map<String, Object> moonInfo) {
@@ -87,6 +88,9 @@ public class FourColumns {
 		if ("xingming".equals(this.minggongMethod)) {
 			setupMing(phaseType, sunInfo);
 			setupSheng(phaseType, sunInfo);
+		} else if ("fengyou".equals(this.minggongMethod)) {
+			setupMing(phaseType, sunInfo);
+			setupShengFengYou(phaseType);
 		} else {
 			setupMingByShuFa(phaseType);
 			setupShengByShuFa(phaseType);
@@ -191,6 +195,22 @@ public class FourColumns {
 
 		this.shen.fillRela(this.day.stem.cell);
 
+	}
+
+	// 身宫(星命式·逢酉安身):子上起正月顺数至生月,生月上加生时逆数至酉;天干按月干推到该支当月。
+	// 与前端本地引擎 baziLunarLocal.computeShenFengYou 同式。
+	private void setupShengFengYou(PhaseType phaseType) {
+		int nongliMonth = StemBranch.ZiMonth.get(this.month.branch.cell);
+		int mziIdx = (nongliMonth - 1) % 12;
+		int tmidx = StemBranch.BranchIndex.get(this.time.branch.cell);
+		int n = (tmidx - 9 + 12) % 12;  // 9 为酉的 index
+		int ziIdx = (mziIdx - n + 12) % 12;
+		String zi = StemBranch.Branches[ziIdx];
+		int delta = StemBranch.ZiMonth.get(zi) - nongliMonth;
+		int ganidx = Math.floorMod(StemBranch.StemIndex.get(this.month.stem.cell) + delta, 10);
+		String gan = StemBranch.Stems[ganidx];
+		this.shen = new GanZi(gan, zi, phaseType);
+		this.shen.fillRela(this.day.stem.cell);
 	}
 
 	// 子平数法表命宫(_minggong 12×12):月序 m(寅=1..丑=12)、时序 h(子=1..亥=12),命宫数=26-(m+h)折入1..12,命宫支=Branches[(数+1)%12];命宫干=年干五虎遁推至命宫支当月。

@@ -1,30 +1,40 @@
 // 黄历全功能审计 · 根因修复守卫（多 agent 算法审计 → 逐条实证修复的回归锁）。
-// 覆盖：H1 值宿吉凶单一真值(lunar) · H2 节气精确时刻 · R1/R2 纳音生克 · R3 三合真值守卫。
+// 覆盖：H1 值宿吉凶单一真值(正统古法三档) · H2 节气精确时刻 · R1/R2 纳音生克 · R3 三合真值守卫。
 import { buildHuangliDay } from '../huangliDay';
 import { hehunPair } from '../riziEngine';
 import { donggongDay } from '../tongshu/donggong';
 import { wujiRel, xuankongDay } from '../tongshu/xuankong';
 import { Solar } from 'lunar-javascript';
+import { XIU_28 } from '../../fengshui/fengshuiData';
+import { buildHuangliSnapshotText } from '../huangliSnapshot';
 
-describe('H1 值宿吉凶单一真值 = lunar getXiuLuck（消卡片/AI/吉日榜三处口径矛盾）', () => {
-	test('xiu.jx 恒由 xiu.luck 派生：吉→good / 凶→bad，全年零背离', () => {
-		let checked = 0;
+describe('H1 值宿吉凶单一真值 = 择日「正统古法」三档(与风水日课同表;卡片 / 吉日榜 / AI 快照同读)', () => {
+	test('xiu.jx 恒等于 dayCourse 的 XIU_28 三档,luck 由它派生(吉 / 平 / 凶),全年零背离', () => {
+		const seen = new Set();
 		for (let m = 1; m <= 12; m++) {
 			for (let d = 1; d <= 28; d++) {
 				const day = buildHuangliDay(2026, m, d);
-				const luck = day.xiu.luck; const jx = day.xiu.jx;
-				if (luck === '吉') { expect(jx).toBe('good'); checked++; }
-				else if (luck === '凶') { expect(jx).toBe('bad'); checked++; }
-				else { expect(jx).toBe('neutral'); }
+				const want = (XIU_28.find((x) => x.n === day.xiu.name) || {}).jx;
+				expect(day.xiu.jx).toBe(want);
+				expect(day.xiu.luck).toBe({ good: '吉', bad: '凶', neutral: '平' }[want]);
+				seen.add(day.xiu.jx);
 			}
 		}
-		expect(checked).toBeGreaterThan(200);   // 确有吉/凶两态被核到
+		expect([...seen].sort()).toEqual(['bad', 'good', 'neutral']);   // 三档都核到
 	});
-	test('曾自相矛盾之奎宿(2024-01-25)现单源：luck 与 jx 同调', () => {
+	test('奎宿(2024-01-25):三档作吉、两分法作凶 —— 着色取吉,AI 快照两说并列', () => {
 		const day = buildHuangliDay(2024, 1, 25);
 		expect(day.xiu.name).toBe('奎');
-		expect((day.xiu.luck === '吉')).toBe(day.xiu.jx === 'good');
-		expect((day.xiu.luck === '凶')).toBe(day.xiu.jx === 'bad');
+		expect([day.xiu.jx, day.xiu.luck, day.xiu.luckTwoGrade]).toEqual(['good', '吉', '凶']);
+		const snap = buildHuangliSnapshotText(day);
+		expect(snap).toMatch(/二十八宿：奎.*吉；只分吉凶的两分法作「凶」/);
+	});
+	test('两说相同的宿不附注', () => {
+		for (let d = 1; d <= 28; d++) {
+			const day = buildHuangliDay(2026, 3, d);
+			const line = buildHuangliSnapshotText(day).split('\n').find((l) => l.startsWith('二十八宿：'));
+			expect(line.includes('两分法')).toBe(day.xiu.luckTwoGrade !== day.xiu.luck);
+		}
 	});
 });
 

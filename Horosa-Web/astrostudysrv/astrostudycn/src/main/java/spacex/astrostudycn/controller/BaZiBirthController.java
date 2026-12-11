@@ -43,9 +43,10 @@ public class BaZiBirthController {
 
 		params.put("_calRev", NongliHelper.CALENDAR_CACHE_REV);   // 历法口径代次:只进缓存键,不参与计算
 		Object obj = ParamHashCacheHelper.get("/bazi/birth", params, (args)->{
-			BaZi bz = new BaZi(ad, dtstr, zone, lon, lat, timealg, zodiacalLon, godKeyPos, after23NewDay, adjustJieqi, lateZiHourUseNextDay);
+			BaZi bz = new BaZi(ad, dtstr, zone, lon, lat, timealg, zodiacalLon, godKeyPos, after23NewDay, adjustJieqi, lateZiHourUseNextDay, "absolute".equals(params.get("jieqiFrame")));
 			bz.setMinggongMethod(minggongMethod);
 			bz.setSouthMonthFlip("chong".equals(params.get("southMonth")));
+			bz.setGuaScheme((String) params.get("guaScheme"));
 			bz.calculate(phaseType);
 			Map<String, Object> res = new HashMap<String, Object>();
 			res.put("bazi", bz);
@@ -92,6 +93,10 @@ public class BaZiBirthController {
 		}
 		// 南半球月令:chong = 对冲(仅南纬生效),其余 = 不对冲(缺省,与八字主盘同口径)
 		map.put("southMonth", "chong".equals(TransData.getValueAsString("southMonth")) ? "chong" : "none");
+		// 卦释配卦:fangwei = 天干按方位;其余 = 缺省纳甲(进缓存键)
+		map.put("guaScheme", "fangwei".equals(TransData.getValueAsString("guaScheme")) ? "fangwei" : "najia");
+		// 交节比较口径:absolute = 按出生的绝对时刻比交节;其余 = 缺省真太阳时档(进缓存键)
+		map.put("jieqiFrame", "absolute".equals(TransData.getValueAsString("jieqiFrame")) ? "absolute" : "apparent");
 		int timealg = TransData.getValueAsInt("timeAlg", 0);
 		map.put("timeAlg", TimeZiAlg.fromCode(timealg).calcBasis());   // 缓存键与模型同口径(春分定卯时 = 直接时间)
 		boolean byLon = TransData.getValueAsBool("byLon", false);

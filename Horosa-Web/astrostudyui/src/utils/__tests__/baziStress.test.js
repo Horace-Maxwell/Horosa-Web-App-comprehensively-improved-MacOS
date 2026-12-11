@@ -3,6 +3,7 @@
  * 覆盖 minggongMethod/fenyeVersion/dayunPrecision/timeAlg/after23NewDay/lateZiHourUseNextDay/zodiacBoundary。
  */
 import { buildLocalBaziResult } from '../baziLunarLocal';
+import { cpuNow } from '../../test/cpuClock';
 
 const GANS = '甲乙丙丁戊己庚辛壬癸';
 const ZHIS = '子丑寅卯辰巳午未申酉戌亥';
@@ -188,7 +189,7 @@ describe('八字压测 · 本地引擎单次耗时(命系性能守护)', () => {
 	//    而假红比不设闸更糟:它教人「红了先复跑一次看看」,真回归也会被这么放过去。
 	//
 	//    🔴🔴 复测**必须换生辰**:buildLocalBaziResult 的时空核心带 memo(同 date/time/经纬即命中),
-	//    第二轮若仍用同一生辰,量到的是缓存命中(实测 avg 0.2ms)—— 那等于把闸门废掉,
+	//    复测若仍用同一生辰,量到的是缓存命中(实测 avg 0.2ms)—— 那等于把闸门废掉,
 	//    连「故意把阈值改成 1ms」这种模拟真回归都能骗过(首版就是这么写的,靠反向用例才咬出来)。
 	//    换生辰后两轮都是真冷启:真性能回归(通常 ≥2 倍)两轮都超、照样红,
 	//    只有「某一轮恰被别的 worker 抢了核」这类噪声被滤掉。
@@ -203,9 +204,9 @@ describe('八字压测 · 本地引擎单次耗时(命系性能守护)', () => {
 			{ after23NewDay: 0, lateZiHourUseNextDay: 1 }, { zodiacBoundary: 'lunar' },
 		];
 		cases.forEach((extra)=>{
-			const t0 = Date.now();
+			const t0 = cpuNow();
 			run(d, t, extra);
-			samples.push(Date.now() - t0);
+			samples.push(cpuNow() - t0);
 		});
 		return { avg: samples.reduce((a, b)=>a + b, 0) / samples.length, max: Math.max(...samples), n: samples.length };
 	}

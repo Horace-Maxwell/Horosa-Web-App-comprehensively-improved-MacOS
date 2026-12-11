@@ -30,7 +30,12 @@ public class BaZiDirect extends BaZi {
 	}
 
 	public BaZiDirect(int ad, String birth, String zone, String lon, String lat, TimeZiAlg timeAlg, boolean useZodicalLon, String godKeyPos, boolean after23NewDay, boolean gender, boolean adjustJieqi, boolean lateZiHourUseNextDay) {
-		super(ad, birth, zone, lon, lat, timeAlg, useZodicalLon, godKeyPos, after23NewDay, adjustJieqi, lateZiHourUseNextDay);
+		this(ad, birth, zone, lon, lat, timeAlg, useZodicalLon, godKeyPos, after23NewDay, gender, adjustJieqi, lateZiHourUseNextDay, false);
+	}
+
+	// jieqiByClock:交节比较口径(见 BaZi.jieqiByClock;八字页「交节比较」)
+	public BaZiDirect(int ad, String birth, String zone, String lon, String lat, TimeZiAlg timeAlg, boolean useZodicalLon, String godKeyPos, boolean after23NewDay, boolean gender, boolean adjustJieqi, boolean lateZiHourUseNextDay, boolean jieqiByClock) {
+		super(ad, birth, zone, lon, lat, timeAlg, useZodicalLon, godKeyPos, after23NewDay, adjustJieqi, lateZiHourUseNextDay, jieqiByClock);
 		if(gender) {
 			this.gender = BaZiGender.Male;
 		}else {
@@ -84,7 +89,7 @@ public class BaZiDirect extends BaZi {
 		this.directAge = this.nextJieSeconds * DirectTimeFactor / (365.25 * 24 * 3600);
 		int sec = ConvertUtility.getValueAsInt(this.nextJieSeconds * DirectTimeFactor);
 		
-		this.directTimeJdn = this.oldBirthJdn;   // 交节距离按绝对时刻算,交运时刻落在当地钟表上
+		this.directTimeJdn = this.jieRefJdn();   // 交运时刻与交节距离同一坐标(绝对时刻档 = 当地钟表;缺省真太阳时档 = 视时)
 		this.directTimeJdn += (sec / 3600.0 / 24.0);
 		this.directTime = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
 		String cal = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
@@ -97,7 +102,7 @@ public class BaZiDirect extends BaZi {
 		this.smallDirection = new SmallFateDirect[smallAge + 1];
 		int tmidx = (StemBranch.JiaZiIndex.get(this.fourColumns.time.ganzi) + 1) % 60;
 
-		int[] smallCal = this.oldBirthParts;   // 小运起年按出生的钟表年(与年柱同按绝对时刻)
+		int[] smallCal = this.jieqiByClock ? this.oldBirthParts : this.birthParts;   // 小运起年与年柱同一时刻(交节比较口径)
 		int year = smallCal[0];
 		for(int i=0; i<=smallAge; i++) {
 			String ganzi = StemBranch.JiaZi[tmidx];
@@ -135,7 +140,7 @@ public class BaZiDirect extends BaZi {
 		this.directAge = this.prevJieSeconds * DirectTimeFactor / (365.25 * 24 * 3600);
 		int sec = ConvertUtility.getValueAsInt(this.prevJieSeconds * DirectTimeFactor);
 		
-		this.directTimeJdn = this.oldBirthJdn;   // 交节距离按绝对时刻算,交运时刻落在当地钟表上
+		this.directTimeJdn = this.jieRefJdn();   // 交运时刻与交节距离同一坐标(绝对时刻档 = 当地钟表;缺省真太阳时档 = 视时)
 		this.directTimeJdn += (sec / 3600.0 / 24.0);
 		this.directTime = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
 		String cal = JdnHelper.getDateFromJdn(this.directTimeJdn, this.zone);
@@ -147,7 +152,7 @@ public class BaZiDirect extends BaZi {
 		
 		this.smallDirection = new SmallFateDirect[smallAge + 1];
 		int tmidx = (StemBranch.JiaZiIndex.get(this.fourColumns.time.ganzi) + 59) % 60;
-		int[] smallCal = this.oldBirthParts;   // 小运起年按出生的钟表年(与年柱同按绝对时刻)
+		int[] smallCal = this.jieqiByClock ? this.oldBirthParts : this.birthParts;   // 小运起年与年柱同一时刻(交节比较口径)
 		int year = smallCal[0];
 		for(int i=0; i<=smallAge; i++) {
 			String ganzi = StemBranch.JiaZi[tmidx];

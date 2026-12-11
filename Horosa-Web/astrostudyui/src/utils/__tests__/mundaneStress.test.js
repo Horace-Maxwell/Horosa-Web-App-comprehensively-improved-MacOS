@@ -7,6 +7,7 @@ import {
 } from '../../divination/mundane/describe';
 import { MUNDANE_RULESETS, MUNDANE_RULESET_DEFAULT, rulesetConfig } from '../../divination/mundane/ruleset';
 import { signKeyFromLon, nodeDistance, ingressDurationMonths, ingressGovernance } from '../../divination/mundane/momentPipeline';
+import { cpuNow } from '../../test/cpuClock';
 
 const SIGN_KEYS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 const RULESET_KEYS = MUNDANE_RULESETS.map((r)=> r.key); // ptolemaic/medieval/modern/barbault
@@ -159,12 +160,12 @@ describe('世俗盘穷尽压测 · 纯前端判读层', ()=>{
 
 	test('本地引擎单次耗时<阈值(期望<500ms,>1s 标红):全套 describe* 一次', ()=>{
 		const facts = makeFacts(4, 0);
-		const t0 = Date.now();
+		const t0 = cpuNow();
 		describeMundaneChart(facts);
 		describeMundaneVictor(facts, 'modern');
 		describeIngressSkeleton(facts);
 		describeEclipse(facts, 'solar');
 		describeEclipseAfflictions(facts, 'solar', 'by_aspect');
-		expect(Date.now() - t0).toBeLessThan(1000);
+		expect(cpuNow() - t0).toBeLessThan(1000);
 	});
 });

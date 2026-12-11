@@ -427,6 +427,10 @@ export const optionChangeMethods = {
 				...(fields.indiaYuddhaCriterion || { name: ['indiaYuddhaCriterion'] }),
 				value: this.state.indiaYuddhaCriterion,
 			},
+			indiaPanelBasis: {
+				...(fields.indiaPanelBasis || { name: ['indiaPanelBasis'] }),
+				value: this.state.indiaPanelBasis,
+			},
 			indiaAnnualChartType: {
 				...(fields.indiaAnnualChartType || { name: ['indiaAnnualChartType'] }),
 				value: this.state.indiaAnnualChartType,
@@ -498,6 +502,14 @@ export const optionChangeMethods = {
 		const v = AstroConst.normalizeIndiaYuddhaCriterion(value && value.target ? value.target.value : value);
 		this.setState({ indiaYuddhaCriterion: v }, ()=>{
 			this.persistIndiaOption({ indiaYuddhaCriterion: v });
+			this.requestDashaChart(this.withIndiaOptionFields(this.props.fields));
+		});
+	},
+
+	changePanelBasis(value){
+		const v = AstroConst.normalizeIndiaPanelBasis(value && value.target ? value.target.value : value);
+		this.setState({ indiaPanelBasis: v }, ()=>{
+			this.persistIndiaOption({ indiaPanelBasis: v });
 			this.requestDashaChart(this.withIndiaOptionFields(this.props.fields));
 		});
 	},

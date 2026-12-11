@@ -90,7 +90,12 @@ class EditableTags extends Component{
 
 	confirmInput(){
 		const state = this.state;
-		const inputValue = state.inputValue;		
+		const inputValue = `${state.inputValue == null ? '' : state.inputValue}`.trim();
+		// 点开「添加标签」没填(或只填了空格)就失焦 / 回车:只收起输入框,不追加空标签(空串会原样落库成一片空白标签)
+		if(!inputValue){
+			this.setState({ inputVisible: false, inputValue: '' });
+			return;
+		}
 		let tags = this.props.value;
 		if(tags === undefined || tags === null){
 			tags = [];

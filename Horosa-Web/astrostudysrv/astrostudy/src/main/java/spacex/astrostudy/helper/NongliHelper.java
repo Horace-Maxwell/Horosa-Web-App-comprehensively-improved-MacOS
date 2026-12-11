@@ -194,6 +194,25 @@ public class NongliHelper {
 		return String.format("%s|%s|%s", year, zone, lon);
 	}
 
+	/**
+	 * 日期串 → 只按年月日数值的比较键:计算服务的节气 / 朔表把公元 1–9 年写成两位(01)、10 年起不补零、公元前带负号(-500),
+	 * 前端送来的是四位补零(0099 / -0500)。按字面比,公元 1000 年以前与公元前的日子永远对不上「当日交气」与「合朔时刻」。
+	 * bc = 串里没带负号但已知在公元前(朔表的公元前月份只在 ad 字段标负)。认不出原样返回。
+	 */
+	static String civilDayKey(String date, boolean bc) {
+		if(date == null) {
+			return "";
+		}
+		java.util.regex.Matcher m = CIVIL_DAY.matcher(date.trim());
+		if(!m.find()) {
+			return date;
+		}
+		boolean neg = bc || !m.group(1).isEmpty();
+		return String.format("%s%d-%02d-%02d", neg ? "-" : "", Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)));
+	}
+
+	private static final java.util.regex.Pattern CIVIL_DAY = java.util.regex.Pattern.compile("^(-?)(\\d{1,6})[-/](\\d{1,2})[-/](\\d{1,2})(?![\\d])");
+
 	private static JieqiYearData getJieqiYearData(String year, String zone, int ad, String lon, NongliBatchContext ctx) {
 		String key = buildJieqiYearCacheKey(year, zone, lon);
 		if(ctx != null) {
@@ -226,7 +245,7 @@ public class NongliHelper {
 		for(Map<String, Object> jieqi : list) {
 			String time = (String) jieqi.get("time");
 			String[] parts = StringUtility.splitString(time, ' ');
-			data.byDate.put(parts[0], jieqi);
+			data.byDate.put(civilDayKey(parts[0], false), jieqi);
 			data.allList.add(jieqi);
 			
 			boolean jieflag = (boolean) jieqi.get("jie");
@@ -242,37 +261,53 @@ public class NongliHelper {
 		return data;
 	}
 
-	private static Map<String, Object> getMonthJie(String year, String zone, int ad, String lon, double birthjdn, NongliBatchContext ctx){
-		JieqiYearData data = getJieqiYearData(year, zone, ad, lon, ctx);
-		Map<String, Object> jie = null;
-		for(Map<String, Object> jieqi : data.jieList) {
-			double jdn = (double) jieqi.get("jdn");
-			if(jdn < birthjdn) {
-				jie = jieqi;
-			}else {
-				break;
-			}
-		}
-		if(jie != null) {
-			return jie;
-		}
+	// 计算服务第 Y 年的节气表从小寒排到冬至,首尾可以落在相邻的民用年里:公元 999–1581 年小寒落在前一年 12 月下旬,
+	// 约公元前 1450 年以前冬至落在次年 1 月。按日期所在民用年只查一张表会漏掉跨年的那一项(当日交气为空、
+	// 节后天数 / 月柱 / 司令停在上一节),所以一律把上一年、本年、下一年三张表合起来按交气时刻排好再查。
+	private static final Map<String, JieqiYearData> localJieqiSpanCache = new ConcurrentHashMap<String, JieqiYearData>();
 
-		int y = ConvertUtility.getValueAsInt(year) - 1;
+	private static String neighborYear(int signedYear, int step) {
+		int y = signedYear + step;
 		if(y == 0) {
-			y = -1;
+			y = step > 0 ? 1 : -1;   // 没有公元 0 年:公元前 1 年的下一年是公元 1 年
 		}
-		String prevYear = String.valueOf(y);
-		int prevAd = prevYear.startsWith("-") ? -1 : 1;
-		JieqiYearData prevData = getJieqiYearData(prevYear, zone, prevAd, lon, ctx);
-		for(Map<String, Object> jieqi : prevData.jieList) {
-			double jdn = (double) jieqi.get("jdn");
-			if(jdn < birthjdn) {
-				jie = jieqi;
-			}else {
-				break;
+		return String.valueOf(y);
+	}
+
+	private static JieqiYearData getJieqiSpan(String year, String zone, int ad, String lon, NongliBatchContext ctx) {
+		int signed = ConvertUtility.getValueAsInt(year);
+		if(ad < 0 && signed > 0) {
+			signed = -signed;
+		}
+		String self = String.valueOf(signed);
+		String key = "span|" + buildJieqiYearCacheKey(self, zone, lon);
+		JieqiYearData span = ctx != null ? ctx.jieqiYearCache.get(key) : null;
+		if(span == null) {
+			span = localJieqiSpanCache.get(key);
+		}
+		if(span == null) {
+			span = new JieqiYearData();
+			for(String y : new String[] { neighborYear(signed, -1), self, neighborYear(signed, 1) }) {
+				JieqiYearData d = getJieqiYearData(y, zone, y.startsWith("-") ? -1 : 1, lon, ctx);
+				for(Map.Entry<String, Map<String, Object>> e : d.byDate.entrySet()) {
+					span.byDate.putIfAbsent(e.getKey(), e.getValue());
+				}
+				span.allList.addAll(d.allList);
+				span.jieList.addAll(d.jieList);
 			}
+			java.util.Comparator<Map<String, Object>> byJdn = (a, b) -> Double.compare((double) a.get("jdn"), (double) b.get("jdn"));
+			span.allList.sort(byJdn);
+			span.jieList.sort(byJdn);
+			localJieqiSpanCache.put(key, span);
 		}
-		return jie;
+		if(ctx != null) {
+			ctx.jieqiYearCache.put(key, span);
+		}
+		return span;
+	}
+
+	private static Map<String, Object> getMonthJie(String year, String zone, int ad, String lon, double birthjdn, NongliBatchContext ctx){
+		return lastJieqiBefore(getJieqiSpan(year, zone, ad, lon, ctx).jieList, birthjdn);
 	}
 	
 	// 某一时刻(jdn)正当令的节气,节与中气都算:本年 24 气里交气时刻早于它的最后一个,本年没有就取上一年的。
@@ -280,17 +315,7 @@ public class NongliHelper {
 	// 加当日交气(jieqi / jieqiTime)比钟表时刻定当令节气 —— 此前域外只有 jiedelta「某节后第 N 天」,只认节、不认中气,
 	// 中气到下一个节之间的半个月,按中气换将的月将(金口诀)晚一宫。
 	private static Map<String, Object> getJieqiInEffect(String year, String zone, int ad, String lon, double jdn, NongliBatchContext ctx){
-		Map<String, Object> hit = lastJieqiBefore(getJieqiYearData(year, zone, ad, lon, ctx).allList, jdn);
-		if(hit != null) {
-			return hit;
-		}
-		int y = ConvertUtility.getValueAsInt(year) - 1;
-		if(y == 0) {
-			y = -1;
-		}
-		String prevYear = String.valueOf(y);
-		int prevAd = prevYear.startsWith("-") ? -1 : 1;
-		return lastJieqiBefore(getJieqiYearData(prevYear, zone, prevAd, lon, ctx).allList, jdn);
+		return lastJieqiBefore(getJieqiSpan(year, zone, ad, lon, ctx).allList, jdn);
 	}
 
 	private static Map<String, Object> lastJieqiBefore(List<Map<String, Object>> list, double jdn){
@@ -332,8 +357,25 @@ public class NongliHelper {
 	}
 
 	// 八字 / 六壬等控制器结果缓存的历法口径代次:这些结果缓存在本地文件里(1 天,跨版本保留),键里带上它;
-	// 历法口径一变就升一格,升级后不再返回旧口径的缓存结果。cal2 = 时刻串秒数进位 / 农历随时间算法 / 交节精确时刻 / 北京农历表;cal3 = 置闰按日期定冬至所在月;cal4 = 年柱 / 月柱 / 起运 / 节气按出生的绝对时刻比交节(真太阳时只改日柱时柱)、八字卦释配卦表;cal5 = 农历加「当日 0 点当令节气」字段(公元前 / 万年以后的金口诀月将按中气换将要用);cal6 = 年柱与本历年立春本身比(上半年都比,不只一、二月)、农历年号从正月起换(公元前 3200 年以前立春漂到二月底以后)。
-	public static final String CALENDAR_CACHE_REV = "cal6";
+	// 人元司令(某干用事):节后第 deltadays+1 天(deltadays 从 0 起)落在哪一段。段长按 JieqiChef.json 逐段累加,
+	// 过了第 cnt 天才轮到下一位(deltadays < cnt);超出全表(节长于表)取末段。表里没有这个节 → null。
+	static String chefGan(String jiestr, int deltadays) {
+		Tuple<String, Integer>[] tuples = jieqiChefMap.get(jiestr);
+		if(tuples == null || tuples.length == 0) {
+			return null;
+		}
+		int cnt = 0;
+		for(Tuple<String, Integer> tuple : tuples) {
+			cnt += tuple.item2();
+			if(deltadays < cnt) {
+				return tuple.item1();
+			}
+		}
+		return tuples[tuples.length - 1].item1();
+	}
+
+	// 历法口径一变就升一格,升级后不再返回旧口径的缓存结果。cal2 = 时刻串秒数进位 / 农历随时间算法 / 交节精确时刻 / 北京农历表;cal3 = 置闰按日期定冬至所在月;cal4 = 年柱 / 月柱 / 起运 / 节气按出生的绝对时刻比交节(真太阳时只改日柱时柱)、八字卦释配卦表;cal5 = 农历加「当日 0 点当令节气」字段(公元前 / 万年以后的金口诀月将按中气换将要用);cal6 = 年柱与本历年立春本身比(上半年都比,不只一、二月)、农历年号从正月起换(公元前 3200 年以前立春漂到二月底以后);cal7 = 「当日交气」「合朔时刻」按年月日数值认日(公元前与公元 1000 年以前此前查不到,交节当天的当令节气整天停在上一气);cal8 = 冬月里过了小寒月柱改丑月、节气按相邻三年节气表合起来查(公元 999–1581 年 12 月下旬的小寒、远古公元前次年 1 月的冬至此前漏掉);cal9 = 人元司令每段最后一天不再算给上一位(节后第 N 天按 0 起的天数比段长)、玉堂夜贵辛干改午、节气卯时校正秒数按 JD 差换算。cal10 = 交节比较口径缺省回到「真太阳时 / 平太阳时档拿换算后的时刻比交节」(年柱、月柱、节气、节后天数随视时),按绝对时刻比改为八字页「交节比较」的另一档。
+	public static final String CALENDAR_CACHE_REV = "cal10";
 
 	// 农历编算用的标准时区(北京时间);逐日农历一律查这份朔日表。
 	private static final String NONGLI_TABLE_ZONE = "+08:00";
@@ -342,12 +384,9 @@ public class NongliHelper {
 		return zone != null && getLonFromZone(zone).equals(getLonFromZone(NONGLI_TABLE_ZONE));
 	}
 
-	// nongli_day_persist_v1 — desktop knob: when the env var
-	// HOROSA_NONGLI_DAY_PERSIST is set to "0", skip the per-DAY nongli cache read/write against the
-	// external cache store (year-table persistence at getNongliMonths stays untouched — that is the
-	// expensive compute worth persisting). The day row is a pure derivation of the in-memory month
-	// tables, so recomputing yields byte-identical results; env absent → true → behavior unchanged.
-	private static final boolean NONGLI_DAY_PERSIST = !"0".equals(System.getenv("HOROSA_NONGLI_DAY_PERSIST"));
+	// 逐日农历不落持久缓存:结果里节后天数 / 所在节 / 月柱依出生时刻而变,按日期一个键存不住;
+	// 原先那层读键带「12:00:00」、写键不带,从来没命中过(已删,连同 HOROSA_NONGLI_DAY_PERSIST 开关)。
+	// 整年朔日表(getNongliMonths)照旧持久化 —— 那才是值得存的重计算。
 
 	private static Map<String, Object>[] getNongliMonths(String year, String zone, NongliBatchContext ctx){
 		String key = buildMonthCacheKey(year, zone);
@@ -417,21 +456,14 @@ public class NongliHelper {
 		String date = birth;
 			String[] parts = StringUtility.splitString(date, ' ');
 			date = String.format("%s 12:00:00", parts[0]);
-			String cacheKey = String.format("%s %s", date, zone);
+			// 批内复用按「完整出生时刻 + 时区」认(同一天不同时刻的节后天数 / 所在节可以不同;
+			// 真太阳时与钟表时刻同一天两次查询此前会互相串用)
+			String cacheKey = String.format("%s|%s|%d", birth, zone, ad);
 			if(ctx != null) {
 				Map<String, Object> daymap = ctx.dayCache.get(cacheKey);
 				if(daymap != null) {
 					return daymap;
 				}
-			}
-			if(persistCache && NONGLI_DAY_PERSIST) {
-			Map<String, Object> map = AstroCacheHelper.getNongli(date, zone);
-			if(map != null) {
-				if(ctx != null) {
-					ctx.dayCache.put(cacheKey, map);
-				}
-				return map;
-			}
 			}
 			
 			parts = StringUtility.splitString(date, '-');
@@ -502,12 +534,14 @@ public class NongliHelper {
 				m -= 1;				
 			}
 			if(jiem == 12) {
+				// 过了小寒即丑月。农历还在冬月(十一月)时节气年不变;农历已到新年(正月)而立春未到时节气年退回上一年。
+				// (此前冬月里过了小寒这一支整个跳过,月柱停在子月,约一半年份的一月上旬中招)
 				if(m != 11) {
-					m = 12;
 					int org = StemBranch.JiaZiIndex.get(nongli.year);
 					int idx = (org - 1 + 60) % 60;
 					nongli.yearJieqi = StemBranch.JiaZi[idx];					
 				}
+				m = 12;
 			}else if(jiem > nongli.monthInt) {
 				m = jiem;
 			}
@@ -526,6 +560,15 @@ public class NongliHelper {
 
 	// v3 第二开关·晚子时·时柱起干: 注入 lateZiHourUseNextDay 透传到 BaZiHelper.getTimeGanziStr。
 	public static NongLi getNongLi(int orgad, String birth, String zone, String lon, boolean after23NewDay, boolean directTime, NongliBatchContext ctx, boolean persistCache, boolean lateZiHourUseNextDay){
+		return getNongLi(orgad, birth, zone, lon, after23NewDay, directTime, ctx, persistCache, lateZiHourUseNextDay, false);
+	}
+
+	// 交节比较口径(八字页「交节比较」;其余技法走上面几个重载 = 缺省真太阳时档):jieqiByClock = 按出生的绝对时刻(钟表)比交节
+	public static NongLi getNongLi(int orgad, String birth, String zone, String lon, boolean after23NewDay, boolean directTime, boolean lateZiHourUseNextDay, boolean jieqiByClock){
+		return getNongLi(orgad, birth, zone, lon, after23NewDay, directTime, null, true, lateZiHourUseNextDay, jieqiByClock);
+	}
+
+	public static NongLi getNongLi(int orgad, String birth, String zone, String lon, boolean after23NewDay, boolean directTime, NongliBatchContext ctx, boolean persistCache, boolean lateZiHourUseNextDay, boolean jieqiByClock){
 		int ad = orgad;
 		if(birth.startsWith("-")) {
 			ad = -1;
@@ -545,9 +588,10 @@ public class NongliHelper {
 			nongli.jdn = DateTimeUtility.getDateNum(realBirth, zone);
 		nongli.monthInt = NongliMonth.get(nongli.month);
 		deriveJieqiYearMonth(nongli);
-		// 交节是天文瞬间:节气年、月柱、所在节气、「某节后第 N 天」按出生的钟表时刻(绝对时刻)取;
-		// 真太阳时只改日柱、时柱与农历日期。此前整份按视时取,远离时区中央经线的地方交节前后月柱、节气年随算法跳。
-		if(!realBirth.equals(birth)) {
+		// 交节比较口径:缺省(真太阳时档)整份按换算后的视时取 —— 传统排法,先校时再照排;
+		// jieqiByClock(绝对时刻档)= 节气年、月柱、所在节气、「某节后第 N 天」按出生的钟表时刻取,真太阳时只改日柱、时柱与农历日期
+		// (把交节看作与出生地无关的天文瞬间;两档只在离时区中央经线远、又恰在交节前后出生时不同)。
+		if(jieqiByClock && !realBirth.equals(birth)) {
 			NongLi clock = new NongLi(NongliHelper.getNongli(ad, birth, zone, lon, ctx, persistCache));
 			clock.monthInt = NongliMonth.get(clock.month);
 			deriveJieqiYearMonth(clock);
@@ -713,7 +757,7 @@ public class NongliHelper {
 			res.put("day", nongliday);
 			res.put("dayInt", dayInt);
 
-		if(firstDt.equals(date)) {
+		if(civilDayKey(firstDt, ConvertUtility.getValueAsInt(map.get("ad"), 1) < 0).equals(civilDayKey(date, false))) {
 			// 朔的时刻取自北京时间编算的朔日表;出生地不在东八区时标明是北京时间(当地同一日期可能尚未到朔)。
 			Object moonTime = map.get("time");
 			if(moonTime != null && !isNongliTableZone(zone)) {
@@ -723,44 +767,33 @@ public class NongliHelper {
 			res.put("moonJdn", map.get("jdn"));
 		}
 		
-			JieqiYearData jieqiYearData = getJieqiYearData(yearStr, zone, ad, lon, ctx);
-			Map<String, Object> jieqi = jieqiYearData.byDate.get(date);
+			// 节气按日期本身所在的年取(年份串已带公元前负号):ad 在上面可能被所查农历月的纪元覆盖,
+			// 公元前 1 年 / 公元 1 年交界上两者可以不同,不能拿它决定节气年
+			int dateAd = date.startsWith("-") ? -1 : 1;
+			JieqiYearData jieqiYearData = getJieqiSpan(yearStr, zone, dateAd, lon, ctx);
+			Map<String, Object> jieqi = jieqiYearData.byDate.get(civilDayKey(date, false));
 			if(jieqi != null) {
 				res.put("jieqi", jieqi.get("jieqi"));
 				res.put("jieqiTime", jieqi.get("time"));
 				res.put("jieqiJdn", jieqi.get("jdn"));
 			}
 			// 当日 0 点(当地)正当令的节气(含中气);只看日期,与出生时刻无关(本结果按日期缓存)
-			Map<String, Object> dayStartJieqi = getJieqiInEffect(yearStr, zone, ad, lon, dateNum, ctx);
+			Map<String, Object> dayStartJieqi = getJieqiInEffect(yearStr, zone, dateAd, lon, dateNum, ctx);
 			if(dayStartJieqi != null) {
 				res.put("jieqiAtDayStart", dayStartJieqi.get("jieqi"));
 				res.put("jieqiAtDayStartTime", dayStartJieqi.get("time"));
 			}
 			
-			Map<String, Object> monthjie = getMonthJie(yearStr, zone, ad, lon, birthjdn, ctx);
+			Map<String, Object> monthjie = getMonthJie(yearStr, zone, dateAd, lon, birthjdn, ctx);
 			double jiejdn = (double) monthjie.get("jdn");
 			String jiestr = (String) monthjie.get("jieqi");
 			int jieord = (int) monthjie.get("ord");
 		int deltadays = ConvertUtility.getValueAsInt(birthjdn - jiejdn);
-		Tuple<String, Integer>[] tuples = jieqiChefMap.get(jiestr);
-		int cnt = 0;
-		Tuple<String, Integer> lasttuple = null;
-		if(tuples != null && tuples.length > 0) {
-			lasttuple = tuples[tuples.length - 1];
-			for(Tuple<String, Integer> tuple : tuples) {
-				lasttuple = tuple;
-				int days = tuple.item2();
-				cnt += days;
-				if(deltadays <= cnt) {
-					lasttuple = tuple;
-					break;
-				}
-			}
-		}else {
+		String gan = chefGan(jiestr, deltadays);
+		if(gan == null) {
 			QueueLog.warn(AppLoggers.ErrorLogger, "no jieqi chef config for jieqi:{}, birth:{}, zone:{}", jiestr, birth, zone);
-			lasttuple = new Tuple<String, Integer>("甲", 30);
+			gan = "甲";
 		}
-		String gan = lasttuple.item1();
 		FiveElement elem = StemBranch.StemFiveElemMap.get(gan);
 		String jieDelta = String.format("%s后第%d天", jiestr, deltadays+1);
 		String chefstr = String.format("%s%s用事", gan, elem.toString());
@@ -768,12 +801,8 @@ public class NongliHelper {
 			res.put("jiedelta", jieDelta);
 			res.put("jieord", jieord);
 
-			String cacheKey = String.format("%s 12:00:00 %s", date, zone);
 			if(ctx != null) {
-				ctx.dayCache.put(cacheKey, res);
-			}
-			if(persistCache && NONGLI_DAY_PERSIST) {
-				AstroCacheHelper.saveNongli(res);
+				ctx.dayCache.put(String.format("%s|%s|%d", birth, zone, thisad), res);
 			}
 			
 			return res;

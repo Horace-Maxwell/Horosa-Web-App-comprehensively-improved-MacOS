@@ -738,21 +738,22 @@ if ! [[ "${STARTUP_TIMEOUT}" =~ ^[0-9]+$ ]] || [ "${STARTUP_TIMEOUT}" -lt 30 ]; 
 fi
 
 # 端口被占(合并 astro-progression 的 reclaim_stale_port + 修法2 的 exit 3):
-# 先回收「我们自己的僵尸」(命令行含 tag,绝不误杀第三方),回收后等端口释放;
+# 先回收「我们自己的僵尸」(命令行含本工作区 ROOT 且合角色特征,绝不误杀第三方 / 另一份安装),回收后等端口释放;
 # 若回收后仍被占(非 Horosa 进程 / 回收失败)→ exit 3(可重试),让 Rust 端换一对全新空闲端口重试,
 # 而非直接 exit 1 报死(两套端口健壮性合一:先清自家僵尸,清不掉再换口)。
 reclaim_stale_port() {
-  local port="$1" tag="$2" pids pid cmd killed=0
+  local port="$1" pattern="$2" pids pid cmd killed=0
   port_listening "${port}" || return 0
   # 弃用 lsof(全进程 FD 扫描可 stall 数十秒),netstat 读内核表取监听 pid(列布局见 stop 脚本同名注释)。
-  pids="$(netstat -anv -p tcp 2>/dev/null | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' | sort -u)"
+  # 第 11 列新版 macOS 是「进程名:pid」(本机 26 实测),旧版是纯数字 —— 取最后一个冒号之后(此前整列交给 ps,新版一个也认不出)。
+  pids="$(netstat -anv -p tcp 2>/dev/null | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' | sort -u)"
   for pid in ${pids}; do
-    cmd="$(ps -p "${pid}" -o command= 2>/dev/null | tr 'A-Z' 'a-z')"
-    case "${cmd}" in
-      *"${tag}"*)
-        diag_log "reclaiming stale ${tag} pid=${pid} on port ${port}"
-        kill -9 "${pid}" >/dev/null 2>&1 && killed=1 ;;
-    esac
+    cmd="$(ps -p "${pid}" -o command= 2>/dev/null || true)"
+    [ -n "${cmd}" ] || continue
+    grep -Fq "${ROOT}" <<< "${cmd}" || continue
+    grep -Eq "${pattern}" <<< "${cmd}" || continue
+    diag_log "reclaiming stale ${pattern} pid=${pid} on port ${port}"
+    kill -9 "${pid}" >/dev/null 2>&1 && killed=1
   done
   if [ "${killed}" = "1" ]; then
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
@@ -764,9 +765,10 @@ reclaim_stale_port() {
 }
 
 # 双端口回收并行:两次 netstat 互不依赖,并行省一截串行等待(语义逐口不变,exit 3 照旧)。
-reclaim_stale_port "${CHART_PORT}" "webchartsrv" &
+reclaim_stale_port "${CHART_PORT}" 'webchartsrv\.py' &
 _rc_chart_pid=$!
-reclaim_stale_port "${BACKEND_PORT}" "astrostudyboot" &
+# Java 特征与 stop 脚本 JAVA_CMD_PATTERN 同一份:打包版 exploded 启动(-cp . JarLauncher)命令行里没有 astrostudyboot
+reclaim_stale_port "${BACKEND_PORT}" 'astrostudyboot\.jar|org\.springframework\.boot\.loader\.JarLauncher|horosa\.runtime\.owner=horosa-desktop' &
 _rc_backend_pid=$!
 _rc_chart=0; wait "${_rc_chart_pid}" || _rc_chart=$?
 _rc_backend=0; wait "${_rc_backend_pid}" || _rc_backend=$?
@@ -1059,7 +1061,7 @@ if [ "${JAVA_EXPLODED_MODE}" = "1" ] && [ "${HOROSA_JAVA_CDS:-1}" = "1" ] && [ -
   JAVA_LAUNCH_CMD+=(
     /bin/bash -c 'cd "$0" && exec "$@"' "${BOOT_EXPLODED}"
     "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -XX:SharedArchiveFile="${CDS_JSA}" -Xlog:cds=off
-    -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop
+    -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
     -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
     -cp . org.springframework.boot.loader.JarLauncher
     --server.port="${BACKEND_PORT}"
@@ -1073,7 +1075,7 @@ elif [ "${JAVA_EXPLODED_MODE}" = "1" ]; then
   diag_log "java launch: exploded (no CDS yet)"
   JAVA_LAUNCH_CMD+=(
     /bin/bash -c 'cd "$0" && exec "$@"' "${BOOT_EXPLODED}"
-    "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop
+    "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
     -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
     -cp . org.springframework.boot.loader.JarLauncher
     --server.port="${BACKEND_PORT}"

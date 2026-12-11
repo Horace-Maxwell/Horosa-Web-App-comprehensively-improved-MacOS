@@ -103,11 +103,12 @@ def test_kepler_brahe_true_midnight_ra(date, time, zone, lat, lon):
     k = _pdTimeKeyScale('Kepler', chart=chart, geolon=geolon)
     assert k == pytest.approx(expect, abs=1e-9)
     assert _pdTimeKeyScale('Brahe', chart=chart, geolon=geolon) == k
-    # 经典:出生后第一个真午夜 → 再下一个真午夜
-    first = after
-    nxt = min(x for x in ts if x > first + 0.5)
+    # 经典(外部参考的写法):出生后 24 小时太阳黄经行度,与出生地经度无关
+    lon0 = swisseph.calc_ut(jd, swisseph.SUN)[0][0]
+    lon1 = swisseph.calc_ut(jd + 1.0, swisseph.SUN)[0][0]
     kc = _pdTimeKeyScale('KeplerClassic', chart=chart, geolon=geolon)
-    assert kc == pytest.approx((_ra(nxt) - _ra(first)) % 360, abs=1e-9)
+    assert kc == pytest.approx((lon1 - lon0) % 360, abs=1e-9)
+    assert _pdTimeKeyScale('KeplerClassic', chart=chart, geolon=geolon + 90.0) == kc
     assert _pdTimeKeyScale('BraheClassic', chart=chart, geolon=geolon) == kc and abs(kc - k) > 1e-6
 
 

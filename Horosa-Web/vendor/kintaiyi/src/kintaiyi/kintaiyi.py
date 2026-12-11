@@ -216,12 +216,18 @@ class AccumBeforeEpoch(Exception):
 
 class Taiyi:
     """太乙起盤主要函數"""
-    def __init__(self, year, month, day, hour, minute):
+    def __init__(self, year, month, day, hour, minute, year_bound="pillar", day_const="sync"):
         self.year = year
         self.month = month
         self.day = day
         self.hour = hour
         self.minute = minute
+        # 年计 / 月计的交界(星阙选项「年月计交界」):pillar(缺省)= 随年柱立春换年、随月柱交节换月;
+        # lunar = 按农历年(正月初一换年)、农历月(原引擎取法)。五福 / 大游 / 小游、阳九 / 百六、太岁禽星同用这一年。
+        self.year_bound = "lunar" if year_bound == "lunar" else "pillar"
+        # 日计积日(星阙选项「日计积日」):sync(缺省)= 各家积日与日辰同步(统宗 / 淘金歌取金镜积日);
+        # literal = 统宗、金镜、淘金歌各用原引擎所设常数,照字面推、不对日辰。太乙局两档都以书中实例为锚。
+        self.day_const = "literal" if day_const == "literal" else "sync"
         self.door = list("開休生傷杜景死驚")
         # Cache for expensive computations
         self.cache = {}
@@ -247,7 +253,7 @@ class Taiyi:
         return self.cache['lunar_date']
 
     def _taiyi_year(self):
-        """年神虚星(五福/大游/小游)所用的「年」:与年计积年同一年口径(随年柱,立春换年),保证同盘局数/太岁/游神同年。"""
+        """年神虚星(五福/大游/小游)所用的「年」:与年计积年同一年口径(缺省随年柱立春换年;year_bound=lunar 取农历年),保证同盘局数/太岁/游神同年。"""
         if 'taiyi_year' not in self.cache:
             y = self._get_lunar_date().get("年")
             astro = (y + 1 if y < 0 else y) + self._pillar_shift(0)   # 天文纪年(农历年给 0 的即公元前 1 年)
@@ -265,6 +271,10 @@ class Taiyi:
         key = f'pillar_shift_{ji_style}'
         if key in self.cache:
             return self.cache[key]
+        if (ji_style == 0 and self.year_bound == "lunar") or (ji_style == 2 and self.day_const == "literal"):
+            # 年月计交界 = 农历年 / 日计积日 = 各派原常数:照原引擎,不对齐历上之柱
+            self.cache[key] = 0
+            return 0
         shift = 0
         try:
             gz = self._get_gangzhi()[{0: 0, 2: 2}[ji_style]]
@@ -350,21 +360,29 @@ class Taiyi:
             # 统宗「置所求积年减一,以十二乘之,为所求岁前天正十一月之积月」、太乙局「一年减一,以月法十二乘之……
             # 另加十一月、十二月、正月三数」:积月 = (年计积年 − 1) × 12 + 2 + 月柱自寅起的月序(寅 1 … 丑 12)。
             # 年计积年随年柱(立春),月序随月柱(交节),两柱同一交界;月柱不可得才退回农历月。
+            # 年月计交界 = 农历年时:积年按农历年、月序按农历月(闰月同本月数),即原引擎取法。
             accyear = tn_c + lunar_year + (1 if lunar_year < 0 else 0) + self._pillar_shift(0)
-            try:
-                m = (self.di_zhi.index(self._get_gangzhi()[1][1]) - 2) % 12 + 1
-            except (ValueError, TypeError, IndexError):
-                m = lunar_month
+            m = lunar_month
+            if self.year_bound != "lunar":
+                try:
+                    m = (self.di_zhi.index(self._get_gangzhi()[1][1]) - 2) % 12 + 1
+                except (ValueError, TypeError, IndexError):
+                    m = lunar_month
             result = (accyear - 1) * 12 + 2 + m
         elif ji_style == 2:  # 日計(连续日数,随日柱换日)
             # 诸书积日都与日辰同步(统宗「命以纪法,即得天正冬至积日之辰」;太乙局例「天启三年十一月初八甲子日」
             # 积日 438301、阳遁三十七局;人道命法「满旬周六十去,甲子筭外命冬至」)。金镜积日与日辰同步,且书中
             # 「积至梁天监三年甲申岁六月八日,凡得七亿七百五十万一千六十一日」与此数只差一天(当时行平朔,朔日常差一天);
-            # 统宗所给常数照字面推出的积日与日辰不同步(与其自言「即得……之辰」不合)、淘金歌无日计法,两档取金镜之数;
+            # 统宗所给常数照字面推出的积日与日辰不同步(与其自言「即得……之辰」不合)、淘金歌无日计法,缺省(day_const=sync)两档取金镜之数;
             # 太乙局取以书中该例为锚的连续日数。四家日计逐日同局(各家相差为 360 的倍数);太乙局与另三家相差除 240 余 120,
             # 八门等另按积数推的项目仍有别。
+            # 日计积日 = 各派原常数(literal)时:统宗 708011105、金镜 708010920、淘金歌 697857188(原引擎所设;淘金歌书中
+            # 本无日计法),照字面加日数、不对日辰;太乙局两档同以书中实例为锚(原引擎的近似式不计农历月、与书中例差三局,不恢复)。
             diff_val = self._civil_day_diff("1900/06/19 00:00:00.00")
-            config_num = {0: 708010920, 1: 708010920, 2: 708010920, 3: 539280}.get(taiyi_acumyear, 708010920)
+            if self.day_const == "literal":
+                config_num = {0: 708011105, 1: 708010920, 2: 697857188, 3: 539280}.get(taiyi_acumyear, 708011105)
+            else:
+                config_num = {0: 708010920, 1: 708010920, 2: 708010920, 3: 539280}.get(taiyi_acumyear, 708010920)
             result = config_num + diff_val + self._pillar_shift(2)
             if result <= 0:
                 # 太乙局的积日以书中例(天启三年十一月初八 积日 438301)为锚,第 1 日是公元 423 年 12 月 19 日(儒略历,
@@ -1402,7 +1420,7 @@ class Taiyi:
             return [num, config.gua.get(num)]
 
     def year_chin(self):
-        """太歲禽星:西元年加十五、除二十八之餘數(零作二十八)。年取太乙年 —— 隨年柱在立春換年,與太歲同年。
+        """太歲禽星:西元年加十五、除二十八之餘數(零作二十八)。年取太乙年 —— 缺省隨年柱在立春換年,與太歲同年(year_bound=lunar 時取農曆年)。
         (舊寫法本意亦是立春換年,但拿整數月份比「十二月」字串,判斷恒不成立,實際按正月初一換年。)"""
         y = self._taiyi_year()
         y = y + 1 if y < 0 else y   # 史家紀年無 0 年,接成連續

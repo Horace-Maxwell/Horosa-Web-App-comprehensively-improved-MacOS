@@ -36,10 +36,18 @@ describe('紫微本地引擎记忆键', ()=>{
 		expect(a).not.toBe(b);
 	});
 
+	test('三盘段签名:天盘时三盘命主不入键(与加这一项之前相同);地盘 / 人盘选随观察盘才另起一键', ()=>{
+		const { sanPanMemoTag } = require('../../components/ziwei/main/headless');
+		expect(sanPanMemoTag({ sanPan: 'tian', sanPanLifeMaster: 'follow' })).toBe('tian');
+		expect(sanPanMemoTag({})).toBe('tian');
+		expect(sanPanMemoTag({ sanPan: 'di', sanPanLifeMaster: 'tian' })).toBe('di');
+		expect(sanPanMemoTag({ sanPan: 'di', sanPanLifeMaster: 'follow' })).toBe('di:follow');
+		expect(sanPanMemoTag({ sanPan: 'ren', sanPanLifeMaster: 'follow' })).toBe('ren:follow');
+	});
 	test('排盘记忆走这把键', ()=>{
 		const fs = require('fs'); const path = require('path');
 		const src = readSource(path.join(__dirname, '../../components/ziwei/ZiWeiMain.js'));
-		expect(src).toMatch(/const memoKey = localEngineMemoKey\(birth, opts, ZWEngineOptions\.sanPan \|\| 'tian'\);/);
+		expect(src).toMatch(/const memoKey = localEngineMemoKey\(birth, opts, sanPanMemoTag\(ZWEngineOptions\)\);/);
 		expect(src).not.toMatch(/const memoKey = stableSignature\(birth, opts/);
 	});
 });

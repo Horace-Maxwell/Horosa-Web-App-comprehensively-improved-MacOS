@@ -142,7 +142,8 @@ export function __l3KeyForTest(url, body){
 	return l3Key(url, body);
 }
 
-function pathOf(url){
+// URL → 路径(去协议 / 主机 / 端口):桌面端后端端口每次启动随机,持久键必须去端口化
+export function pathOf(url){
 	try{
 		const u = `${url}`;
 		const i = u.indexOf('://');

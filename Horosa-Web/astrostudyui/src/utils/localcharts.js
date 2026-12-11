@@ -245,6 +245,7 @@ export function buildLocalChartRecord(values){
 		indiaVarshaLon: values.indiaVarshaLon !== undefined && values.indiaVarshaLon !== null ? values.indiaVarshaLon : undefined,
 		indiaKarakaScheme: values.indiaKarakaScheme !== undefined && values.indiaKarakaScheme !== null ? (values.indiaKarakaScheme + '') : undefined,
 		indiaYuddhaCriterion: values.indiaYuddhaCriterion !== undefined && values.indiaYuddhaCriterion !== null ? (values.indiaYuddhaCriterion + '') : undefined,
+		indiaPanelBasis: values.indiaPanelBasis !== undefined && values.indiaPanelBasis !== null ? (values.indiaPanelBasis + '') : undefined,
 		guolaoNodeMode: values.guolaoNodeMode !== undefined && values.guolaoNodeMode !== null ? values.guolaoNodeMode : undefined,
 		// 紫微四化流派 + 10 传本/排盘开关:buildChartZiweiParams(aiAnalysisContext:1133-1142)据 record.sihuaSchool / record.<传本键>
 		// 临时切 ZWSchool/ZWEngineOptions 重算供 buildZiweiSnapshotForParams;techniqueMountSettings.ziwei schema 也暴露这些为

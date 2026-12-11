@@ -77,6 +77,7 @@ export function registerExternalTools(spec, tools){
 				level: verdict.level || 'read',   // 清单放行的写工具按写入级注册(审批档按写入级判)
 				category: 'external',
 				origin: 'external',
+				externalServerKey: externalServerKey(spec),	// 收回 / 计数按它精确认(工具名前缀会撞:time 是 timezone 的前缀;超长名还会截断加哈希)
 				undoKind: 'none',
 				timeoutMs: Math.max(5000, Math.min(120000, Number(spec && spec.timeoutMs) || 20000)),
 				enabled: ()=>isExternalToolsEnabled() && !!(spec && spec.enabled !== false),
@@ -144,13 +145,20 @@ export function normalizeExternalSchema(schema){
 	return { type: 'object', additionalProperties: false, properties: root.properties || {}, ...(root.required ? { required: root.required } : {}) };
 }
 
+// 工具归属哪台服务器:与工具名用同一个来源(id 优先,缺省 name),注册时记在定义上
+function externalServerKey(spec){
+	return `${(spec && (spec.id || spec.name)) || 'ext'}`;
+}
+
+function belongsTo(d, spec){
+	return !!d && d.origin === 'external' && d.externalServerKey === externalServerKey(spec);
+}
+
 // 注销一台服务器带来的工具(只动 origin external;内置目录一个都碰不到)
 export function unregisterExternalTools(spec){
-	const prefix = slugToolName((spec && (spec.id || spec.name)) || 'ext', '').replace(/_+$/, '');
 	let n = 0;
 	listTools().forEach((d)=>{
-		if(!d || d.origin !== 'external'){ return; }
-		if(prefix && d.name.indexOf(prefix) !== 0){ return; }
+		if(!belongsTo(d, spec)){ return; }
 		if(unregisterTool(d.name)){ n += 1; }
 	});
 	return n;
@@ -159,9 +167,7 @@ export function unregisterExternalTools(spec){
 // 页面注册表里这台服务器已注册的工具数:壳侧连接跨页面刷新存活、注册表却是页面内存 → 刷新后「已连接」但 AI 一个工具都没有;
 //   面板据此把绿标降级为「工具未载入」并提示重新检测(不在挂载时自动重连:connect 会断开重开进程,属出站副作用,须用户点)
 export function externalToolsRegisteredFor(spec){
-	const prefix = slugToolName((spec && (spec.id || spec.name)) || 'ext', '').replace(/_+$/, '');
-	if(!prefix){ return 0; }
-	return listTools().filter((d)=>d && d.origin === 'external' && d.name.indexOf(prefix) === 0).length;
+	return listTools().filter((d)=>belongsTo(d, spec)).length;
 }
 
 export function unregisterAllExternalTools(){

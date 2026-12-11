@@ -77,7 +77,7 @@ const PANEL_GROUP_OF = {
 	perfectionStrict: '完成与破坏', combustExemptConjAnswer: '完成与破坏',
 	considerationsMode: '考量', ascEarlyDeg: '考量', ascLateDeg: '考量',
 	hourAgreementVariant: '考量', vocMitigateSigns: '考量',   // 僵尸清理:partileDef/viaCombustaVariant 是 global 键,面板只渲染 horary 域——死映射已删
-	timingVariant: '应期与指派', timingModifiers: '应期与指派', timingSecondLaw: '应期与指派',
+	timingVariant: '应期与指派', timingUnitTable: '应期与指派', timingModifiers: '应期与指派', timingSecondLaw: '应期与指派',
 	onePlanetBoth: '应期与指派', parentHousesVariant: '应期与指派', includeOuter: '应期与指派',
 	// 完成法五键
 	perfectionCandidates: '完成与破坏', receptionForHardAspects: '完成与破坏',

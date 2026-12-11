@@ -306,17 +306,23 @@ describe('导出 / 截图:withOriginalScript', () => {
 		expect(off.drawn).toEqual(['简体']);
 	});
 	it('fn 永不落定:空闲一整个看门狗时长(期间不画字)就强制结束,恢复转换、roots 去掉 keep 类并转回繁体', async () => {
-		mount('<div id="chart">简体</div>');
-		await applyScriptMode(SCRIPT_HANT);
-		const off = new FakeCtx();
-		withOriginalScript(() => new Promise(() => {}), { roots: [document.getElementById('chart')], maxHoldMs: 20 });
-		expect(document.getElementById('chart').textContent).toBe('简体');
-		off.fillText('简体', 0, 0);
-		await new Promise((r) => setTimeout(r, 80));   // 画过一次 → 续一段;之后两段空闲 → 判挂起
-		off.fillText('简体', 0, 0);
-		expect(off.drawn).toEqual(['简体', '簡體']);
-		expect(document.getElementById('chart').classList.contains('horosa-script-keep')).toBe(false);
-		expect(document.getElementById('chart').textContent).toBe('簡體');
+		// 假定时器:真定时器 20 ms 一段、等 80 ms,机器满载时定时器晚到会少走一段看门狗(全量并跑真红过)
+		jest.useFakeTimers();
+		try{
+			mount('<div id="chart">简体</div>');
+			await applyScriptMode(SCRIPT_HANT);
+			const off = new FakeCtx();
+			withOriginalScript(() => new Promise(() => {}), { roots: [document.getElementById('chart')], maxHoldMs: 20 });
+			expect(document.getElementById('chart').textContent).toBe('简体');
+			off.fillText('简体', 0, 0);
+			jest.advanceTimersByTime(80);   // 画过一次 → 续一段;之后两段空闲 → 判挂起
+			off.fillText('简体', 0, 0);
+			expect(off.drawn).toEqual(['简体', '簡體']);
+			expect(document.getElementById('chart').classList.contains('horosa-script-keep')).toBe(false);
+			expect(document.getElementById('chart').textContent).toBe('簡體');
+		}finally{
+			jest.useRealTimers();
+		}
 	});
 	it('🔴 看门狗计的是空闲:在跑的长导出(3 倍最长持有,其间每半个持有时长画一次字)全程原文;停笔后才到点解开', async () => {
 		jest.useFakeTimers();

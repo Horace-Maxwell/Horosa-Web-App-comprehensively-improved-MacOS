@@ -166,7 +166,10 @@ class CaseList extends Component{
 			});
 			return;
 		}
-		this.setState({ viewMode: val });
+		// flat/archived:切视图即按新筛选面刷新(queryPayload 已按 viewMode 带 archivedOnly;同 ChartList)。
+		this.setState({ viewMode: val }, ()=>{
+			this.searchByName(this.state.name || '');
+		});
 	}
 
 	// [V] 上移/下移(与 ChartList 同款:仅单选;表头排序激活时禁用;移动后保持选中)。

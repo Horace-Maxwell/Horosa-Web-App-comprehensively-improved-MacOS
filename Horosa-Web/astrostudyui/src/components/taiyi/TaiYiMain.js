@@ -25,6 +25,8 @@ import { applyTaiyiSchool, DEFAULT_TAIYI_SCHOOL, TAIYI_SCHOOL_OPTIONS, normalize
 import {
 	STYLE_OPTIONS,
 	METHOD_OPTIONS,
+	YEAR_BOUND_OPTIONS,
+	DAY_CONST_OPTIONS,
 	TIME_BASIS_OPTIONS,
 	DAY_SWITCH_OPTIONS,
 	GAME_THEORY_OPTIONS,
@@ -114,6 +116,8 @@ export async function warmTaiYiStage1(fields) {
 export const TAIYI_PAGE_SETTINGS = definePageSettings('horosa.taiyi.settings.v1', {
 	style: { def: 3, oneOf: STYLE_OPTIONS.map((o)=>o.value) },
 	tn: { def: 0, oneOf: METHOD_OPTIONS.map((o)=>o.value) },
+	yearBound: { def: 'pillar', oneOf: YEAR_BOUND_OPTIONS.map((o)=>o.value) },   // 年月计交界
+	dayConst: { def: 'sync', oneOf: DAY_CONST_OPTIONS.map((o)=>o.value) },   // 日计积日
 	timeBasis: { def: 'direct', oneOf: TIME_BASIS_OPTIONS.map((o)=>o.value) },
 	gameTheory: { def: 0, oneOf: GAME_THEORY_OPTIONS.map((o)=>o.value) },
 	showBoardMark: { label: '盘面标注', def: false },
@@ -142,6 +146,8 @@ class TaiYiMain extends Component {
 			options: {
 				style: savedSet.style,
 				tn: savedSet.tn,
+				yearBound: savedSet.yearBound,
+				dayConst: savedSet.dayConst,
 				// 命法性别初值随盘的性别:此前写死「男」且全文件无从 fields.gender 初始化 →
 				//   全局女命主切到「太乙命法」即以 sex='男' 请求 taiyi_life,事盘还把「男」写进 payload.options。
 				sex: taiyiSexFromGender(props && props.fields && props.fields.gender ? props.fields.gender.value : undefined),
@@ -1040,6 +1046,19 @@ class TaiYiMain extends Component {
 									{METHOD_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
 								</Select>
 							</label>
+							{/* 年月计交界 / 日计积日:改积数(局数),计算服务与本地引擎同口径 */}
+							<label className="horosa-taiyi-select-field" title="年计、月计的积数随四柱（立春换年、交节换月）还是按农历（正月初一换年、农历月）；五福、游神、阳九、百六同用这一年">
+								<span>年月计交界</span>
+								<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={opt.yearBound || 'pillar'} onChange={(v) => this.onOptionChange('yearBound', v)}>
+									{YEAR_BOUND_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
+								</Select>
+							</label>
+							<label className="horosa-taiyi-select-field" title="日计积日：与日辰同步（统宗、淘金歌取金镜积日）或各派原常数（统宗、金镜、淘金歌照原常数推）；太乙局两档都以书中实例为锚">
+								<span>日计积日</span>
+								<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={opt.dayConst || 'sync'} onChange={(v) => this.onOptionChange('dayConst', v)}>
+									{DAY_CONST_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
+								</Select>
+							</label>
 							{[['jishen', '计神方向'], ['wenchang', '文昌重留'], ['keJianChen', '客算间辰'], ['sanji', '三基起宫'], ['youshen', '游神方向']].map(([k, label]) => {
 								const active = ((opt.school || {})[k] || 'default') !== 'default';
 								return (
@@ -1134,6 +1153,8 @@ class TaiYiMain extends Component {
 				['阴阳遁', dun],
 				['古法公式', panOptions.methodLabel || panOptions.accumLabel || getMethodLabel(opt.tn)],
 				['古法出处', panOptions.methodSource || getMethodSource(opt.tn)],
+				['年月计交界', panOptions.yearBoundLabel || (YEAR_BOUND_OPTIONS.find((o)=>o.value === (opt.yearBound || 'pillar')) || {}).label],
+				...((opt.style === 2) ? [['日计积日', panOptions.dayConstLabel || (DAY_CONST_OPTIONS.find((o)=>o.value === (opt.dayConst || 'sync')) || {}).label]] : []),
 				['博弈', panOptions.gameTheoryLabel || (opt.gameTheory === 1 ? '开启' : '关闭')],
 				['局式', pan ? (pan.kook && pan.kook.text ? pan.kook.text : '—') : '—'],
 				['流派', pan && pan._schoolNote ? (<span style={{ color: 'var(--horosa-astro-blue, #7fa8d8)' }} title="左栏「流派设置」非默认;被覆盖神煞与主客算据古法重算">{pan._schoolNote}</span>) : '默认(从盘)'],

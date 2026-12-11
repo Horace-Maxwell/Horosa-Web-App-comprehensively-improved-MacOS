@@ -12,6 +12,7 @@ import boundless.exception.ErrorCodeException;
 import boundless.spring.help.interceptor.TransData;
 import boundless.utility.ConvertUtility;
 import spacex.astrostudy.helper.CacheHelper;
+import spacex.astrostudy.helper.NongliHelper;
 import spacex.astrostudycn.constants.BaZiGender;
 import spacex.astrostudycn.constants.TimeZiAlg;
 import spacex.astrostudycn.helper.ZWRulesHelper;
@@ -46,6 +47,7 @@ public class ZiWeiController {
 		}
 		final TimeZiAlg useTimeAlg = parsedTimeAlg;
 
+		params.put("_calRev", NongliHelper.CALENDAR_CACHE_REV);   // 历法口径代次:只进缓存键(盘上农历与安星随它)
 		Object obj = CacheHelper.get("/ziwei/birth", params, (args)->{
 			Map<String, Map<String, String>> sihua = (Map<String, Map<String, String>>) params.get("sihua");
 			ZiWeiChart chart = new ZiWeiChart(ad, gender, dtstr, zone, lon, lat, after23NewDay, sihua, useTimeAlg, false, lateZiHourUseNextDay);

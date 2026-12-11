@@ -104,9 +104,9 @@ const stripComments = (t)=>`${t}`.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[
 // ── 登记表:择日侧位置 → 必须引用的技法侧单源 ──
 // file:择日侧文件;from:导入源(与该文件里的写法逐字相同);names:必须导入的名字
 const PARITY = [
-	// 八字:内嵌整页(快照随选项重存 / 运限 / 起运整数档 / 紧凑面板网格都随 BaZi 本体);节气按纬度调整的发送值单源
+	// 八字:内嵌整页(快照随选项重存 / 运限 / 起运整数档 / 紧凑面板网格都随 BaZi 本体)
 	{ tech: '八字', file: 'components/zeri/BaziZeriMain.js', from: '../cntradition/BaZi', names: ['default'] },
-	{ tech: '八字', file: 'components/zeri/BaziZeriMain.js', from: '../../utils/baziLunarLocal', names: ['BAZI_ADJUST_JIEQI_SENT', 'buildLocalBaziResult'] },
+	{ tech: '八字', file: 'components/zeri/BaziZeriMain.js', from: '../../utils/baziLunarLocal', names: ['buildLocalBaziResult'] },
 	// 工作台出厂值 / 点选起盘口径单源在 zeriPageCalibre(日界两键取全局单源);AI 存择日事盘起母技法正文同取这几张映射
 	{ tech: '八字', file: 'components/zeri/BaziZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['baziZeriDefaultOptions', 'baziWorkbenchToRecord'] },
 	{ tech: '八字', file: 'divination/zeri/zeriPageCalibre.js', from: '../../utils/dayBoundary', names: ['defaultAfter23NewDay', 'defaultLateZiHourUseNextDay'] },
@@ -163,7 +163,7 @@ const PARITY = [
 
 // 择日侧不许自己再声明的技法单源名(声明了 = 另立副本,技法侧的修复到不了这里)
 const TECH_SINGLE_SOURCE_NAMES = [
-	'buildLocalBaziResult', 'buildLocalNongliLite', 'formatStartLuck', 'BAZI_ADJUST_JIEQI_SENT',
+	'buildLocalBaziResult', 'buildLocalNongliLite', 'formatStartLuck', 'baziAdjustJieqiValue', 'latitudeJieqiShiftDays',
 	'calcZiwei', 'calcZiweiFromLite', 'buildZiWeiSnapshotText', 'periodFromLuckSel',
 	'buildLiuRengLayout', 'buildKeData', 'buildSanChuan', 'buildSanChuanData', 'buildLiuRengCastOverride', 'buildSanshiLiuRengCastOverride',
 	'liurengSeHaiOptsOf', 'liurengFenZhouYeDiurnal', 'appendPerCharText', 'perCharScriptWord', 'qimenGlyphScriptAttrs',
@@ -230,12 +230,14 @@ describe('登记表:择日侧引用技法侧的同一实现', ()=>{
 });
 
 describe('起盘口径:择日与技法页同一来源', ()=>{
-	test('八字择日只发「节气按纬度调整」的单源值', ()=>{
+	test('八字择日底板「节气按纬度调整」缺省不调(内嵌页左栏改了走覆盖层)', ()=>{
+		let n = 0;
 		zeriFiles().forEach((p)=>{
 			const t = stripComments(fs.readFileSync(rel(p), 'utf8'));
 			const uses = t.match(/adjustJieqi\s*:[^,\n}]*/g) || [];
-			uses.forEach((u)=>{ expect(u).toMatch(/BAZI_ADJUST_JIEQI_SENT/); });
+			uses.forEach((u)=>{ n += 1; expect(u).toMatch(/adjustJieqi\s*:\s*mkField\(0\)/); });
 		});
+		expect(n).toBeGreaterThan(0);
 	});
 
 	test('换日 / 晚子时缺省 = 全局日界现值(与技法页同一来源)', ()=>{
@@ -506,8 +508,9 @@ const EMBED_CALIBRE = {
 	},
 	taiyi: {
 		tn: 'workbench',
-		school: 'page',
+		school: 'page', yearBound: 'page',
 		style: 'locked', timeBasis: 'locked', gameTheory: 'locked',
+		dayConst: ex('日计积日只改日计盘的积数;择日盘式锁定时计'),
 		showBoardMark: ex('盘面标注是显示'),
 		sex: ex('命法性别只在命法盘式用;盘式在择日里锁定时计'),
 		after23NewDay: ex('太乙判定面按绝对时辰序列积数,换日不改局(taiyiZeriDefaultOptions 注)'),
@@ -522,6 +525,7 @@ const EMBED_CALIBRE = {
 		...SANSHI_LR_PAGE_SCAN_KEYS.reduce((acc, k)=>{ acc[k] = 'page'; return acc; }, {}),
 		...SANSHI_TY_PAGE_SCAN_KEYS.reduce((acc, k)=>{ acc[k] = 'page'; return acc; }, {}),
 		taiyiStyle: 'locked', taiyiTimeBasis: 'locked', gameTheory: 'locked',
+		taiyiDayConst: ex('日计积日只改日计盘的积数;择日太乙家盘式锁定时计'),
 		yearShenShaSort: ex('只改六壬家右栏年神参考表与快照;择日条件的太岁神取神煞表'),
 		tuWangShuai: ex('只改六壬家旺衰 / 空亡判读;择日条件不判旺衰'),
 		outerCoord: ex('外圈坐标是显示'),

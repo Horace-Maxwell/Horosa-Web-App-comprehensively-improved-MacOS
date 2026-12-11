@@ -9,6 +9,8 @@ import { RESTORE_RESULT_CARRY_KEY, takeRestoreResult } from '../restoreResultCar
 import { freezeGlobalSetupWrites, thawGlobalSetupWrites, globalSetupWritesFrozen } from '../globalSetupStore';
 
 const wait = (ms)=>new Promise((r)=>setTimeout(r, ms));
+// 关框后等真刷新最多 5s(满载时动画慢),加上前后固定等待,单例可能超过默认 5s 超时
+jest.setTimeout(20000);
 const BAD = [{ key: 'raw.globalSetup', ok: false, label: '全局设置', detail: '这一部分在备份文件里已损坏（校验和不符），已跳过，本机数据不动' }, { key: 'charts', ok: true, detail: '导入 3 条' }];
 
 async function cleanupModals(){
@@ -89,10 +91,19 @@ describe('恢复后刷新恰好一次', ()=>{
 				expect(btn).not.toBe(null);
 				btn.click();
 			}
+			// 「知道了」= 等到真刷新(满载时关框动画可能远超 500ms,最多等 5s)再多看 300ms 确认没有第二次;
+			// Esc / 遮罩要证明「没发生」,只能等满固定时长
 			// eslint-disable-next-line no-await-in-loop
-			await wait(500);
+			if(step === 'ok'){ await settleReload(reload); }else{ await wait(500); }
 		}
 		return reload;
+	}
+
+	async function settleReload(reload){
+		const deadline = Date.now() + 5000;
+		// eslint-disable-next-line no-await-in-loop
+		while(reload.mock.calls.length === 0 && Date.now() < deadline){ await wait(20); }
+		await wait(300);
 	}
 
 	it('🔴 存不进 sessionStorage:按 Esc 关不掉、不刷新;点「知道了」后刷新恰好一次', async ()=>{
@@ -100,7 +111,7 @@ describe('恢复后刷新恰好一次', ()=>{
 		expect(reload).toHaveBeenCalledTimes(0);
 		expect(document.querySelector('.ant-modal-confirm-btns .ant-btn-primary')).not.toBe(null);   // 框还在
 		document.querySelector('.ant-modal-confirm-btns .ant-btn-primary').click();
-		await wait(500);
+		await settleReload(reload);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 

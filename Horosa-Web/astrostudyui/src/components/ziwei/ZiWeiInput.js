@@ -21,7 +21,7 @@ import { armStepPrefetch } from '../../utils/stepPrefetchArm';
 import { XQSelect as Select, XQSideSection, XQCheckbox, XQButton } from '../xq-ui';
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import XQIcon from '../xq-icons';
-import { ZWEngineOptions, DAXIAN_SPAN_OPTIONS, TIANMA_BASIS_OPTIONS, STAR_SET_OPTIONS, SANPAN_OPTIONS, SHANGSHI_OPTIONS, LEAP_MONTH_OPTIONS, LATE_ZI_OPTIONS, YEAR_BOUNDARY_OPTIONS, HUOLING_OPTIONS, KONG_NAMING_OPTIONS, BRIGHTNESS_SOURCE_OPTIONS, LIFE_MASTER_BY_OPTIONS, LIU_YUE_BASIS_OPTIONS, LIUNIAN_SIHUA_GAN_OPTIONS, CHANGSHENG_START_OPTIONS, CHANGSHENG_DIRECTION_OPTIONS, KUIYUE_OPTIONS, KONGWANG_STYLE_OPTIONS, ziweiEngineYearOutOfRange } from './ziweiOptions';
+import { ZWEngineOptions, DAXIAN_SPAN_OPTIONS, TIANMA_BASIS_OPTIONS, STAR_SET_OPTIONS, SANPAN_OPTIONS, SANPAN_LIFE_MASTER_OPTIONS, SHANGSHI_OPTIONS, LEAP_MONTH_OPTIONS, LATE_ZI_OPTIONS, YEAR_BOUNDARY_OPTIONS, HUOLING_OPTIONS, KONG_NAMING_OPTIONS, BRIGHTNESS_SOURCE_OPTIONS, LIFE_MASTER_BY_OPTIONS, LIU_YUE_BASIS_OPTIONS, LIUNIAN_SIHUA_GAN_OPTIONS, CHANGSHENG_START_OPTIONS, CHANGSHENG_DIRECTION_OPTIONS, KUIYUE_OPTIONS, KONGWANG_STYLE_OPTIONS, ziweiEngineYearOutOfRange } from './ziweiOptions';
 import { ZW_DISPLAY_PRESETS, ZW_DISPLAY_PRESET_KEYS, displayPresetOf, ZIWEI_SCHOOL_PRESETS, ZIWEI_PRESET_OPTIONS, presetOf, legacyPresetMatches } from './ziweiPresets';
 // 越界年份(公元 1~9999 年之外)置灰项的说明:一句话,不放长文
 const ENGINE_OUT_OF_RANGE_TIP = '本盘年份超出本地排盘范围(公元 1~9999 年),置灰的排盘设置本盘不生效,按缺省口径排';
@@ -29,7 +29,7 @@ const ENGINE_OUT_OF_RANGE_TIP = '本盘年份超出本地排盘范围(公元 1~9
 const {Option} = Select;
 
 // 套流派预设时写进单例与本机偏好的键(ZiWeiInput 选预设、升级迁移共用;键集与 ziweiPresets 的 OPT_KEYS 同集,哨兵 ziweiOptionWiring 锁)
-const lsMap = { daxianSpan: 'ziweiDaxianSpan', tianmaBasis: 'ziweiTianmaBasis', starSet: 'ziweiStarSet', sanPan: 'ziweiSanPan', shangShi: 'ziweiShangShi', leapMonth: 'ziweiLeapMonth', lateZi: 'ziweiLateZi', yearBoundary: 'ziweiYearBoundary', huoling: 'ziweiHuoling', kongNaming: 'ziweiKongNaming', brightnessSource: 'ziweiBrightnessSource', lifeMasterBy: 'ziweiLifeMasterBy', liuYueBasis: 'ziweiLiuYueBasis', liunianSihuaGan: 'ziweiLiunianSihuaGan', changshengStart: 'ziweiChangshengStart', changshengDirection: 'ziweiChangshengDirection', kuiYue: 'ziweiKuiYue', kongwangStyle: 'ziweiKongwangStyle', xiaoxianMode: 'ziweiXiaoxianYinyang' };
+const lsMap = { daxianSpan: 'ziweiDaxianSpan', tianmaBasis: 'ziweiTianmaBasis', starSet: 'ziweiStarSet', sanPan: 'ziweiSanPan', sanPanLifeMaster: 'ziweiSanPanLifeMaster', shangShi: 'ziweiShangShi', leapMonth: 'ziweiLeapMonth', lateZi: 'ziweiLateZi', yearBoundary: 'ziweiYearBoundary', huoling: 'ziweiHuoling', kongNaming: 'ziweiKongNaming', brightnessSource: 'ziweiBrightnessSource', lifeMasterBy: 'ziweiLifeMasterBy', liuYueBasis: 'ziweiLiuYueBasis', liunianSihuaGan: 'ziweiLiunianSihuaGan', changshengStart: 'ziweiChangshengStart', changshengDirection: 'ziweiChangshengDirection', kuiYue: 'ziweiKuiYue', kongwangStyle: 'ziweiKongwangStyle', xiaoxianMode: 'ziweiXiaoxianYinyang' };
 // 6 显示 overlay 开关(bool):套 preset 时一并设。
 const boolMap = { flowLuanXi: 'ziweiFlowLuanXi', flowHuoLing: 'ziweiFlowHuoLing', flowShenshaOnChart: 'ziweiFlowShenshaOnChart', childLimit: 'ziweiChildLimit', zhongxian: 'ziweiZhongxian', huoPan: 'ziweiHuoPan', qishuWei: 'ziweiQishuWei', borrowPalace: 'ziweiBorrowPalace', taiSuiRuGua: 'ziweiTaiSuiRuGua' };
 function writePresetPrefs(p){
@@ -134,6 +134,7 @@ class ZiWeiInput extends Component{
 		ZWEngineOptions.tianmaBasis = localStorage.getItem('ziweiTianmaBasis') || 'year';
 		ZWEngineOptions.starSet = localStorage.getItem('ziweiStarSet') || 'full';
 		ZWEngineOptions.sanPan = localStorage.getItem('ziweiSanPan') || 'tian';
+		ZWEngineOptions.sanPanLifeMaster = localStorage.getItem('ziweiSanPanLifeMaster') === 'follow' ? 'follow' : 'tian';
 		ZWEngineOptions.shangShi = localStorage.getItem('ziweiShangShi') || 'fixed';
 		ZWEngineOptions.leapMonth = localStorage.getItem('ziweiLeapMonth') || 'mid_split';
 		// 晚子时默认档改「跟随全局」:存量 LS 'zi_chu'(旧默认,从未有人显式选过强制档)一次性迁移
@@ -213,6 +214,7 @@ class ZiWeiInput extends Component{
 			tianmaBasis: ZWEngineOptions.tianmaBasis,
 			starSet: ZWEngineOptions.starSet,
 			sanPan: ZWEngineOptions.sanPan,
+			sanPanLifeMaster: ZWEngineOptions.sanPanLifeMaster,
 			shangShi: ZWEngineOptions.shangShi,
 			leapMonth: ZWEngineOptions.leapMonth,
 			lateZi: ZWEngineOptions.lateZi,
@@ -267,6 +269,7 @@ class ZiWeiInput extends Component{
 		this.onTianmaBasisChange = this.onTianmaBasisChange.bind(this);
 		this.onStarSetChange = this.onStarSetChange.bind(this);
 		this.onSanPanChange = this.onSanPanChange.bind(this);
+		this.onSanPanLifeMasterChange = this.onSanPanLifeMasterChange.bind(this);
 		this.onShangShiChange = this.onShangShiChange.bind(this);
 		this.onLeapMonthChange = this.onLeapMonthChange.bind(this);
 		this.onLateZiChange = this.onLateZiChange.bind(this);
@@ -575,6 +578,7 @@ class ZiWeiInput extends Component{
 	onTianmaBasisChange(val){ ZWEngineOptions.tianmaBasis = val; safeLocalStorageSet('ziweiTianmaBasis', val); this.setState({ tianmaBasis: val }); this.redrawChart(); }
 	onStarSetChange(val){ ZWEngineOptions.starSet = val; safeLocalStorageSet('ziweiStarSet', val); this.setState({ starSet: val }); this.redrawChart(); }
 	onSanPanChange(val){ ZWEngineOptions.sanPan = val; safeLocalStorageSet('ziweiSanPan', val); this.setState({ sanPan: val }); this.redrawChart(); }
+	onSanPanLifeMasterChange(val){ ZWEngineOptions.sanPanLifeMaster = val; safeLocalStorageSet('ziweiSanPanLifeMaster', val); this.setState({ sanPanLifeMaster: val }); this.redrawChart(); }
 	onShangShiChange(val){ ZWEngineOptions.shangShi = val; safeLocalStorageSet('ziweiShangShi', val); this.setState({ shangShi: val }); this.redrawChart(); }
 	onLeapMonthChange(val){ ZWEngineOptions.leapMonth = val; safeLocalStorageSet('ziweiLeapMonth', val); this.setState({ leapMonth: val }); this.redrawChart(); }
 	onLateZiChange(val){ ZWEngineOptions.lateZi = val; safeLocalStorageSet('ziweiLateZi', val); this.setState({ lateZi: val }); this.redrawChart(); }
@@ -994,6 +998,13 @@ class ZiWeiInput extends Component{
 								<span>观察盘</span>
 								<Select value={this.state.sanPan} onChange={this.onSanPanChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
 									{SANPAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+								</Select>
+							</label>
+							{/* 三盘命主:只在地盘 / 人盘、命主取法 = 命宫支时起作用(天盘下置灰) */}
+							<label className="horosa-ziwei-select-field" title="地盘 / 人盘的命主固定取天盘的，还是按观察盘的新命宫支重取（命主取法选生年支时两档相同）">
+								<span>三盘命主</span>
+								<Select value={this.state.sanPanLifeMaster || 'tian'} onChange={this.onSanPanLifeMasterChange} size='small' disabled={engineOutOfRange || (this.state.sanPan || 'tian') === 'tian'} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+									{SANPAN_LIFE_MASTER_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
 								</Select>
 							</label>
 							<div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>亮度标注</div>

@@ -352,11 +352,22 @@ let batchSize = 0;      // 本轮排空周期内独占道累计入队数(归零�
 let batchIndex = 0;     // 本轮排空周期内独占道已投递数
 let deferredCid = null; // 本轮最后一条登记待选中的 cid
 
+// 切点不落在代理对中间:扩展区汉字(典籍生僻字、Jigmo 区)是两个 UTF-16 码元,劈开后段尾 / 段首各剩一个孤立代理项,
+//   壳侧 serde_json 拒收整条回包(请求只能等超时),外部客户端解析也会失败。i 处是低代理项且前一位是高代理项 → 退一位
+function codePointCut(s, i){
+	if(i > 0 && i < s.length){
+		const lo = s.charCodeAt(i); const hi = s.charCodeAt(i - 1);
+		if(lo >= 0xDC00 && lo <= 0xDFFF && hi >= 0xD800 && hi <= 0xDBFF){ return i - 1; }
+	}
+	return i;
+}
+
 export function truncateForMcp(text, limit){
 	const s = `${text || ''}`;
 	const max = limit || MCP_TEXT_HARD_LIMIT;
 	if(s.length <= max){ return { text: s, truncated: false }; }
-	return { text: s.slice(0, max) + `\n[truncated: ${s.length - max} chars beyond offset ${max}; 用 maxChars/offset 分页]`, truncated: true };
+	const cut = codePointCut(s, max);
+	return { text: s.slice(0, cut) + `\n[truncated: ${s.length - cut} chars beyond offset ${cut}; 用 maxChars/offset 分页]`, truncated: true };
 }
 
 // 资源地址末尾的 ?offset=N(只认这一种写法;资源地址本身不含问号)
@@ -368,8 +379,10 @@ export function splitResourceOffset(raw){
 export function sliceResourceText(text, offset, limit, uri){
 	const s = `${text || ''}`;
 	const max = limit || MCP_TEXT_HARD_LIMIT;
-	const off = Math.max(0, Math.min(s.length, Number.isFinite(offset) ? Math.floor(offset) : 0));
-	const piece = s.slice(off, off + max);
+	const off = codePointCut(s, Math.max(0, Math.min(s.length, Number.isFinite(offset) ? Math.floor(offset) : 0)));
+	let end = codePointCut(s, Math.min(s.length, off + max));
+	if(end <= off){ end = Math.min(s.length, off + 2); }   // max 只有 1 又正好碰上代理对:整字给出,不原地打转
+	const piece = s.slice(off, end);
 	const next = off + piece.length < s.length ? off + piece.length : null;
 	return { text: next === null ? piece : `${piece}\n[truncated: 全文 ${s.length} 字,本段 ${off}–${off + piece.length};接着读:${uri}?offset=${next}]`,
 		truncated: next !== null, totalChars: s.length, offset: off, nextOffset: next };

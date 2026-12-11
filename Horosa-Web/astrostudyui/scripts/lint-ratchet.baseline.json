@@ -42,7 +42,7 @@
    "components/babylon/BabylonMicrozodiac.js": 1,
    "components/calendar/NongLiDate.js": 3,
    "components/calendar/NongLiMain.js": 1,
-   "components/cntradition/BaZi.js": 7,
+   "components/cntradition/BaZi.js": 6,
    "components/cntradition/BaZiLegacyView.js": 7,
    "components/cntradition/BaZiLuckFlowPanel.js": 2,
    "components/cntradition/MDSDirect.js": 2,

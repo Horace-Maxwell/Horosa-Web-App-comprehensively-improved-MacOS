@@ -146,6 +146,22 @@ PY
 )"
 
 mkdir -p "${DIST_ROOT}" "${BUILD_ROOT}/pkg" "${OFFLINE_SCRIPTS_RENDERED_DIR}" "${NOTARY_BUILD_ROOT}"
+# 逐步墙钟:每步结束打一行「[timing] 步名 用时 / 累计」,找慢步、看整包花在哪(不改任何产物)
+PKG_T0="$(date +%s)"; PKG_TS="${PKG_T0}"
+pkg_timing(){ local _n; _n="$(date +%s)"; echo "[timing] $1 用时 $(( _n - PKG_TS ))s · 累计 $(( _n - PKG_T0 ))s"; PKG_TS="${_n}"; }
+# HOROSA_PKG_SERIAL=1:冒烟与壳编译、两次公证都按旧顺序一件件来(排查并行互相干扰时用)
+PKG_SERIAL="${HOROSA_PKG_SERIAL:-0}"
+# 后台冒烟:本脚本不挂 EXIT trap([309]),所以后台冒烟只在「壳编译」这一小段里跑(编壳命令之前才起、编完立即等),
+#   这段里每个失败出口先等冒烟自己收工再退 —— 不 kill:冒烟起的内嵌 Java / Python 只有它正常走完才会收,kill 掉它的 bash 会留下占口的孤儿。
+SMOKE_PID=""; NOTARY_APP_PID=""
+pkg_wait_smoke_before_exit(){
+  if [ -n "${SMOKE_PID}" ]; then
+    echo "(先等后台冒烟收工再退出,免得留下它起的本地服务)" >&2
+    wait "${SMOKE_PID}" 2>/dev/null || true
+    SMOKE_PID=""
+  fi
+  return 0
+}
 "${INSTALLER_ROOT}/scripts/generate_icon.sh"
 if [ "${HOROSA_REUSE_REMOTE_RUNTIME:-0}" = "1" ] && [ "${RUNTIME_RELEASE_TAG}" != "${APP_RELEASE_TAG}" ]; then
   if ! command -v gh >/dev/null 2>&1; then
@@ -162,15 +178,20 @@ if [ ! -f "${RUNTIME_ARCHIVE}" ]; then
   echo "missing runtime archive: ${RUNTIME_ARCHIVE}" >&2
   exit 1
 fi
+pkg_timing "运行时归档(payload / 签名 / 部件)"
 
 # ── 全路由真实冒烟门(发布强制,fail fast 于签名/公证之前)────────────────────────
 # 对本次归档真启动内嵌 Python+Java,Python 面挂载 + Java 面路由逐条真实请求断言真实计算;
 # 含 slim 自证(桩激活环境)与挂载↔探针漂移比对。构建 +3~6 分钟。
 # 逃生阀:HOROSA_SKIP_RUNTIME_SMOKE=1(仅救急,发布前必须补跑,preflight[79] 会拦)。
+# 冒烟只读本次归档、端口经 port_claim 占位,与下面的壳编译互不相干:缺省放后台与壳编译同时跑,
+#   在出任何安装包 / 送公证之前等它收工并判(红 = 立即中止,与原先「签名 / 公证之前 fail fast」同一个关口)。
+SMOKE_PID=""; SMOKE_LOG="${BUILD_ROOT}/runtime-smoke.console.log"
 if [ "${HOROSA_SKIP_RUNTIME_SMOKE:-0}" = "1" ]; then
   echo "⚠️  HOROSA_SKIP_RUNTIME_SMOKE=1:跳过全路由冒烟门(preflight[79] 将要求补跑)。"
-else
+elif [ "${PKG_SERIAL}" = "1" ]; then
   bash "${INSTALLER_ROOT}/scripts/verify_runtime_smoke.sh" "${RUNTIME_ARCHIVE}"
+  pkg_timing "全路由冒烟"
 fi
 
 LOCAL_RUNTIME_SHA256="$(shasum -a 256 "${RUNTIME_ARCHIVE}" | awk '{print $1}')"
@@ -207,6 +228,12 @@ if [ ! -d "${INSTALLER_ROOT}/node_modules" ]; then
 fi
 
 find "${TARGET_ROOT}/release/bundle" -type f -name '*.dmg' -delete 2>/dev/null || true
+# 缺省:冒烟在这里放后台起跑,与下面的编壳同时进行(归档上面只读不改);编完立即等它判
+if [ "${HOROSA_SKIP_RUNTIME_SMOKE:-0}" != "1" ] && [ "${PKG_SERIAL}" != "1" ]; then
+  bash "${INSTALLER_ROOT}/scripts/verify_runtime_smoke.sh" "${RUNTIME_ARCHIVE}" > "${SMOKE_LOG}" 2>&1 &
+  SMOKE_PID=$!
+  echo "[smoke] 全路由冒烟已在后台起跑(pid ${SMOKE_PID}),与壳编译同时进行;出包前等它判"
+fi
 TAURI_BUILD_OK=1
 # 隐去构建机器路径:Cargo 默认把构建机 $HOME 与 cargo registry 绝对路径嵌入二进制 panic-string
 # 常量,strip 不能去。RUSTFLAGS --remap-path-prefix 在编译时把这些路径替换为占位符(user/cargo/rust/src),
@@ -219,18 +246,32 @@ fi
 
 if [ ! -d "${TARGET_APP}" ]; then
   echo "missing built app bundle: ${TARGET_APP}" >&2
+  pkg_wait_smoke_before_exit
   exit 1
 fi
 
 CURRENT_ARCH="$(uname -m)"
 if [ "${SUPPORTED_ARCH}" = "arm64" ] && [ "${CURRENT_ARCH}" != "arm64" ]; then
   echo "release_config.json is locked to arm64, but current builder is ${CURRENT_ARCH}" >&2
+  pkg_wait_smoke_before_exit
   exit 1
 fi
 
 if [ "${TAURI_BUILD_OK}" != "1" ]; then
   echo "tauri app bundling failed and no reusable app bundle fallback was requested" >&2
+  pkg_wait_smoke_before_exit
   exit 1
+fi
+pkg_timing "壳编译(tauri build)"
+if [ -n "${SMOKE_PID}" ]; then
+  SMOKE_RC=0; wait "${SMOKE_PID}" || SMOKE_RC=$?
+  SMOKE_PID=""
+  cat "${SMOKE_LOG}"
+  if [ "${SMOKE_RC}" != "0" ]; then
+    echo "全路由冒烟失败(rc=${SMOKE_RC}),不出包、不送公证。" >&2
+    exit "${SMOKE_RC}"
+  fi
+  pkg_timing "全路由冒烟(与壳编译重叠,这里只是等它的余量)"
 fi
 
 # 离线 pkg 内嵌档一律 gz:macOS 系统 /usr/bin/tar(libarchive 编译清单 zlib/liblzma/bz2lib,
@@ -316,6 +357,18 @@ BUNDLE_ID="$(plutil -extract CFBundleIdentifier raw -o - "${APP_INFO_PLIST}")"
 APP_VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "${APP_INFO_PLIST}")"
 
 rm -f "${APP_BUNDLE_ZIP}" "${INSTALLER_PKG}" "${INSTALLER_PKG_ZIP}" "${OFFLINE_INSTALLER_PKG}" "${OFFLINE_INSTALLER_PKG_ZIP}" "${COMPONENT_PKG}" "${OFFLINE_COMPONENT_PKG}" "${COMPONENT_PLIST}" "${UPDATE_MANIFEST}" "${LEGACY_DMG}" "${NOTARY_APP_ZIP}"
+# App 到这里已签好、不再改动:缺省立即先送公证(后台等),与下面出安装包 / 真装 e2e 同时进行;
+#   安装包出好、真装过了再送它自己的那份,两份一起等。中途失败退出时后台那份 notarytool 只是继续等它的结果(只读状态,不产出任何东西)。
+NOTARY_APP_PID=""; NOTARY_APP_LOG="${NOTARY_BUILD_ROOT}/notary-app.log"; NOTARY_PKG_LOG="${NOTARY_BUILD_ROOT}/notary-pkg.log"
+if [ "${HOROSA_PUBLIC_DISTRIBUTION}" = "1" ] && [ "${PUBLIC_SIGNING_READY}" = "1" ] && [ "${PKG_SERIAL}" != "1" ]; then
+  (
+    cd "$(dirname "${TARGET_APP}")"
+    ditto -c -k --keepParent "${APP_NAME}.app" "${NOTARY_APP_ZIP}"
+  )
+  xcrun notarytool submit "${NOTARY_APP_ZIP}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait > "${NOTARY_APP_LOG}" 2>&1 &
+  NOTARY_APP_PID=$!
+  echo "[notary] App 已先送公证(pid ${NOTARY_APP_PID}),与出安装包 / 真装 e2e 同时等"
+fi
 
 pkgbuild --analyze --root "${PKG_STAGE_ROOT}" "${COMPONENT_PLIST}"
 COMPONENT_PLIST_ENV="${COMPONENT_PLIST}" APP_NAME_ENV="${APP_NAME}" python3 - <<'PYPLIST'
@@ -383,6 +436,7 @@ PYDIST
 
 build_component_pkg "${OFFLINE_SCRIPTS_RENDERED_DIR}" "${OFFLINE_COMPONENT_PKG}"
 build_product_pkg "${OFFLINE_COMPONENT_PKG}" "${OFFLINE_INSTALLER_PKG}"
+pkg_timing "离线安装包(pkgbuild / productbuild)"
 
 # ── 离线 .pkg 真装 e2e 门(notarize 前拦截):展开成品包,在净化 PATH
 # (≈PKInstallSandbox)下真跑 Scripts/postinstall(共享根重定向临时目录),断言运行时落位
@@ -393,15 +447,41 @@ if [ "${HOROSA_SKIP_PKG_E2E:-0}" = "1" ]; then
 else
   bash "${INSTALLER_ROOT}/scripts/verify_offline_pkg_install_e2e.sh" "${OFFLINE_INSTALLER_PKG}" "${RUNTIME_VERSION}"
 fi
+pkg_timing "离线安装包真装 e2e"
 
 if [ "${HOROSA_PUBLIC_DISTRIBUTION}" = "1" ] && [ "${PUBLIC_SIGNING_READY}" = "1" ]; then
-  (
-    cd "$(dirname "${TARGET_APP}")"
-    ditto -c -k --keepParent "${APP_NAME}.app" "${NOTARY_APP_ZIP}"
-  )
-  xcrun notarytool submit "${NOTARY_APP_ZIP}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait
+  if [ -z "${NOTARY_APP_PID}" ]; then
+    (
+      cd "$(dirname "${TARGET_APP}")"
+      ditto -c -k --keepParent "${APP_NAME}.app" "${NOTARY_APP_ZIP}"
+    )
+  fi
+  # 两次公证互不依赖:离线安装包在上面已经出好(包里的 App 是送公证之前的那份,装好后由苹果在线票据放行),
+  #   App 的票据只钉进下面单独发布的 App 压缩包。所以缺省同时送、一起等(省一整轮排队);两份都 Accepted 才往下钉票。
+  if [ "${PKG_SERIAL}" = "1" ]; then
+    xcrun notarytool submit "${NOTARY_APP_ZIP}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait
+    xcrun notarytool submit "${OFFLINE_INSTALLER_PKG}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait
+  else
+    if [ -z "${NOTARY_APP_PID}" ]; then
+      xcrun notarytool submit "${NOTARY_APP_ZIP}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait > "${NOTARY_APP_LOG}" 2>&1 &
+      NOTARY_APP_PID=$!
+    fi
+    xcrun notarytool submit "${OFFLINE_INSTALLER_PKG}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait > "${NOTARY_PKG_LOG}" 2>&1 &
+    NOTARY_PKG_PID=$!
+    NOTARY_APP_RC=0; wait "${NOTARY_APP_PID}" || NOTARY_APP_RC=$?
+    NOTARY_PKG_RC=0; wait "${NOTARY_PKG_PID}" || NOTARY_PKG_RC=$?
+    NOTARY_APP_PID=""
+    cat "${NOTARY_APP_LOG}" "${NOTARY_PKG_LOG}"
+    # 只认退出码不够:两份日志里都要见到 status: Accepted 才往下走
+    grep -q 'status: Accepted' "${NOTARY_APP_LOG}" || { echo "App 公证未见 Accepted(${NOTARY_APP_LOG})" >&2; [ "${NOTARY_APP_RC}" = "0" ] && NOTARY_APP_RC=1; }
+    grep -q 'status: Accepted' "${NOTARY_PKG_LOG}" || { echo "安装包公证未见 Accepted(${NOTARY_PKG_LOG})" >&2; [ "${NOTARY_PKG_RC}" = "0" ] && NOTARY_PKG_RC=1; }
+    if [ "${NOTARY_APP_RC}" != "0" ] || [ "${NOTARY_PKG_RC}" != "0" ]; then
+      echo "公证失败:App rc=${NOTARY_APP_RC} · 安装包 rc=${NOTARY_PKG_RC}" >&2
+      exit 1
+    fi
+  fi
+  pkg_timing "公证(App 与离线安装包)"
   xcrun stapler staple "${TARGET_APP}"
-  xcrun notarytool submit "${OFFLINE_INSTALLER_PKG}" --keychain-profile "${NOTARYTOOL_KEYCHAIN_PROFILE}" --wait
   xcrun stapler staple "${OFFLINE_INSTALLER_PKG}"
   # staple 会改 pkg 字节 → e2e stamp 的 sha 必须随之刷新(真装结论对 Scripts 不变,
   # 仅同步指纹;preflight [156]/[139] 按 sha 绑定成品,不刷新则永远红)。
@@ -482,3 +562,5 @@ manifest = {
 PYMANIFEST
 
 echo "update manifest ready: ${UPDATE_MANIFEST}"
+pkg_timing "钉票 / App 压缩包 / 更新清单"
+exit 0

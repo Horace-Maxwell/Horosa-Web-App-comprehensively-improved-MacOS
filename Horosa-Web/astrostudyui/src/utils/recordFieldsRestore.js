@@ -133,8 +133,8 @@ export const RECORD_FIELDS_RESTORE_MANIFEST = [
 	// ── 八字 UI 键（CnTraditionInput 从 fields 消费）───────────────
 	{ key: 'phaseType', parse: 'int' },
 	{ key: 'godKeyPos', parse: 'raw' },
-	// 节气按纬度调整:本地引擎不实现、控件已隐藏,旧记录里的 1 载入时归 0(fixed),与发给取数端的恒 0 同口径
-	{ key: 'adjustJieqi', parse: 'int', fixed: 0 },
+	// 节气按纬度调整(0 不调 / 1 按纬度平移):本地引擎与计算服务同式实现,记录存什么载入什么
+	{ key: 'adjustJieqi', parse: 'int' },
 	// ── 七政四余起盘设置（GuoLaoChartMain guolaoFieldValue/fieldsToParams）─
 	{ key: 'guolaoLifeMode', parse: 'raw' },
 	{ key: 'guolaoBodyMode', parse: 'raw' },
@@ -165,6 +165,7 @@ export const RECORD_FIELDS_RESTORE_MANIFEST = [
 	{ key: 'indiaVarshaLon', parse: 'raw' },
 	{ key: 'indiaKarakaScheme', parse: 'str' },     // W1-B 卡拉卡方案
 	{ key: 'indiaYuddhaCriterion', parse: 'str' },  // W1-C 星曜战判据
+	{ key: 'indiaPanelBasis', parse: 'str' },       // 右栏取盘(display / time_d1 / d1)
 	{ key: 'indiaTripataki', parse: 'raw' },        // 三旗盘 opt-in(1/undefined)
 	{ key: 'indiaPrashnaTime', parse: 'str' },      // 问事起卦时刻(冻结串)
 	{ key: 'indiaPrashnaNumber', parse: 'raw' },

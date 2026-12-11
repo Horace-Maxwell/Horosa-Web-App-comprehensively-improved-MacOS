@@ -71,7 +71,7 @@ describe('相位表离相过滤 / 推运容许度默认', () => {
 	test('返照 / 流年三页「内外盘」只在双圈视图可选(单盘视图下拨了没反应 → 置灰带说明)', () => {
 		[['AstroSolarReturn', "disabled={(this.state.chartView || 'singlechart') !== 'doublechart'}"],
 			['AstroGivenYear', "disabled={(this.state.chartView || 'doublechart') !== 'doublechart'}"],
-			['AstroLunarReturn', "disabled={['doublechart', 'secdoublechart'].indexOf(this.state.chartView || 'singlechart') < 0}"]].forEach(([f, guard]) => {
+			['AstroLunarReturn', "disabled={['doublechart', 'secdoublechart'].indexOf(chartView) < 0}"]].forEach(([f, guard]) => {
 			const c = code(`components/astro/${f}.js`);
 			expect(c).toContain(guard);
 			expect(c).toMatch(/只在「对比盘」/);

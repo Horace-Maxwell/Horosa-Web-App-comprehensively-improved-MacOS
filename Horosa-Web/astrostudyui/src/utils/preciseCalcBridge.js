@@ -320,7 +320,7 @@ function hasSeedTerms(seed, terms){
 // 联机路径也要有「正月初一口径年干支」:后端 /nongli/time 不产 yearGZByLunar,六爻「定年界线=正月初一」在联机时
 // 恒回落立春(死开关),只有离线回落才生效。缺键时按同一份本地历法补上(与离线回落同源、同口径),其余字段一字不动;
 // 本地历法域外(极端年份)补不出就保持原样。已带该键的结果(离线回落 / 新后端)不碰。
-// 同一次本地历法顺带补 dayBoundaryLunar:随日界进位后的农历月日(「23 点算第二天」时 23 点后取次日;后端结果没有 ziwei* 键)。
+// 同一次本地历法顺带补 dayBoundaryLunar:随日界进位后的农历年月日(「23 点算第二天」时 23 点后取次日;后端结果没有 ziwei* 键)。
 //   只给按「农历年月日 + 时支」起数、且要与本地择日扫描同口径的技法读(奇门阴盘·时间起局);别的技法照旧读后端字段,结果不变。
 function ensureYearGZByLunar(result, reqParams){
 	if(!result || typeof result !== 'object'){
@@ -340,6 +340,7 @@ function ensureYearGZByLunar(result, reqParams){
 				monthNum: local.ziweiMonthNum,
 				dayNum: local.ziweiDayNum,
 				leap: !!local.ziweiLeap,
+				yearGZ: local.ziweiYearGZByLunar || local.yearGZByLunar || '',
 			};
 		}
 		if(Object.keys(add).length){
@@ -352,7 +353,7 @@ function ensureYearGZByLunar(result, reqParams){
 }
 
 // 别处拿到的农历(Java /chart 随盘下发的 nongli、旧版本落下的本地缓存条目)补上同一份本地历法字段后再用:
-// 奇门阴盘·时间起局读的 dayBoundaryLunar(随日界进位后的农历月日)只在这条桥上补,绕过它的取法在「23 点算第二天」
+// 奇门阴盘·时间起局读的 dayBoundaryLunar(随日界进位后的农历年月日)只在这条桥上补,绕过它的取法在「23 点算第二天」
 // 的那一小时会少一天(三式择日概览浮窗、三式页读旧缓存 / 主盘兜底都踩过)。已带键的结果原样返回
 export function completeNongliLocalFields(result, params){
 	return ensureYearGZByLunar(result, normalizeNongliParams(params));
@@ -391,17 +392,16 @@ export async function fetchPreciseNongli(params){
 			// 软失败:后端返非 0 码 / 网络抖动会让 request 返回 undefined(不抛异常),
 			// 原本写在下面 catch 里的本地兜底永不触发 → 奇门/太乙离线即空、改经纬度(缓存未命中)即暴露。
 			// 故对 !result 的软失败也走一次本地兜底,与 /liureng/gods 行为对齐。
+			// 本地兜底只进本进程内存、不落本机持久层:持久层没有过期,落了以后后端恢复也一直命中这份兜底(域外年份兜底与后端不同口径)
 			const softFallback = buildLocalNongliFallback(reqParams);
 			if(softFallback){
 				pushCache(nongliMem, key, softFallback);
-				setNongliLocalCache(reqParams, softFallback);
 			}
 			return softFallback;
 		}catch(e){
 			const fallback = buildLocalNongliFallback(reqParams);
 			if(fallback){
-				pushCache(nongliMem, key, fallback);
-				setNongliLocalCache(reqParams, fallback);
+				pushCache(nongliMem, key, fallback);   // 同上:兜底不落持久层
 			}
 			return fallback;
 		}
@@ -449,8 +449,7 @@ export async function fetchPreciseJieqiYear(params){
 		}catch(e){
 			const fallback = localHit || buildLocalJieqiYearFallback(reqParams);
 			if(fallback){
-				pushCache(jieqiYearMem, key, fallback);
-				setJieqiYearLocalCache(reqParams, fallback);
+				pushCache(jieqiYearMem, key, fallback);   // 兜底只进内存,不落持久层(同农历)
 			}
 			return fallback || null;
 		}

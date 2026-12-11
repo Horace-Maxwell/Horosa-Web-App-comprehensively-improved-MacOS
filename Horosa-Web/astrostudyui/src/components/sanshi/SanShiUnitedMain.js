@@ -103,6 +103,8 @@ class SanShiUnitedMain extends Component{
 				taiyiStyle: 3,
 				taiyiAccum: 0,
 				taiyiTimeBasis: 'direct',   // 缺省 direct=此前钉死值,字节零变;可选真太阳时(与独立太乙页同源)
+				taiyiYearBound: 'pillar',   // 年月计交界(缺省随四柱)
+				taiyiDayConst: 'sync',   // 日计积日(缺省与日辰同步)
 				// 太乙博弈 + 流派(默认=关闭/全默认,字节不变零回归)。
 				gameTheory: 0,
 				taiyiSchool: { ...DEFAULT_TAIYI_SCHOOL },

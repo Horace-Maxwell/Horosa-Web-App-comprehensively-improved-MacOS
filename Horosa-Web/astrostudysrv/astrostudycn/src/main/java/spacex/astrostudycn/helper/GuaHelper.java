@@ -27,6 +27,8 @@ public class GuaHelper {
 	
 	private static Map<String, Object>[] sixiangGua = null;
 	private static Map<String, Object> ganziGua = new HashMap<String, Object>();
+	// 卦释配卦「天干按方位」:甲乙震 丙丁离 庚辛兑 壬癸坎,戊己按月令寄四维(键「戊寅」= 戊干逢寅月);地支同「干支」
+	private static Map<String, Object> ganziGuaFangwei = new HashMap<String, Object>();
 	
 	static {
 		build();
@@ -53,6 +55,7 @@ public class GuaHelper {
 		String json = FileUtility.getStringFromClassPath("spacex/astrostudycn/helper/gua.json");		
 		Map<String, Object> guamap = JsonUtility.toDictionary(json);
 		ganziGua = (Map<String, Object>) guamap.get("干支");
+		ganziGuaFangwei = (Map<String, Object>) guamap.get("干支方位");
 		List<Map<String, Object>> sixiang = (List<Map<String, Object>>) guamap.get("四象");
 		sixiangGua = new Map[sixiang.size()];
 		int i = 0;
@@ -162,6 +165,12 @@ public class GuaHelper {
 		String gua = (String) ganziGua.get(key);
 		Map<String, Object> map = getMeiyiGua(gua);	
 		return map;
+	}
+
+	// 天干按方位配卦:key 为天干(戊己须带季节地支,如「戊寅」);地支走 getMeiyiGanZiGua(两法相同)
+	public static Map<String, Object> getMeiyiGanZiGuaFangwei(String key){
+		String gua = (String) ganziGuaFangwei.get(key);
+		return getMeiyiGua(gua);
 	}
 	
 	

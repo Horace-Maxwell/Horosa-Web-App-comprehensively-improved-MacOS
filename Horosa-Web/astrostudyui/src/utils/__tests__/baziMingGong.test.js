@@ -63,3 +63,25 @@ describe('八字 命宫/身宫 · 通行版(lunar.js, 零回归)', () => {
 		expect(r.shen).toBe(shen);
 	});
 });
+
+// 星命式(逢卯安命、逢酉安身):命宫同通行版;身宫 = 子上起正月顺数至生月、加生时逆数至酉,干按月干推到该支当月。
+// 逐例手算:月序 m(寅=1)、时支序 t(子=0),身宫支 = (m + 8 − t) mod 12(子=0)。与计算服务 FourColumns.setupShengFengYou 同式。
+// [date, time, 身宫(星命式)]
+const FENGYOU = [
+	['2026-06-22', '18:00:00', '壬辰'], // m=5 t=9 → 辰;与通行版身宫恰同
+	['2000-01-01', '12:00:00', '丁丑'], // m=11 t=6 → 丑(通行版 辛未)
+	['1976-07-06', '21:11:00', '庚寅'], // m=5 t=11 → 寅(通行版 甲午)
+	['1988-02-29', '03:30:00', '己未'], // m=1 t=2 → 未(通行版 丁巳)
+	['1984-04-20', '20:00:00', '丁丑'], // m=3 t=10 → 丑(通行版 丁卯;计算服务旧「逢酉安身」同值)
+];
+
+describe('八字 命宫/身宫 · 星命式(逢酉安身)', () => {
+	test.each(FENGYOU)('%s %s → 身%s,命宫同通行版', (date, time, shen) => {
+		const r = mingShen(date, time, 'fengyou');
+		expect(r.shen).toBe(shen);
+		expect(r.ming).toBe(mingShen(date, time, 'tongxing').ming);
+	});
+	test('确与通行版身宫不同(开关真生效)', () => {
+		expect(FENGYOU.filter(([d, t]) => mingShen(d, t, 'fengyou').shen !== mingShen(d, t, 'tongxing').shen).length).toBeGreaterThanOrEqual(4);
+	});
+});

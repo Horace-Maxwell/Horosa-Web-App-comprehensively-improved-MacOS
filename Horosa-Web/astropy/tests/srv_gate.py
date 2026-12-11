@@ -17,7 +17,8 @@ import os
 import sys
 import urllib.request
 
-BASE = "http://127.0.0.1:8899"
+# 口号随 HOROSA_CHART_PORT(与 start_horosa_local.sh 同名同缺省):同一台机器同时跑两份代码检出时,第二份的服务起在另一个口上
+BASE = "http://127.0.0.1:%s" % (os.environ.get("HOROSA_CHART_PORT") or "8899")
 HEALTH_TIMEOUT = 3
 REQUIRE_ENV = "HOROSA_REQUIRE_SRV"
 

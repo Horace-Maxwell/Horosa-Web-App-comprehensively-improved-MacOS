@@ -114,30 +114,44 @@ describe('页面取数', ()=>{
 		expect(s).toContain("this.setState({ directLoading: false, directError: '本地计算与计算服务都没有给出行运结果' });");
 		expect(s).toContain('onRetry={this.retryBaziDirect}');
 	});
-	test('回退 Java 时「通行版」映射为同式的 xingming', ()=>{
+	test('回退 Java 时「通行版」映射为同式的 xingming(子平数法 / 星命式原样下发,Java 各有同式分支)', ()=>{
 		const s = src();
-		expect(s).toContain("return JSON.stringify(p.minggongMethod === 'shufa' ? p : { ...p, minggongMethod: 'xingming' });");
+		expect(s).toContain("return JSON.stringify(p.minggongMethod === 'shufa' || p.minggongMethod === 'fengyou' ? p : { ...p, minggongMethod: 'xingming' });");
 		expect(s).not.toContain('子平数法(本域回退)');
 	});
 });
 
-describe('年柱 / 月柱 / 起运按出生的绝对时刻比交节', ()=>{
-	// 乌鲁木齐(87°36′E,东八区):钟表 2024-02-04 17:30 已过立春(16:27,北京时间);真太阳时约 15:06
+describe('交节比较两档:按真太阳时(缺省)/ 按绝对时刻', ()=>{
+	// 乌鲁木齐(87°36′E,东八区):钟表 2024-02-04 17:30 已过立春(16:27,北京时间);真太阳时约 15:06(立春前)
 	const U = { date: '2024-02-04', time: '17:30:00', zone: '+08:00', lon: '87e36', lat: '43n48', gender: 1, after23NewDay: 1 };
 	const gz = (p)=>`${p.stem.cell}${p.branch.cell}`;
-	test('真太阳时与直接时间的年柱、月柱、起运一致,只有时柱随换算变', ()=>{
+	test('缺省:真太阳时拿换算后的时刻比交节 → 癸卯年乙丑月、大运逆行;直接时间 甲辰丙寅、顺行', ()=>{
 		const sun = buildLocalBaziResult({ ...U, timeAlg: 0 }).bazi;
 		const clk = buildLocalBaziResult({ ...U, timeAlg: 1 }).bazi;
+		expect(gz(sun.fourColumns.year) + gz(sun.fourColumns.month)).toBe('癸卯乙丑');
+		expect(gz(clk.fourColumns.year) + gz(clk.fourColumns.month)).toBe('甲辰丙寅');
+		expect(sun.direction[0].mainDirect.ganzi).toBe('甲子');   // 阴年男命逆行
+		expect(clk.direction[0].mainDirect.ganzi).toBe('丁卯');   // 阳年男命顺行
+		expect(gz(sun.fourColumns.time)).toBe('庚申');
+		expect(gz(clk.fourColumns.time)).toBe('辛酉');
+		// 写明值也是缺省档
+		expect(gz(buildLocalBaziResult({ ...U, timeAlg: 0, jieqiFrame: 'apparent' }).bazi.fourColumns.month)).toBe('乙丑');
+	});
+	test('按绝对时刻:真太阳时与直接时间的年柱、月柱、起运一致,只有时柱随换算变', ()=>{
+		const sun = buildLocalBaziResult({ ...U, timeAlg: 0, jieqiFrame: 'absolute' }).bazi;
+		const clk = buildLocalBaziResult({ ...U, timeAlg: 1, jieqiFrame: 'absolute' }).bazi;
 		expect(gz(sun.fourColumns.year) + gz(sun.fourColumns.month)).toBe('甲辰丙寅');
 		expect(gz(clk.fourColumns.year) + gz(clk.fourColumns.month)).toBe('甲辰丙寅');
 		expect(sun.directInfo).toBe(clk.directInfo);
+		expect(sun.directTime).toBe(clk.directTime);   // 交运时刻按当地钟表写
 		expect(gz(sun.fourColumns.time)).toBe('庚申');
 		expect(gz(clk.fourColumns.time)).toBe('辛酉');
 	});
-	test('交运时刻按当地钟表写', ()=>{
-		const sun = buildLocalBaziResult({ ...U, timeAlg: 0 }).bazi;
-		const clk = buildLocalBaziResult({ ...U, timeAlg: 1 }).bazi;
-		expect(sun.directTime).toBe(clk.directTime);
+	test('直接时间两档完全相同', ()=>{
+		const a = buildLocalBaziResult({ ...U, timeAlg: 1 }).bazi;
+		const b = buildLocalBaziResult({ ...U, timeAlg: 1, jieqiFrame: 'absolute' }).bazi;
+		expect([a.directInfo, a.directTime, a.nongli.jiedelta, gz(a.fourColumns.year) + gz(a.fourColumns.month)])
+			.toEqual([b.directInfo, b.directTime, b.nongli.jiedelta, gz(b.fourColumns.year) + gz(b.fourColumns.month)]);
 	});
 });
 
@@ -210,7 +224,7 @@ describe('补漏', ()=>{
 			expect([date, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(b.directTime)]).toEqual([date, true]);
 		});
 	});
-	test('起运 / 交运 / 年柱月柱三种时间算法一致(时辰切分在当地钟表坐标里取)', ()=>{
+	test('按绝对时刻:起运 / 交运 / 年柱月柱三种时间算法一致(时辰切分在当地钟表坐标里取)', ()=>{
 		const cases = [
 			{ date: '1987-01-17', time: '01:37:00', zone: '+08:00', lon: '87e36', lat: '43n48' },
 			{ date: '1987-01-03', time: '01:37:00', zone: '+08:00', lon: '87e36', lat: '43n48' },
@@ -219,7 +233,7 @@ describe('补漏', ()=>{
 		];
 		cases.forEach((c)=>{
 			const outs = [1, 0, 3].map((ta)=>{
-				const b = buildLocalBaziResult({ ...c, gender: 1, timeAlg: ta, after23NewDay: 0 }).bazi;
+				const b = buildLocalBaziResult({ ...c, gender: 1, timeAlg: ta, after23NewDay: 0, jieqiFrame: 'absolute' }).bazi;
 				return [b.directInfo, b.directTime, gz(b.fourColumns.year) + gz(b.fourColumns.month), b.nongli.jiedelta].join(' | ');
 			});
 			expect([c.date, c.lon, outs[1], outs[2]]).toEqual([c.date, c.lon, outs[0], outs[0]]);

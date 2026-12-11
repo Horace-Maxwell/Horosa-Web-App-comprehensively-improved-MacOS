@@ -24,4 +24,15 @@ public class BaZiXingmingShenTest {
 		Assert.assertEquals("丁卯", fc.ming.ganzi);
 		Assert.assertEquals("丁卯", fc.shen.ganzi);
 	}
+
+	@Test
+	public void fengyouShenIsYouRule() {
+		// 星命式:命宫同通行版(丁卯);身宫子上起正月顺数至辰月(卯位)、加戌时逆数至酉 → 丑,干按月干推 = 丁丑
+		BaZiDirect bz = new BaZiDirect(1, "1984-04-20 20:00:00", "+08:00", "120e00", "30n00", TimeZiAlg.DirectTime, false, "年日", true, true, false, true);
+		bz.setMinggongMethod("fengyou");
+		bz.calculate(PhaseType.HuoTu);
+		FourColumns fc = bz.getFourColums();
+		Assert.assertEquals("丁卯", fc.ming.ganzi);
+		Assert.assertEquals("丁丑", fc.shen.ganzi);
+	}
 }

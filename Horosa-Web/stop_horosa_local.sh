@@ -88,9 +88,10 @@ port_listener_pids() {
   # 弃用 lsof:它要遍历全系统所有进程的 FD,遇到卡死/异常挂载的进程单次可 stall 30~100s
   # (实测本机即使带 -n -P 也偶发 91s),是退出/启动「卡住」的隐形大头。
   # netstat 只读内核连接表(~0.006s);macOS `netstat -anv` 第 4 列=本地地址、第 6 列=状态、
-  # 第 11 列=pid(macOS 12+ 布局,Rust 侧行为测试钉住)。
+  # 第 11 列=pid —— 新版 macOS(本机 26 实测)这一列是「进程名:pid」(表头 process:pid),旧版是纯数字;
+  # 两种都取最后一个冒号之后(此前直接取整列,新版拿到「java:35255」交给 ps 认不出,按端口兜底回收全失效)。
   netstat -anv -p tcp 2>/dev/null \
-    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
+    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' \
     | sort -u || true
 }
 
@@ -154,7 +155,8 @@ wait "${STOP_P3}" || true
 # 兜底：即使 pid 文件丢失，也尝试按端口+进程特征回收 Horosa 残留进程(同样并行)
 stop_by_port_pattern "astropy" "${CHART_PORT}" 'webchartsrv\.py' "${PY_PID_FILE}" &
 STOP_Q1=$!
-stop_by_port_pattern "astrostudyboot" "${BACKEND_PORT}" 'astrostudyboot\.jar' "${JAVA_PID_FILE}" &
+# Java 认身份与 pid 文件那条同一份 JAVA_CMD_PATTERN:打包版走 exploded 启动(-cp . JarLauncher),命令行里没有 astrostudyboot.jar
+stop_by_port_pattern "astrostudyboot" "${BACKEND_PORT}" "${JAVA_CMD_PATTERN}" "${JAVA_PID_FILE}" &
 STOP_Q2=$!
 stop_by_port_pattern "web" "${WEB_PORT}" 'http\.server.*astrostudyui/(dist|dist-file)' "${WEB_PID_FILE}" &
 STOP_Q3=$!

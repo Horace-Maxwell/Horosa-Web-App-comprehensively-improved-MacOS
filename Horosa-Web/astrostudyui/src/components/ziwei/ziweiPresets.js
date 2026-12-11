@@ -5,7 +5,7 @@
 // 一个 preset = { sihua(=ZWSchool.school), + ZWEngineOptions 字段(含亮度源 + 6 显示 overlay 开关) }。
 // 注:taiSuiRelatives(数组)不入 preset 比较(值型 === 无法比数组);由用户单独维护。
 const D = {
-	daxianSpan: 10, tianmaBasis: 'year', starSet: 'full', sanPan: 'tian', shangShi: 'fixed',
+	daxianSpan: 10, tianmaBasis: 'year', starSet: 'full', sanPan: 'tian', sanPanLifeMaster: 'tian', shangShi: 'fixed',
 	leapMonth: 'mid_split', lateZi: 'global', yearBoundary: 'lunar_1_1', huoling: 'sanhe', kongNaming: 'modern',
 	brightnessSource: 'zi_jian', lifeMasterBy: 'ming_branch', liuYueBasis: 'doujun', liunianSihuaGan: 'year_gan', changshengStart: 'shui_tu', changshengDirection: 'yinyang', kuiYue: 'jia_wu_geng', kongwangStyle: 'double', xiaoxianMode: '0',
 	flowLuanXi: false, flowHuoLing: false, flowShenshaOnChart: false, childLimit: false, zhongxian: false, huoPan: false, qishuWei: false, borrowPalace: false, taiSuiRuGua: false,
@@ -28,16 +28,19 @@ export const ZIWEI_PRESET_OPTIONS = Object.keys(ZIWEI_SCHOOL_PRESETS)
 	.map((k)=>({ value: k, label: ZIWEI_SCHOOL_PRESETS[k].label }))
 	.concat([{ value: 'custom', label: '自定义…' }]);
 
-const OPT_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
+const OPT_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'sanPanLifeMaster', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
 	'brightnessSource', 'lifeMasterBy', 'liuYueBasis', 'liunianSihuaGan', 'changshengStart', 'changshengDirection', 'kuiYue', 'kongwangStyle', 'xiaoxianMode', 'flowLuanXi', 'flowHuoLing', 'flowShenshaOnChart', 'childLimit', 'zhongxian', 'huoPan', 'qishuWei', 'borrowPalace', 'taiSuiRuGua'];
 export const ZIWEI_PRESET_OPT_KEYS = OPT_KEYS;
+// 后加的键:比较时缺这一键按出厂值算(旧存档 / 旧调用方给的开关表里没有它,不能因此被判成「自定义」)
+const LATE_KEY_DEFAULTS = { sanPanLifeMaster: D.sanPanLifeMaster };
+const optOf = (opts, k)=>(opts[k] === undefined && k in LATE_KEY_DEFAULTS ? LATE_KEY_DEFAULTS[k] : opts[k]);
 
 // 当前(四化 school + ZWEngineOptions)是否完全匹配某 preset。
 export function presetMatches(preset, school, opts){
 	const p = ZIWEI_SCHOOL_PRESETS[preset];
 	if(!p){ return false; }
 	if(p.sihua !== school){ return false; }
-	return OPT_KEYS.every((k)=>p[k] === opts[k]);
+	return OPT_KEYS.every((k)=>p[k] === optOf(opts, k));
 }
 
 // 旧版预设组合(只用于升级迁移):天马 / 命主缺省改按《全书》、钦天派改十年一限、全书派长生改男顺女逆之前,
@@ -48,7 +51,7 @@ export function legacyPresetMatches(preset, school, opts){
 	const p = ZIWEI_SCHOOL_PRESETS[preset];
 	if(!p || !opts || p.sihua !== school){ return false; }
 	const legacy = { ...p, ...LEGACY_PRESET_COMMON, ...(LEGACY_PRESET_EXTRA[preset] || {}) };
-	return OPT_KEYS.every((k)=>legacy[k] === opts[k]);
+	return OPT_KEYS.every((k)=>legacy[k] === optOf(opts, k));
 }
 
 // 给定当前 school+opts + 用户上次所选 preset(消歧三合/飞星等同源组),返回应显示的 preset key(不匹配→'custom')。

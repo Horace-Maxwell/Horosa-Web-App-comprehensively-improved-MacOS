@@ -13,12 +13,12 @@ class JaiminiKpMixin:
 
     def jaimini(self):
         # 8 卡拉卡(含罗睺逆量 30−宿内度)，降序 → AK..DK。复用 primitives.chara_karakas。
-        # 🔴 恒以 D1 度数:卡拉卡按出生真度数排序;分盘里的「座内度」是放大后的伪度数,
-        #    随分盘算会与 AKKG(恒 D1)互相矛盾、并让 Karakamsa / Swamsa 漂移。
+        # 取哪张盘按「右栏取盘」的位置类口径(pa_*):缺省跟显示盘(分盘的座内度是放大后的伪度数);
+        #    选「全取本命」时按出生 D1 真度数排序(与 AKKG 恒 D1 同框架,Karakamsa / Swamsa 不随分盘漂移)。
         objs = {}
         planet_lons = {}
         for obj_id in KARAKA_PLANETS:
-            obj = safe_get(self.d1_chart, obj_id)
+            obj = safe_get(self.pa_chart, obj_id)
             if obj:
                 objs[obj_id] = obj
                 planet_lons[obj_id] = obj.lon
@@ -39,7 +39,7 @@ class JaiminiKpMixin:
                 'signlon': obj.signlon,
                 'karakaDegree': k['degree'],  # 卡拉卡用度(罗睺为逆量)
             })
-        return {'charaKarakas': rows, 'karakaScheme': self.karaka_scheme, 'basis': 'd1',
+        return {'charaKarakas': rows, 'karakaScheme': self.karaka_scheme, 'basis': self.pa_basis,
                 'ayurTriPair': self._jaimini_ayur_tri_pair()}
 
     def _jaimini_ayur_tri_pair(self):
@@ -137,6 +137,18 @@ class JaiminiKpMixin:
         except Exception:
             return None
 
+    def _kp_display_cusps(self):
+        """分盘视图 +「右栏取盘」跟显示盘时的 KP 宫始:取所显示分盘自己的 12 宫头
+        (分盘按其上升重排的宫,与盘上的星同一框架;真 Placidus 宫头是出生时刻的,与分盘伪经度不同框架)。"""
+        try:
+            out = []
+            for i in range(1, 13):
+                h = self.chart.getHouse('House%d' % i)
+                out.append(float(h.lon) % 360.0)
+            return out if len(out) == 12 else None
+        except Exception:
+            return None
+
     def prasna(self):
         """Praśna KP 卜卦(最小版):问数 1-249 → 问时上升所落 KP 子段(243 宿×Sub + 6 跨界拆 = 249,
         全黄道固定结构,与盘/岁差无关)。返回 249 段表;前端按问数取行,显上升座/度区/宿/星主/子主/座主链。
@@ -164,10 +176,11 @@ class JaiminiKpMixin:
             return {'available': False, 'reason': str(exc)}
 
     def kp(self):
-        """KP 盘点:恒以 D1(出生真经度 + 出生时刻真 Placidus 宫头),分盘视图下不随显示盘
-        (分盘伪经度的子主无意义,且会与 D1 宫头混成两个框架)。basis='d1' 供界面标注。"""
-        chart = self.d1_chart
-        asc = self.d1_asc
+        """KP 盘点:星曜与上升按「右栏取盘」的位置类口径(缺省跟显示盘;选「全取本命」= 出生真经度)。
+        宫头:D1 视图与「全取本命」= 出生时刻真 Placidus 宫头;分盘视图跟显示盘 = 该分盘自己的宫头
+        (cuspMode='display_chart')。basis 供界面标注('d1' / 'display')。"""
+        chart = self.pa_chart
+        asc = self.pa_asc
         sublords = {}
         kp_levels = {}
         for obj_id in JYOTISH_PLANETS:
@@ -180,7 +193,7 @@ class JaiminiKpMixin:
         result = {
             'ayanamsa': getattr(self.d1_perchart, 'siderealModeLabel', 'Lahiri / Horosa sidereal context'),
             'ayanamsaKey': getattr(self.d1_perchart, 'siderealModeKey', 'lahiri'),
-            'basis': 'd1',
+            'basis': self.pa_basis,
             'sublords': sublords,
         }
         # KP 深化:6 级细分(Nak⊃Sub⊃Prati⊃Sook⊃Praana⊃Deha)+ CSL(真 Placidus)+ Ruling Planets + 意义星。
@@ -198,10 +211,14 @@ class JaiminiKpMixin:
             SIGNS = [const.ARIES, const.TAURUS, const.GEMINI, const.CANCER, const.LEO, const.VIRGO,
                      const.LIBRA, const.SCORPIO, const.SAGITTARIUS, const.CAPRICORN, const.AQUARIUS, const.PISCES]
             if asc:
-                cusps = self._kp_placidus_cusps()       # P0-9 KP 标准:真 Placidus 不等宫
-                if cusps:
+                cusps = None
+                if self.pa_basis == 'display' and self.is_varga_view:
+                    cusps = self._kp_display_cusps()    # 分盘视图跟显示盘:用该分盘自己的宫头
+                    cusp_mode = 'display_chart'
+                if not cusps:
+                    cusps = self._kp_placidus_cusps()   # P0-9 KP 标准:真 Placidus 不等宫
                     cusp_mode = 'placidus_sidereal'
-                else:
+                if not cusps:
                     cusps = [(float(asc.lon) + i * 30.0) % 360.0 for i in range(12)]
                     cusp_mode = 'equal_from_asc'         # 极地等求根失败优雅降级
                 result['cuspalSubLords'] = cuspal_sublords(cusps)

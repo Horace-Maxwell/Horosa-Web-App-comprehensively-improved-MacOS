@@ -202,6 +202,10 @@ public class IndiaChartController {
 		if(TransData.containsParam("yuddhaCriterion")) {
 			params.put("yuddhaCriterion", TransData.get("yuddhaCriterion"));
 		}
+		// 右栏取盘(display 缺省不下发 / time_d1 / d1):分盘视图下右栏各项取显示盘还是本命 D1。
+		if(TransData.containsParam("panelBasis")) {
+			params.put("panelBasis", TransData.get("panelBasis"));
+		}
 		if(TransData.containsParam("dashaVariants")) {
 			params.put("dashaVariants", TransData.get("dashaVariants"));
 		}

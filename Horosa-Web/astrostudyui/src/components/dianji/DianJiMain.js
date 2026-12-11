@@ -301,7 +301,7 @@ export default function DianJiMain(){
 				<nav className="dianji-rail" aria-label="典籍">
 					<div className="dianji-searchbox">
 						<XQSearch ref={searchRef} allowClear placeholder="搜书名或正文" title="搜书名、作者或正文(按 / 或 ⌘F 聚焦)" value={draft} onChange={(e)=>setDraft(e.target.value)} onSearch={submitSearch} aria-label="搜书名、作者或正文(⌘F)"
-							onKeyDown={(e)=>{ if(e.key === 'Escape' && draft){ e.preventDefault(); e.stopPropagation(); setDraft(''); } }} />
+							onKeyDown={(e)=>{ if((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229){ return; } if(e.key === 'Escape' && draft){ e.preventDefault(); e.stopPropagation(); setDraft(''); } }} />
 						{!draft ? <kbd className="dianji-searchbox-kbd" aria-hidden="true">⌘F</kbd> : null}
 						{draft.trim() && state.view === 'shelf' ? <p className="dianji-searchbox-tip"><kbd>↵</kbd> 搜正文 · <kbd>esc</kbd> 清空</p> : null}
 						{titleHit.length && draft.trim() && state.view !== 'reader' ? (

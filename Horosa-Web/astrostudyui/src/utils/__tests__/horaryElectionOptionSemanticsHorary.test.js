@@ -210,6 +210,32 @@ describe('应期基准星:九格表(角/续/果 × 基本/固定/变动)取入�
 	});
 });
 
+describe('应期单位表:九格递进(现行)/ Sibly 原表(续宫固定座与果宫不给单位、不折算数目)', ()=>{
+	const app = (marsLon, marsHouse, venusLon, venusHouse)=>mkResult((r)=>{
+		move(r, 'Mars', marsLon, marsHouse); move(r, 'Venus', venusLon, venusHouse);
+		r.aspects.normalAsp.Mars.Applicative.push({ id: 'Venus', asp: 120, orb: 3 });
+	});
+	const t = (r, tbl)=>judge(r, 'marriage', { timingUnitTable: tbl }).timing;
+	test('应期单位表 graded(九格递进)', ()=>{
+		expect([t(app(15, 'House1', 45, 'House2'), 'graded').unit, t(app(15, 'House1', 45, 'House2'), 'graded').quantity]).toEqual(['天', 3]);  // 角 × 基本 = 天
+		expect(t(app(15, 'House2', 45, 'House3'), 'graded').unit).toBe('周');   // 续 × 基本 = 周
+		expect(t(app(75, 'House3', 165, 'House6'), 'graded').unit).toBe('年');  // 果 × 变动 = 年
+		expect(t(app(15, 'House2', 45, 'House3'), 'graded')).toEqual(t(app(15, 'House2', 45, 'House3'), undefined));   // 缺省即此档
+	});
+	test('应期单位表 sibly(Sibly 原表)', ()=>{
+		expect(t(app(15, 'House1', 45, 'House2'), 'sibly').unit).toBe('天');    // 角 × 基本 = 天(与九格同)
+		expect(t(app(15, 'House2', 45, 'House3'), 'sibly').unit).toBe('月');    // 续 × 基本 = 月(九格是「周」)
+		expect(t(app(75, 'House2', 165, 'House6'), 'sibly').unit).toBe('年');   // 续 × 变动 = 年
+		const sf = t(app(135, 'House5', 45, 'House2'), 'sibly');                  // 续 × 固定:原书不给单位
+		expect([sf.noUnit, sf.hopeless]).toEqual([true, true]);
+		expect(sf.text).toContain('希望都过去之后才成');
+		const cd = t(app(75, 'House3', 165, 'House6'), 'sibly');                  // 果宫:原书不给单位
+		expect(cd.noUnit).toBe(true);
+		expect(cd.text).toContain('几乎不成');
+		expect(cd.text).not.toMatch(/约 [\d.]+ /);
+	});
+});
+
 describe('应期修正链 / 实时凌犯参考', ()=>{
 	const app = (marsSpeed)=>mkResult((r)=>{ obj(r, 'Mars').lonspeed = marsSpeed; r.aspects.normalAsp.Mars.Applicative.push({ id: 'Venus', asp: 120, orb: 3 }); });
 	test('火星平均日行 = 360° / 686.98 日', ()=>{ expect(Math.abs(MEAN_DAILY_MOTION.mars - 360 / 686.98)).toBeLessThan(0.001); });

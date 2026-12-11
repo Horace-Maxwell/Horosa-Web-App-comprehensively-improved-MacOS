@@ -445,26 +445,32 @@ describe('JinKouCalc 多流派排盘 (P0-1)', ()=>{
 		expect(jj.schools.yueJiang).toBe('jiaojie');
 	});
 
-	it('A2 贵人昼夜表：壬日昼 实务/古法贵神不同；甲丁日两派相同', ()=>{
-		// 古法表 = 大六壬昼夜贵人歌，与实务派只在壬癸两干相反（歌诀壬癸昼卯夜巳）。
+	it('A2 贵人昼夜表：壬日昼 实务 ≠ 古法 = 贵人歌；甲日昼 古法 ≠ 实务 = 贵人歌；丁日三档相同', ()=>{
+		// 六壬古法表(= 大六壬页遁甲贵人表)与实务派在甲乙丙辛壬五干昼夜对调;贵人歌读法与实务派只差壬癸。
+		const opt = (gt)=>({ schoolGuiTable: gt, zhanShi: '午', diFen: '子' });
 		const ren = { nongli: { dayGanZi: '壬子', jieqi: '立春' } };
-		const sw = buildJinKouData(mockLiuReng(ren), { schoolGuiTable: 'shiwu', zhanShi: '午', diFen: '子' });
-		const lr = buildJinKouData(mockLiuReng(ren), { schoolGuiTable: 'liuren', zhanShi: '午', diFen: '子' });
+		const sw = buildJinKouData(mockLiuReng(ren), opt('shiwu'));
+		const lr = buildJinKouData(mockLiuReng(ren), opt('liuren'));
+		const gj = buildJinKouData(mockLiuReng(ren), opt('gejue'));
 		expect(GUISHEN12).toContain(sw.guiName);
 		expect(GUISHEN12).toContain(lr.guiName);
-		expect(sw.guiName).not.toBe(lr.guiName); // 壬为两干差异之一
+		expect(sw.guiName).not.toBe(lr.guiName);
 		expect(sw.guiStartZi).toBe('巳'); // 实务壬昼=巳
-		expect(lr.guiStartZi).toBe('卯'); // 古法壬昼=卯（兔蛇藏取兔）
+		expect(lr.guiStartZi).toBe('卯'); // 古法壬昼=卯
+		expect(gj.guiStartZi).toBe('卯'); // 贵人歌壬癸兔蛇藏,前支兔作昼
+		expect(gj.schools.guiTable).toBe('gejue');
 		const jia = { nongli: { dayGanZi: '甲子', jieqi: '立春' } };
-		const j1 = buildJinKouData(mockLiuReng(jia), { schoolGuiTable: 'shiwu', zhanShi: '午', diFen: '子' });
-		const j2 = buildJinKouData(mockLiuReng(jia), { schoolGuiTable: 'liuren', zhanShi: '午', diFen: '子' });
-		expect(j1.guiStartZi).toBe('丑'); // 甲戊庚牛羊，昼牛：两派同
-		expect(j2.guiStartZi).toBe('丑');
-		expect(j1.guiName).toBe(j2.guiName);
+		const j1 = buildJinKouData(mockLiuReng(jia), opt('shiwu'));
+		const j2 = buildJinKouData(mockLiuReng(jia), opt('liuren'));
+		const j3 = buildJinKouData(mockLiuReng(jia), opt('gejue'));
+		expect(j1.guiStartZi).toBe('丑'); // 实务甲昼=丑
+		expect(j2.guiStartZi).toBe('未'); // 古法甲昼=未
+		expect(j3.guiStartZi).toBe('丑'); // 甲戊庚牛羊,前支牛作昼
+		expect(j1.guiName).not.toBe(j2.guiName);
 		const ding = { nongli: { dayGanZi: '丁卯', jieqi: '立春' } };
-		const s2 = buildJinKouData(mockLiuReng(ding), { schoolGuiTable: 'shiwu', zhanShi: '午', diFen: '子' });
-		const l2 = buildJinKouData(mockLiuReng(ding), { schoolGuiTable: 'liuren', zhanShi: '午', diFen: '子' });
-		expect(s2.guiName).toBe(l2.guiName); // 丁两派相同
+		const s2 = buildJinKouData(mockLiuReng(ding), opt('shiwu'));
+		expect(buildJinKouData(mockLiuReng(ding), opt('liuren')).guiName).toBe(s2.guiName); // 丁三档相同
+		expect(buildJinKouData(mockLiuReng(ding), opt('gejue')).guiName).toBe(s2.guiName);
 	});
 
 	it('A3 起贵神盘：地盘/天盘均产出合法贵神，schools.guiPan 反映选项', ()=>{
@@ -521,7 +527,7 @@ describe('JinKouCalc 全选项笛卡尔压测 (QA)', ()=>{
 	const ZI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 	const SCHOOLS = {
 		schoolYueJiang: ['zhongqi', 'jiaojie'],
-		schoolGuiTable: ['shiwu', 'liuren'],
+		schoolGuiTable: ['shiwu', 'liuren', 'gejue'],
 		schoolGuiPan: ['di', 'tian'],
 		panShi: ['yang', 'yin'],
 	};
@@ -562,7 +568,7 @@ describe('JinKouCalc 全选项笛卡尔压测 (QA)', ()=>{
 		expect(data.shenshaDocRows.length).toBe(4);
 		// schools 选项回写
 		expect(['zhongqi', 'jiaojie']).toContain(data.schools.yueJiang);
-		expect(['shiwu', 'liuren']).toContain(data.schools.guiTable);
+		expect(['shiwu', 'liuren', 'gejue']).toContain(data.schools.guiTable);
 		expect(['di', 'tian']).toContain(data.schools.guiPan);
 	}
 
@@ -587,8 +593,8 @@ describe('JinKouCalc 全选项笛卡尔压测 (QA)', ()=>{
 				});
 			});
 		});
-		// 2 日 × 2 × 2 × 2 × 2 流派 × 12 地分 × 4 占时 = 1536 组合
-		expect(count).toBe(2 * 2 * 2 * 2 * 2 * 12 * 4);
+		// 2 日 × 2 × 3(贵人表) × 2 × 2 流派 × 12 地分 × 4 占时 = 2304 组合
+		expect(count).toBe(2 * 2 * 3 * 2 * 2 * 12 * 4);
 	});
 
 	it('边界:空 options / 缺 nongli / 非法地分 不抛', ()=>{

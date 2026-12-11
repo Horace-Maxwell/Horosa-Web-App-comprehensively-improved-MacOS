@@ -37,6 +37,7 @@ public class NongliController {
 		boolean after23NewDay = (boolean) params.get("after23NewDay");
 		boolean lateZiHourUseNextDay = (boolean) params.get("lateZiHourUseNextDay");
 
+		params.put("_calRev", NongliHelper.CALENDAR_CACHE_REV);   // 历法口径代次:只进缓存键,不参与计算(此前没有:开了结果缓存的部署,口径改了在缓存过期前仍回旧结果)
 		Object obj = CacheHelper.get("/nongli/time", params, (args)->{
 			OnlyFourColumns bz = new OnlyFourColumns(ad, dtstr, zone, lon, lat, after23NewDay, BaZiGender.Male, timeAlg, false, lateZiHourUseNextDay);
 			Map<String, Object> map = bz.getNongli();

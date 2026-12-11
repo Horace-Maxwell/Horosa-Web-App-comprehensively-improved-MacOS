@@ -12,6 +12,7 @@ import boundless.exception.ErrorCodeException;
 import boundless.spring.help.interceptor.TransData;
 import boundless.utility.ConvertUtility;
 import spacex.astrostudy.helper.CacheHelper;
+import spacex.astrostudy.helper.NongliHelper;
 import spacex.astrostudy.model.NongLi;
 import spacex.astrostudycn.helper.CalendarHelper;
 
@@ -31,6 +32,7 @@ public class CalendarController {
 		String lon = TransData.getValueAsString("lon");
 		int ad = ConvertUtility.getValueAsInt(params.get("ad"), 1);
 		
+		params.put("_calRev", NongliHelper.CALENDAR_CACHE_REV);   // 历法口径代次:只进缓存键,不参与计算(逐日带当日交气 / 合朔时刻)
 		Object obj = CacheHelper.get("/calendar/month", params, (args)->{
 			Map<String, Object> map = CalendarHelper.getMonthDays(date, zone, ad, lon, lat);
 			return map;

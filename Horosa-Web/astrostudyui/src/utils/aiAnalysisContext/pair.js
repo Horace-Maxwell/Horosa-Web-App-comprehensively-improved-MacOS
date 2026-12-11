@@ -21,7 +21,7 @@ const PAIR_CHINESE_CACHE = new Map();
 export const PAIR_BAZI_UNAVAILABLE_NOTE = '[说明] 两人中有人的出生年份超出本地八字历法的可靠范围,八字合婚对照这次没能排出;两人各自的八字段照常(由计算服务排出)。';
 const PAIR_CHINESE_CACHE_MAX = 8;
 // 与单盘紫微挂载(buildZiweiSnapshotForParams)同一套排盘开关键:记录里显式存的盖在当前全局之上(带标记的盘缺键已补成出厂默认)
-const PAIR_ZIWEI_ENGINE_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
+const PAIR_ZIWEI_ENGINE_KEYS = ['daxianSpan', 'tianmaBasis', 'starSet', 'sanPan', 'sanPanLifeMaster', 'shangShi', 'leapMonth', 'lateZi', 'yearBoundary', 'huoling', 'kongNaming',
 	'brightnessSource', 'lifeMasterBy', 'liuYueBasis', 'liunianSihuaGan', 'changshengStart', 'changshengDirection', 'kuiYue', 'kongwangStyle', 'flowLuanXi', 'flowHuoLing', 'flowShenshaOnChart', 'childLimit', 'zhongxian', 'huoPan', 'qishuWei', 'borrowPalace', 'taiSuiRuGua', 'taiSuiRelatives', 'xiaoxianMode'];
 // 合盘里一方的记录按本次挂载设置(会话 / 齿轮覆盖)构造:与单盘段同一条路 —— 相对该盘现状剪成真覆盖后 merge 进记录。
 // 没覆盖 = 原记录(结果与此前逐字节相同)。
@@ -51,6 +51,7 @@ function chartZiweiBirthOf(record, { mountSchool = false } = {}){
 	if(p.sihuaSchool || p.sihuaCustomTable){ out.sihua = { school: p.sihuaSchool || '', customTable: p.sihuaCustomTable, ...(mountSchool ? { source: 'mount' } : {}) }; }
 	// 三盘(天 / 地 / 人):与单盘挂载同 —— 本地排出天盘后按所选转地盘 / 人盘(命宫 / 夫妻宫主星与四化入宫的宫名随之)
 	if(eff.sanPan && eff.sanPan !== 'tian'){ out.sanPan = eff.sanPan; }
+	if(eff.sanPanLifeMaster === 'follow'){ out.sanPanLifeMaster = 'follow'; }   // 三盘命主(只在地盘 / 人盘起作用)
 	return out;
 }
 // pairOpts.optionsA / optionsB:两人各自的本次挂载设置(按技法键,与单盘段同一份);缺省 = 只按记录
