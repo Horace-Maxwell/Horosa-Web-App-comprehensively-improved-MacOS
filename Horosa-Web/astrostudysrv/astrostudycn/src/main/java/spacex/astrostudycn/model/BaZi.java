@@ -159,6 +159,29 @@ public class BaZi {
 		this.nongli = map;
 	}
 
+	/**
+	 * 节气按纬度调整时,农历里的「所在节气 / 节后天数 / 人元司令 / 节气年 / 月柱」也按挪过的节气取(与年柱、月柱同一套节气;
+	 * 此前只挪了排柱用的节气表,这一行仍按原节气写,远古盘会出现月柱己丑、农历却写「立春后第 12 天」)。
+	 * 节气整体推后 shift 天 = 拿「交节比较时刻 − shift」去比原节气:取那一刻的节气字段,交节时刻再加回 shift。不调整时不动。
+	 */
+	private void alignNongliJieqiWithShift() {
+		double shift = this.jieqiShiftDays();
+		if(shift == 0) {
+			return;
+		}
+		String ref = JdnHelper.getDateFromJdn(this.jieRefJdn() - shift, this.zone);
+		NongLi s = NongliHelper.getNongLi(ref.startsWith("-") ? -1 : 1, ref, this.zone, this.lon, this.after23NewDay, true, this.lateZiHourUseNextDay);
+		Map<String, Object> m = s.toMap();
+		for(String k : new String[] {"yearJieqi", "monthGanZi", "jieqiYearNaying", "jieqiYearNayingElement", "jieqi", "chef", "jiedelta", "jieord"}) {
+			this.nongli.put(k, m.get(k));
+		}
+		double jdn = ConvertUtility.getValueAsDouble(m.get("jieqiJdn"), 0);
+		if(jdn != 0) {
+			this.nongli.put("jieqiJdn", jdn + shift);
+			this.nongli.put("jieqiTime", JdnHelper.getDateFromJdn(jdn + shift, this.zone));
+		}
+	}
+
 	// 按纬度调整节气的天数(北半球 (纬度 - 35) × 2,南半球 (纬度 + 35) × 2;回归线以内、极圈以外不调)
 	private double jieqiShiftDays() {
 		if(!this.adjustJieqi) {
@@ -253,6 +276,7 @@ public class BaZi {
 		this.birthParts = DateTimeUtility.getDateTimeParts(this.birth);
 		this.birthAfter23 = DateTimeUtility.isAfter23Hour(this.birth);
 		this.alignNongliWithTimeAlg(realSunBirth);
+		this.alignNongliJieqiWithShift();
 
 		// 交节比较口径:月令(定节)与交节距离(起运)拿哪个时刻去比 —— 缺省(真太阳时档)拿换算后的出生时刻(birthJdn),
 		// 绝对时刻档拿钟表时刻(oldBirthJdn;视时只定日柱、时柱)。直接时间档两者同一个。

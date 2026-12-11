@@ -200,9 +200,9 @@ function pillarShift(style, dateParts, nongli, jopt){
 	if(!dateParts || (style !== 0 && style !== 2)){
 		return 0;
 	}
-	// 年月计交界 = 按农历 / 日计积日 = 各派原常数:照原引擎,不对齐历上之柱
-	if((style === 0 && resolveTaiyiYearBound(jopt && jopt.yearBound) === 'lunar')
-		|| (style === 2 && resolveTaiyiDayConst(jopt && jopt.dayConst) === 'literal')){
+	// 年月计交界 = 按农历:照原引擎,不对齐历上之柱(日计积日 = 各派原常数的同类豁免在 accNum 日计分支,
+	// 只豁免统宗 / 金镜 / 淘金歌三家;太乙局两档同锚,仍对齐日柱)
+	if(style === 0 && resolveTaiyiYearBound(jopt && jopt.yearBound) === 'lunar'){
 		return 0;
 	}
 	const gz = buildGanZhi(nongli || {});
@@ -255,7 +255,8 @@ function getAccNum(style, tn, dateParts, nongli, jopt){
 		const diff = dayDiffUTC(dateParts, 1900, 6, 19);
 		const literal = resolveTaiyiDayConst(jopt && jopt.dayConst) === 'literal';
 		const configNum = tn === 3 ? 539280 : (literal ? ({ 0: 708011105, 1: 708010920, 2: 697857188 }[tn] || 708011105) : 708010920);
-		return configNum + diff + pillarShift(2, dateParts, nongli, jopt);
+		const literalFree = literal && tn !== 3;   // 三家原常数照字面、不对日辰
+		return configNum + diff + (literalFree ? 0 : pillarShift(2, dateParts, nongli, jopt));
 	}
 	if(style === 3){
 		const diff = dayDiffUTC(dateParts, 1900, 12, 21);

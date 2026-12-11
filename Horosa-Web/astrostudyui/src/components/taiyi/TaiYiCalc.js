@@ -310,6 +310,19 @@ export async function fetchTaiyiPan(fields, nongli, options){
 	return normalized;
 }
 
+// 年月计交界 / 日计积日:选了非缺省档才写(缺省档快照逐字不变)。独立太乙页与三式合一页共用这一处
+export function taiyiCalibreLines(pan){
+	const o = (pan && pan.options) || {};
+	const out = [];
+	if(o.yearBound === 'lunar' && o.jiStyle !== 5){
+		out.push(`年月计交界：${o.yearBoundLabel}（年计积年、月计积月与五福、游神、阳九、百六、太岁禽星同用农历年）`);
+	}
+	if(o.dayConst === 'literal' && o.jiStyle === 2){
+		out.push(`日计积日：${o.dayConstLabel}（统宗、金镜、淘金歌照原常数推，不对日辰；太乙局仍以书中实例为锚）`);
+	}
+	return out;
+}
+
 export function buildTaiyiSnapshotText(pan){
 	if(!pan){
 		return '';
@@ -335,13 +348,7 @@ export function buildTaiyiSnapshotText(pan){
 	}
 	lines.push(`时间基准：${pan.options ? pan.options.timeBasisLabel : ''}`);
 	lines.push(`换日：${pan.options ? pan.options.daySwitchLabel : ''}`);
-	// 年月计交界 / 日计积日:选了非缺省档才写(缺省档快照逐字不变)
-	if(pan.options && pan.options.yearBound === 'lunar' && pan.options.jiStyle !== 5){
-		lines.push(`年月计交界：${pan.options.yearBoundLabel}（年计积年、月计积月与五福、游神、阳九、百六、太岁禽星同用农历年）`);
-	}
-	if(pan.options && pan.options.dayConst === 'literal' && pan.options.jiStyle === 2){
-		lines.push(`日计积日：${pan.options.dayConstLabel}（统宗、金镜、淘金歌照原常数推，不对日辰；太乙局仍以书中实例为锚）`);
-	}
+	lines.push(...taiyiCalibreLines(pan));
 	if(pan.reignYear){
 		lines.push(`历史年号：${pan.reignYear}`);
 	}

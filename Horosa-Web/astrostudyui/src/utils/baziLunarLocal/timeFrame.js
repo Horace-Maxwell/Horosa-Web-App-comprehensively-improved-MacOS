@@ -129,6 +129,7 @@ const ABS_TIME_LUNAR_GETTERS = [
 	'getMonthInGanZhiExact', 'getMonthGanExact', 'getMonthZhiExact', 'getMonthGanIndexExact', 'getMonthZhiIndexExact', 'getMonthXunExact', 'getMonthXunKongExact',
 	'getJieQiTable',
 	'getYearInGanZhiByLiChun', 'getYearGanByLiChun', 'getYearZhiByLiChun', 'getYearGanIndexByLiChun', 'getYearZhiIndexByLiChun', 'getYearShengXiaoByLiChun',
+	'getYearShengXiaoExact',
 ];
 const ABS_TIME_JIEQI_GETTERS = ['getPrevJie', 'getNextJie', 'getPrevJieQi', 'getNextJieQi', 'getPrevQi', 'getNextQi'];
 // 南纬判定:纬度串带 s(33s52)/ 负的十进制纬度;缺纬度串时看数值 gpsLat。
@@ -249,7 +250,7 @@ export function resolveJieqiFrame(params){
 // 「节气按纬度调整」(八字左栏「节气」,记录字段 adjustJieqi = 1 才生效)平移的天数,与计算服务 BaZi.jieqiShiftDays 同式:
 //   北纬 (纬度 − 35) × 2 天、南纬 (纬度 + 35) × 2 天(北纬 40° → 节气整体推后 10 天;北纬 30° → 提前 10 天;
 //   南纬 40° → 提前 10 天);纬度在南北回归线(±23.5°)以内或极圈(±66.5°)以外不调。正数 = 节气推后。
-//   以北纬 35° 为不动点(约当黄河中游,节气名目所出之地)。缺纬度 = 不调。
+//   以北纬 35° 为不动点(与早先版本计算服务的实现同式;未查到古书出处)。缺纬度 = 不调。
 export function latitudeJieqiShiftDays(params){
 	if(!params || Number(params.adjustJieqi) !== 1){ return 0; }
 	let lat = parseGeoDegrees(params.lat, 90);

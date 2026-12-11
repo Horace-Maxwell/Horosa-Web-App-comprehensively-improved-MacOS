@@ -92,7 +92,8 @@ class JyotishEngine(AyurdayaMixin, NadiVargaMixin, FactorsMixin, DashasMixin, Pa
         self.d1_moon = safe_get(self.d1_chart, const.MOON)
         # 右栏取盘(分盘视图下才有区别;D1 视图三档逐字节相同):
         #   'display'(缺省)= 右栏各项跟着所显示的分盘算;
-        #   'time_d1' = 出生时刻类量(昼夜、月相 Paksha、六力时间类子项、Panchaka 上升)取本命 D1,其余跟显示盘;
+        #   'time_d1' = 出生时刻类量(月相 Paksha、年月主、至点赤纬、Panchaka 上升)取本命 D1,其余跟显示盘;
+        #   (昼夜 / 三分时 / 时主 / 补充上升 Karakamsa 三档都恒按出生时刻与 D1,不受此开关影响)
         #   'd1' = 再加 KP / Jaimini 卡拉卡 / 星战 / 补救 / 敌友临时关系 / 燃烧也取本命 D1。
         _pb = str(panel_basis or 'display')
         self.panel_basis = _pb if _pb in ('display', 'time_d1', 'd1') else 'display'

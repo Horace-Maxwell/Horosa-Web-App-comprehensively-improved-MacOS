@@ -271,8 +271,9 @@ class Taiyi:
         key = f'pillar_shift_{ji_style}'
         if key in self.cache:
             return self.cache[key]
-        if (ji_style == 0 and self.year_bound == "lunar") or (ji_style == 2 and self.day_const == "literal"):
-            # 年月计交界 = 农历年 / 日计积日 = 各派原常数:照原引擎,不对齐历上之柱
+        if ji_style == 0 and self.year_bound == "lunar":
+            # 年月计交界 = 农历年:照原引擎,不对齐历上之柱(日计积日 = 各派原常数的同类豁免在 accnum 日计分支,
+            # 只豁免统宗 / 金镜 / 淘金歌三家;太乙局两档同锚,仍对齐日柱)
             self.cache[key] = 0
             return 0
         shift = 0
@@ -383,7 +384,8 @@ class Taiyi:
                 config_num = {0: 708011105, 1: 708010920, 2: 697857188, 3: 539280}.get(taiyi_acumyear, 708011105)
             else:
                 config_num = {0: 708010920, 1: 708010920, 2: 708010920, 3: 539280}.get(taiyi_acumyear, 708010920)
-            result = config_num + diff_val + self._pillar_shift(2)
+            literal_free = self.day_const == "literal" and taiyi_acumyear != 3   # 三家原常数照字面、不对日辰
+            result = config_num + diff_val + (0 if literal_free else self._pillar_shift(2))
             if result <= 0:
                 # 太乙局的积日以书中例(天启三年十一月初八 积日 438301)为锚,第 1 日是公元 423 年 12 月 19 日(儒略历,
                 # 当年冬至前后);更早的日子书里没有积日 —— 此前负数积日照取余数排出一盘(无依据的倒推),

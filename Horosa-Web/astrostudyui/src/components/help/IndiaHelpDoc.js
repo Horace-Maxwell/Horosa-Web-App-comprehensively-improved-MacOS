@@ -128,7 +128,7 @@ export const HELP_BOOK = {
 								{kv('跟显示盘（默认）', '右栏各项都跟着所显示的分盘算:KP、Jaimini 卡拉卡、星曜战、补救、敌友的临时关系、燃烧、六力里的月相 / 年月主 / 至点、Panchaka 的上升都取这张分盘')}
 								{kv('出生时刻量取本命 D1', '月相 Paksha、年月主、至点赤纬、Panchaka 上升这类「读日月 / 上升的出生时刻量」取本命 D1,其余仍跟显示盘')}
 								{kv('全取本命 D1', '在上一档之外,KP、卡拉卡、星曜战、补救、敌友临时关系、燃烧也取本命 D1(出生真经度);KP 宫头用出生时刻真 Placidus 宫头')}
-								{kv('三档都不变的', '昼夜 / 三分时 / 时主 / 距午夜只看出生时刻与地点,三档相同;大运、过运、Sudarśana、Panchanga、Vargottama、七分盘尊贵与 Viṃśopaka 的友谊、Sayanadi 恒按 D1')}
+								{kv('三档都不变的', '昼夜 / 三分时 / 时主 / 距午夜只看出生时刻与地点,三档相同;大运、过运、Sudarśana、Panchanga、Vargottama、七分盘尊贵与 Viṃśopaka 的友谊、Sayanadi、补充上升里的 Karakamsa 恒按 D1')}
 								{kv('KP 宫头', '跟显示盘时,分盘视图的 KP 宫头用这张分盘自己的十二宫头(与盘上星曜同一框架);看 D1 或选「全取本命」时用出生时刻真 Placidus 宫头')}</div>
 
 							<div style={card}><div style={ct}>完整度数（纯显示）</div>

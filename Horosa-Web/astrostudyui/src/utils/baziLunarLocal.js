@@ -1094,7 +1094,10 @@ function buildNongli(lunar, solar, apparentSolar, ziweiLunar, jieqiLunar, jieqiS
 		// ziweiMonthDays=生辰农历月总天数(split_days 真半点);ziweiPassedNextJie=闰月内是否已过「节」(solar_term 档)。
 		...ziweiLeapMonthFields(zwLunar),
 		// 生肖两口径(立春=与年柱一致默认 / 正月初一=民俗);纯展示,年柱永按立春不变。
-		shengXiaoLichun: jq.getYearShengXiaoByLiChun ? jq.getYearShengXiaoByLiChun() : (lunar.getYearShengXiao ? lunar.getYearShengXiao() : ''),
+		// 立春口径按交节时刻取(与年柱同在交节比较坐标里比到时分):只按日期取的 ByLiChun 在立春当天交节之前也算新年,
+		// 会出现年柱癸卯、生肖却是龙
+		shengXiaoLichun: jq.getYearShengXiaoExact ? jq.getYearShengXiaoExact()
+			: (jq.getYearShengXiaoByLiChun ? jq.getYearShengXiaoByLiChun() : (lunar.getYearShengXiao ? lunar.getYearShengXiao() : '')),
 		shengXiaoLunar: lunar.getYearShengXiao ? lunar.getYearShengXiao() : '',
 		birth: apparentSolar.toYmdHms(),
 		jieqi: prev && prev.getName ? prev.getName() : '',

@@ -3,7 +3,7 @@
 // 积数逐值对拍计算服务在 taiyiJishuParity(两档非缺省都在内)。
 import moment from 'moment';
 import { postKentang } from '../../../services/kentangPost';
-import { fetchTaiyiPan, calcTaiyi, YEAR_BOUND_OPTIONS, DAY_CONST_OPTIONS } from '../TaiYiCalc';
+import { fetchTaiyiPan, calcTaiyi, YEAR_BOUND_OPTIONS, DAY_CONST_OPTIONS, taiyiCalibreLines } from '../TaiYiCalc';
 import { calcTaiyiPanFromKintaiyi } from '../core/TaiYiCore';
 import { buildLocalNongliLite } from '../../../utils/baziLunarLocal';
 import { liteToTaiyiNongli } from '../../../divination/zeri/taiyiZeriScanEngine';
@@ -133,5 +133,16 @@ describe('三式合一太乙区', ()=>{
 		const t = await payloadOf({ taiyiStyle: 3, taiyiYearBound: 'lunar', taiyiDayConst: 'literal' });
 		expect(t.yearBound).toBe('lunar');
 		expect(t).not.toHaveProperty('dayConst');
+	});
+});
+
+describe('快照口径行(独立太乙页与三式合一页共用 taiyiCalibreLines)', ()=>{
+	const pan = (o)=>({ options: { jiStyle: 2, yearBoundLabel: '按农历', dayConstLabel: '各派原常数', ...o } });
+	test('缺省档不写;非缺省档且对该盘式起作用才写', ()=>{
+		expect(taiyiCalibreLines(pan({ yearBound: 'pillar', dayConst: 'sync' }))).toEqual([]);
+		expect(taiyiCalibreLines(pan({ yearBound: 'lunar', dayConst: 'literal' }))).toHaveLength(2);
+		expect(taiyiCalibreLines(pan({ jiStyle: 3, yearBound: 'lunar', dayConst: 'literal' }))).toHaveLength(1);   // 时计:日计积日不写
+		expect(taiyiCalibreLines(pan({ jiStyle: 5, yearBound: 'lunar', dayConst: 'sync' }))).toEqual([]);           // 命法:年月计交界不写
+		expect(taiyiCalibreLines(null)).toEqual([]);
 	});
 });

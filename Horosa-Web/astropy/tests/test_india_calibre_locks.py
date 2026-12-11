@@ -261,6 +261,9 @@ def _time_only_fields(j):
         'gochara': (j.get('gochara') or {}).get('fromMoon'),
         'dashaLink': (j.get('gochara') or {}).get('dashaLink'),
         'vimshottari': (j.get('dasha') or {}).get('vimshottari'),
+        # 补充上升里的 Karakamsa / Swamsa 恒按 D1(AK 按 D1 真度数排,不借右栏 Jaimini 面板)
+        'karakamsa': (j['supplementaryLagnas'] or {}).get('karakamsa'),
+        'swamsa': (j['supplementaryLagnas'] or {}).get('swamsa'),
     }
 
 

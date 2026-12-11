@@ -198,6 +198,24 @@ def test_day_const_literal_restores_school_constants():
     assert a.accnum(3, 0) == b.accnum(3, 0) and a.accnum(0, 0) == b.accnum(0, 0)
 
 
+def test_day_const_literal_keeps_taiyiju_on_day_pillar_after_23():
+    # 太乙局两档同锚 —— 「23 点算第二天」时 23:00–24:00 日柱已进位,太乙局仍须随日柱进一日(两档同局);
+    # 另三家照字面不对日辰(金镜此刻比同步档少一日)
+    import kintaiyi.jieqi as J
+    prev = dict(J._TLS.__dict__)   # 线程局部开关:测完原样还回,不污染同线程后面的用例
+    J.set_after23_new_day(1)
+    J.set_hour_gan_use_next_day(1)
+    try:
+        a = Taiyi(2026, 5, 20, 23, 30, day_const="literal")
+        b = Taiyi(2026, 5, 20, 23, 30)
+        assert a.accnum(2, 3) == b.accnum(2, 3)
+        assert a.kook(2, 3)["文"] == b.kook(2, 3)["文"]
+        assert b.accnum(2, 1) - a.accnum(2, 1) == 1
+    finally:
+        J._TLS.__dict__.clear()
+        J._TLS.__dict__.update(prev)
+
+
 def parity_rows():
     rows = []
     for (y, m, d, h, mi) in boundary_dates():   # 含 1900 年以前、闰月、23 点

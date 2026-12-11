@@ -127,6 +127,31 @@ describe('冻结基线锚 2026-01-01(正反双判,判别纪律)', ()=>{
 	});
 });
 
+describe('值宿吉凶两套(三档 = 卡片着色同表 / 两分法 = 早先方案原义)', ()=>{
+	it('🔴 连续 28 天:三档值跟 day.xiu.luck、两分法值跟 day.xiu.luckTwoGrade;三档三态与平宿都可选中', ()=>{
+		const seen = new Set();
+		for(let i = 0; i < 28; i += 1){
+			const dt = new Date(Date.UTC(2026, 0, 1 + i));
+			const day = buildHuangliDay(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+			const x = day.xiu;
+			['吉', '平', '凶'].forEach((g)=>{
+				expect(ev('zhixiu', { values: [], luck: `三档${g}` }, day).pass).toBe(x.luck === g);
+			});
+			['吉', '凶'].forEach((g)=>{
+				expect(ev('zhixiu', { values: [], luck: g }, day).pass).toBe(x.luckTwoGrade === g);
+			});
+			seen.add(x.luck);
+		}
+		expect([...seen].sort()).toEqual(['凶', '吉', '平'].sort());
+	});
+	it('选项文字与摘要:两分法 / 三档写明', ()=>{
+		const f = HUANGLI_CONDITION_TYPES.zhixiu.fields.find((x)=> x.key === 'luck');
+		expect(f.options.map((o)=> o.value)).toEqual(['', '三档吉', '三档平', '三档凶', '吉', '凶']);
+		expect(HUANGLI_CONDITION_TYPES.zhixiu.summary({ values: [], luck: '凶' })).toBe('宿:任意·凶宿(两分法)');
+		expect(HUANGLI_CONDITION_TYPES.zhixiu.summary({ values: [], luck: '三档平' })).toBe('宿:任意·平宿(三档)');
+	});
+});
+
 describe('扫描引擎(区间覆盖≡逐日真值恒等,Stress 范式)', ()=>{
 	const TREE = { type: 'all', conditions: [leaf('tianshen_dao', { dao: '黄道', values: [] })] };
 

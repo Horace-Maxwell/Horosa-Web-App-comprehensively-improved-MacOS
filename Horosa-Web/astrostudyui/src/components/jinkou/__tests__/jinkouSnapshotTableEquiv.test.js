@@ -166,3 +166,17 @@ describe('金口诀 六段表化等价', ()=>{
 		expect(heads(txt)).toEqual(heads(BASELINE));
 	});
 });
+
+describe('「贵人体系」一行写所选贵人昼夜表(六壬古法 / 贵人歌时贵神按所选表起)', ()=>{
+	const lr = mockLiuReng({ nongli: { dayGanZi: '甲辰', time: '申时', monthGanZi: '丙申', jieqi: '立秋' } });
+	const params = { date: '2026-08-10', time: '15:30:00', zone: '+08:00', lon: '120e00', lat: '30n00' };
+	const line = (gt)=>{
+		const jk = buildJinKouData(lr, { diFen: '午', guirengType: 0, schoolGuiTable: gt });
+		return buildJinKouSnapshotText(params, lr, null, jk, '土', 0, 1).split('\n').find((l)=> l.indexOf('贵人体系：') === 0);
+	};
+	test.each([
+		['shiwu', '贵人体系：六壬法贵人'],
+		['liuren', '贵人体系：六壬古法贵人表（与大六壬「遁甲法贵人」同表）'],
+		['gejue', '贵人体系：贵人歌读法（前支为昼）'],
+	])('%s', (gt, want)=>{ expect(line(gt)).toBe(want); });
+});

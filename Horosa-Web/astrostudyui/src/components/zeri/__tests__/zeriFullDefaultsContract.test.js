@@ -141,7 +141,7 @@ describe('无工作台参数的宿主', ()=>{
 	});
 });
 
-describe('旧方案(一个页面口径键都没带):页面键回出厂值', ()=>{
+describe('旧方案缺页面口径键(一个都没带 / 只带了一部分):缺的页面键回出厂值', ()=>{
 	const CASES = [
 		['六壬择日', '../LiurengZeriMain', 'liurengHook', 'applyCastFields', ()=>{ const { pickKeys, LIURENG_PAGE_SCAN_KEYS } = require('../../../divination/zeri/zeriPageCalibre'); return pickKeys(require('../../lrzhan/main/castLayout').LIURENG_PAGE_SETTINGS.defaults(), LIURENG_PAGE_SCAN_KEYS); }, { fenZhouYe: 'maoyou' }],
 		['太乙择日', '../TaiyiZeriMain', 'taiyiHook', 'applyOptions', ()=>{ const { pickKeys, TAIYI_PAGE_SCAN_KEYS } = require('../../../divination/zeri/zeriPageCalibre'); return pickKeys(require('../../taiyi/TaiYiMain').TAIYI_PAGE_SETTINGS.defaults(), TAIYI_PAGE_SCAN_KEYS); }, { school: { a: 1 } }],
@@ -155,10 +155,10 @@ describe('旧方案(一个页面口径键都没带):页面键回出厂值', ()=>
 		host.onWorkbenchOptionsChange({ guirengType: 2 }, { source: 'scheme' });
 		expect(calls).toEqual([factory()]);
 		expect(Object.keys(factory()).length).toBeGreaterThan(0);
-		// 带页面键的新方案:照方案;工作台单改一个参数(不是载入方案):不碰页面键
+		// 带页面键的方案:照方案,方案里缺的页面键逐键回出厂值(与八字择日同一规则);工作台单改一个参数(不是载入方案):不碰页面键
 		calls.length = 0;
 		host.onWorkbenchOptionsChange({ guirengType: 2, ...savedPage }, { source: 'scheme' });
-		expect(calls).toEqual([savedPage]);
+		expect(calls).toEqual([{ ...factory(), ...savedPage }]);
 		calls.length = 0;
 		host.onWorkbenchOptionsChange({ guirengType: 1 });
 		expect(calls).toEqual([]);

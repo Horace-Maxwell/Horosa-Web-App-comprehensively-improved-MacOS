@@ -136,6 +136,26 @@ public class BaZiLichunWindowTest {
 		}
 	}
 
+	@Test
+	public void adjustJieqiNongliFollowsShiftedJie() {
+		// 节气按纬度调整:农历的节气年 / 月柱跟年柱、月柱同一套挪过的节气(公元前由计算服务排的盘也一样)
+		String[][] cases = {
+			{"-500-02-20 12:00:00", "126e38", "45n45"}, {"2026-02-10 12:00:00", "126e38", "45n45"},
+			{"2026-08-15 12:00:00", "10e00", "60n00"}, {"2026-03-01 12:00:00", "50w00", "40s00"},
+		};
+		for (String[] c : cases) {
+			BaZiDirect bz = new BaZiDirect(c[0].startsWith("-") ? -1 : 1, c[0], ZONE, c[1], c[2], TimeZiAlg.DirectTime, false, "年日", true, true, true, true);
+			bz.calculate(PhaseType.HuoTu);
+			Assert.assertEquals(c[0] + " 月柱", bz.getFourColums().month.ganzi, bz.getNongli().get("monthGanZi"));
+			Assert.assertEquals(c[0] + " 年柱", bz.getFourColums().year.ganzi, bz.getNongli().get("yearJieqi"));
+		}
+		// 自证:公元前 500 年这例平移后月柱与不平移时不同(否则上面是平凡的)
+		BaZiDirect plain = new BaZiDirect(-1, "-500-02-20 12:00:00", ZONE, "126e38", "45n45", TimeZiAlg.DirectTime, false, "年日", true, true, false, true);
+		plain.calculate(PhaseType.HuoTu);
+		BaZiDirect shifted = adjusted("-500-02-20 12:00:00", ZONE, "126e38", "45n45");
+		Assert.assertNotEquals(plain.getFourColums().month.ganzi, shifted.getFourColums().month.ganzi);
+	}
+
 	private static BaZiDirect adjusted(String birth, String zone, String lon, String lat) {
 		BaZiDirect bz = new BaZiDirect(1, birth, zone, lon, lat, TimeZiAlg.DirectTime, false, "年日", true, true, true, true);
 		bz.calculate(PhaseType.HuoTu);

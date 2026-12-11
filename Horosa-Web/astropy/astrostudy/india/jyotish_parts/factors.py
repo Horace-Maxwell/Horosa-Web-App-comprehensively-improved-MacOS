@@ -383,8 +383,9 @@ class FactorsMixin:
     def supplementary_lagnas(self):
         """补充上升族(月上升 / 烹煮上升 / Karakamsa / Swamsa / 行星参照点)。恒以 D1 盘算。
 
-        Karakamsa = Atmakaraka(AK) 的 navamsa(D9)星座；AK 取 jaimini() charaKarakas 中
-        karaka=='Atmakaraka'(label 'AK')那条的行星。D9 复用 varga_position(lon, 9)，不另算。
+        Karakamsa = Atmakaraka(AK) 的 navamsa(D9)星座；AK 按 D1 真度数排卡拉卡取出
+        (与右栏 Jaimini 面板随「右栏取盘」换盘无关——那边分盘视图下排的是分盘伪度数,
+        拿来配 D1 经度求 D9 会两张盘混用)。D9 复用 varga_position(lon, 9)，不另算。
         失败 → {'available': False}。"""
         try:
             from astrostudy.india.supplementary_lagna import compute_supplementary_lagnas
@@ -401,12 +402,18 @@ class FactorsMixin:
             lagna_lord_obj = safe_get(self.d1_chart, lagna_lord_id) if lagna_lord_id else None
             lagna_lord_sign = getattr(lagna_lord_obj, 'sign', None)
 
-            # AK → 其 D1 黄经 → D9 星座(Karakamsa)。
+            # AK(按 D1 真度数排)→ 其 D1 黄经 → D9 星座(Karakamsa)。
+            from astrostudy.india.primitives import chara_karakas, KARAKA_PLANETS
             ak_navamsa_sign = None
-            karakas = (self.jaimini() or {}).get('charaKarakas') or []
+            d1_lons = {}
+            for obj_id in KARAKA_PLANETS:
+                obj = safe_get(self.d1_chart, obj_id)
+                if obj:
+                    d1_lons[obj_id] = obj.lon
+            karakas = chara_karakas(d1_lons, scheme=self.karaka_scheme)
             ak_row = next(
                 (k for k in karakas
-                 if k.get('karaka') == 'Atmakaraka' or k.get('karakaLabel') == 'AK'),
+                 if k.get('full') == 'Atmakaraka' or k.get('label') == 'AK'),
                 None)
             if ak_row is not None:
                 ak_obj = safe_get(self.d1_chart, ak_row.get('planet'))

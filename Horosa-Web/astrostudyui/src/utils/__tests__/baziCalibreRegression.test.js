@@ -136,6 +136,10 @@ describe('交节比较两档:按真太阳时(缺省)/ 按绝对时刻', ()=>{
 		expect(gz(clk.fourColumns.time)).toBe('辛酉');
 		// 写明值也是缺省档
 		expect(gz(buildLocalBaziResult({ ...U, timeAlg: 0, jieqiFrame: 'apparent' }).bazi.fourColumns.month)).toBe('乙丑');
+		// 「生肖(立春)」与年柱同口径(立春当天按交节时刻比,不是按日期)
+		expect(sun.nongli.shengXiaoLichun).toBe('兔');
+		expect(clk.nongli.shengXiaoLichun).toBe('龙');
+		expect(buildLocalBaziResult({ ...U, timeAlg: 0, jieqiFrame: 'absolute' }).bazi.nongli.shengXiaoLichun).toBe('龙');
 	});
 	test('按绝对时刻:真太阳时与直接时间的年柱、月柱、起运一致,只有时柱随换算变', ()=>{
 		const sun = buildLocalBaziResult({ ...U, timeAlg: 0, jieqiFrame: 'absolute' }).bazi;

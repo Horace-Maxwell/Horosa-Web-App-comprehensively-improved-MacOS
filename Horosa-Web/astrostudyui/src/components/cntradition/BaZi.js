@@ -223,7 +223,7 @@ function buildBaziSnapshotText(params, result){
 		lines.push(`南半球月令：${params && params.southMonth === 'chong' ? '对冲(月支取对冲之支)' : '不对冲(月柱同北半球)'}`);
 	}
 	// 公元前等回退 Java 的域:请求体把「通行版」映射为 Java 的 xingming(同式),两个年代域同一口径
-	const _mgLabel = ({ shufa: '子平数法', fengyou: '星命式·逢卯安命逢酉安身' })[params && params.minggongMethod] || '通行版';
+	const _mgLabel = ({ shufa: '子平数法', fengyou: '星命式（逢酉安身）' })[params && params.minggongMethod] || '通行版';
 	lines.push(`命宫：${gzText(four.ming)}（起法：${_mgLabel}）`);
 	lines.push(`身宫：${gzText(four.shen)}`);
 	// 十二串宫(中栏四柱板「串宫」芯片,快照曾恒缺——同段胎元/命宫/身宫都有独漏此项):

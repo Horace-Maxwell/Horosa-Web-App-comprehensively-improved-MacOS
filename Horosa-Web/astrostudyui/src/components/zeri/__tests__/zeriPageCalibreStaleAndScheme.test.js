@@ -86,6 +86,18 @@ test('太乙旧方案(流派存在工作台参数里)按同一登记表:载入 =
 	expect(h.state.options).toEqual({ tn: 1 });
 });
 
+test.each([
+	['taiyi', { school: { zhuSuan: 'c' } }, { yearBound: 'lunar' }, 'yearBound', 'pillar'],
+	['sanshi', { taiyiSchool: { zhuSuan: 'c' } }, { taiyiYearBound: 'lunar' }, 'taiyiYearBound', 'pillar'],
+	['liureng', { fenZhouYe: 'maoyou' }, { shiRuKe: true }, 'shiRuKe', false],
+])('%s 旧方案带了别的页面键、缺后加的键:载入时缺的键逐键回出厂值,不沿用内嵌页现值', async (name, schemePage, livePage, key, factory)=>{
+	const { h, page } = mkHost(name, livePage);
+	h.onWorkbenchOptionsChange({ ...h.state.options, ...schemePage }, { source: 'scheme' });
+	await flush();
+	expect(page[key]).toEqual(factory);
+	Object.keys(schemePage).forEach((k)=>{ expect(page[k]).toEqual(schemePage[k]); });
+});
+
 describe('接线', ()=>{
 	const read = (f)=>fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 	test.each([['LiurengZeriMain.js', 'LiuRengMain'], ['TaiyiZeriMain.js', 'TaiYiMain'], ['SanshiZeriMain.js', 'SanShiUnitedMain']])('%s:工作台改参走拆分、方案取扫描口径、内嵌页接通知', (f, page)=>{

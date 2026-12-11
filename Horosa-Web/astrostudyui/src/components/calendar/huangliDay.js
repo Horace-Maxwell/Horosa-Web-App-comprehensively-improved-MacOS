@@ -102,7 +102,7 @@ function computeHuangliDay(y, m, d, hour = 12) {
 
 	// 值宿吉凶 = 择日「正统古法」三档表(fengshuiData XIU_28,经 dayCourse 取出;与风水日课同一张表),
 	// 卡片着色 / 吉日榜加减分 / AI 快照三处都读这一个值。另一通行的两分法(lunar getXiuLuck,只分吉凶)
-	// 与它有一处相反(奎)、九处轻重不同,单列 luckTwoGrade,只在 AI 快照里作附注,不参与着色与评分。
+	// 与它有一处相反(奎)、九处轻重不同,单列 luckTwoGrade:AI 快照附注 + 黄历择日「值宿」条件的两分法档,不参与着色与评分。
 	const xiuJx = course.xiu.jx || 'neutral';                 // good / bad / neutral
 	const xiuLuck = xiuJx === 'good' ? '吉' : (xiuJx === 'bad' ? '凶' : '平');
 	const xiuLuckTwoGrade = safe(()=> lunar.getXiuLuck(), '');   // 两分法:吉 / 凶
@@ -148,7 +148,7 @@ function computeHuangliDay(y, m, d, hour = 12) {
 			animal: safe(()=> lunar.getAnimal(), ''),               // 禽兽
 			luck: xiuLuck,                                          // 吉 / 平 / 凶（正统古法三档）
 			jx: xiuJx,                                              // good/bad/neutral，同上一个值
-			luckTwoGrade: xiuLuckTwoGrade,                          // 两分法(吉 / 凶),仅作附注
+			luckTwoGrade: xiuLuckTwoGrade,                          // 两分法(吉 / 凶):快照附注 + 择日条件两分法档
 		},
 		// —— 彭祖百忌 ——
 		pengzu: { gan: safe(()=> lunar.getPengZuGan(), ''), zhi: safe(()=> lunar.getPengZuZhi(), '') },

@@ -371,7 +371,7 @@ export default class SanshiZeriMain extends Component{
 
 	// 工作台参数改动(含载入方案 / 历史):其中的页面口径键回写内嵌页(方案里的页面口径 = 存方案时内嵌页的值),
 	// 其余进工作台参数 —— 页面键不住在工作台参数里(住了会压住内嵌页左栏当前值)。
-	// 载入的方案一个页面键都没带(页面口径进方案之前存的):那时扫描恒按出厂页面口径 → 页面键回出厂值,不沿用内嵌页现值
+	// 载入方案时方案里缺的页面键逐键回出厂值(那时扫描按出厂页面口径),不沿用内嵌页现值
 	onWorkbenchOptionsChange(optionsIn, meta){
 		// 起局换成 / 换走「阴盘·时间起局」时连带盘式 / 寄宫 / 八神 / 暗干(与三式合一左栏同一规则)。
 		// 暗干 / 寄宫 / 八神是内嵌三式页的页面键(不在工作台 options 里):连带前后都先叠上页面当前值才判得准,
@@ -383,8 +383,10 @@ export default class SanshiZeriMain extends Component{
 		Object.keys(linked || {}).forEach((k)=>{ if(linked[k] !== nextIn[k]){ options[k] = linked[k]; } });
 		const split = splitPageKeys(options || {}, SANSHI_HOST_PAGE_KEYS);
 		const rest = split.rest;
-		const page = (meta && meta.source === 'scheme' && !Object.keys(split.page).length)
-			? pickKeys(SANSHI_PAGE_SETTINGS.defaults(), SANSHI_HOST_PAGE_KEYS) : split.page;
+		// 载入方案:方案里缺的页面键逐键回出厂值(方案存于该键出现之前 = 当时就是出厂值;与八字择日同一规则。
+		// 曾只在「一个都没带」时才整体复位 → 带了别的页面键、没带后加的键的旧方案会沿用内嵌页现值)
+		const page = (meta && meta.source === 'scheme')
+			? { ...pickKeys(SANSHI_PAGE_SETTINGS.defaults(), SANSHI_HOST_PAGE_KEYS), ...split.page } : split.page;
 		const h = this.sanshiHook;
 		if(Object.keys(page).length && h && typeof h.applyOptions === 'function'){
 			// 回写后按新口径重排内嵌盘(与左栏亲手改同效:左栏显示的口径 = 盘)

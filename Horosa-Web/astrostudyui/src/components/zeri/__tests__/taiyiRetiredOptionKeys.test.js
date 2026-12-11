@@ -36,7 +36,8 @@ test('载入旧方案 / 历史:死键既不进工作台参数,也不写进内嵌
 	h.onWorkbenchOptionsChange({ tn: 2, school: { zhuSuan: 'b' }, tenching: 1, rotation: 'ccw' }, { source: 'scheme' });
 	await flush();
 	expect(h.state.options).toEqual({ tn: 2 });
-	expect(applied).toEqual([{ school: { zhuSuan: 'b' } }]);
+	// 死键不写进内嵌页;方案里缺的页面键(年月计交界)回出厂值
+	expect(applied).toEqual([{ school: { zhuSuan: 'b' }, yearBound: 'pillar' }]);
 });
 
 describe('内嵌太乙页', ()=>{
