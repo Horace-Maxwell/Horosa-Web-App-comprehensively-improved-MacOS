@@ -80,13 +80,15 @@ describe('① HTTP 服务', ()=>{
 	let srv;
 	let rt;
 	let slowRelease;
-	const slow = { aborted: false };
+	const slow = { aborted: false, started: false };
+	// 等到条件成立(至多 5 秒):机器满载时固定的几百毫秒等不到工具开始执行 / 中止传到工具,判据本身不变
+	const until = async (cond, ms = 5000)=>{ const t0 = Date.now(); while(!cond() && Date.now() - t0 < ms){ await new Promise((r)=>setTimeout(r, 10)); } };
 	beforeAll(async ()=>{
 		rt = fakeRt({
 			'tools/call': async (params, opts)=>{
 				if(params.name === 'search_zeri'){
 					if(opts.progress){ opts.progress({ progress: 1, total: 3 }); }
-					await new Promise((resolve)=>{ slowRelease = resolve; if(opts.signal){ opts.signal.addEventListener('abort', ()=>{ slow.aborted = true; resolve(); }, { once: true }); } });
+					await new Promise((resolve)=>{ slowRelease = resolve; slow.started = true; if(opts.signal){ opts.signal.addEventListener('abort', ()=>{ slow.aborted = true; resolve(); }, { once: true }); } });
 					return { ok: true, result: { content: [{ type: 'text', text: 'slow done' }], isError: false } };
 				}
 				if(opts.progress){ opts.progress({ progress: 1, total: 2, message: '第一步' }); }
@@ -140,11 +142,13 @@ describe('① HTTP 服务', ()=>{
 		expect((await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
 	});
 	it('🔴 普通(非事件流)POST:客户端断开 = 取消在途调用;MCP 与 REST 同', async ()=>{
+		// 工具开始执行后断开连接,再等中止传到工具(断开引起的 socket 错误不算结束)
 		const hang = (path, body)=>new Promise((resolve)=>{
+			slow.started = false;
 			const req = require('http').request({ host: '127.0.0.1', port: srv.port, path, method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' } });
-			req.on('error', ()=>resolve());
+			req.on('error', ()=>{});
 			req.end(JSON.stringify(body));
-			setTimeout(()=>{ req.destroy(); setTimeout(resolve, 120); }, 150);
+			until(()=>slow.started).then(()=>{ req.destroy(); return until(()=>slow.aborted); }).then(resolve);
 		});
 		slow.aborted = false;
 		await hang('/mcp', { jsonrpc: '2.0', id: 'slow-plain', method: 'tools/call', params: { name: 'search_zeri', arguments: {} } });
@@ -155,8 +159,9 @@ describe('① HTTP 服务', ()=>{
 	});
 	it('🔴 notifications/cancelled 按请求 id 中止在途调用', async ()=>{
 		slow.aborted = false;
+		slow.started = false;
 		const p = mcp({ jsonrpc: '2.0', id: 'slow-1', method: 'tools/call', params: { name: 'search_zeri', arguments: {} } }).then((r)=>r.json());
-		await new Promise((r)=>setTimeout(r, 150));
+		await until(()=>slow.started);
 		expect((await mcp({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'slow-1' } })).status).toBe(202);
 		const out = await p;
 		expect(slow.aborted).toBe(true);

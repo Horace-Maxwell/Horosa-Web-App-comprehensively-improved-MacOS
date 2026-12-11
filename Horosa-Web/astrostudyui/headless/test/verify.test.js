@@ -398,7 +398,7 @@ const CLAIM = (extra)=>({
 	...(extra || {}),
 });
 
-describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=>{
+describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { concurrency: 6 }, ()=>{   // 各例各用自己的临时数据目录与命例文件、互不相干:同时跑(此前逐条串行,单这一组一分半)
 	it('🔴 成立的命题退 0;凭据带四层指纹;照凭据重跑复核一致;换一台「机器」(另一个数据目录)也一致', async ()=>{
 		const home = tmp();
 		writeCases(path.join(home, 'cases.csv'), 24);
@@ -530,11 +530,12 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=
 	});
 	it('🔴 --reuse 认得出「Java 没开时自动只用 Python」:戳按实际生效的记;Java 还没开照样复用,Java 开了就重跑', async ()=>{
 		const home = tmp();
+		const jp = await freePort();   // 本例自己的「Java 口」:同组用例同时跑,不能共用一个会被临时开起来的口
 		writeCases(path.join(home, 'cases.csv'), 8);
 		fs.writeFileSync(path.join(home, 'c.json'), JSON.stringify(CLAIM({ statements: [{ id: 's', kind: 'implication', if: '男', then: '乾造' }] })));
 		// 命令行不写 --python-only:Java 后端没开 → 批量自动只用 Python
 		const auto = (args)=>new Promise((resolve)=>{
-			const env = { ...process.env, HOROSA_HOME: home, HOROSA_SERVER_PORT: `${javaPort}`, HOROSA_CHART_PORT: `${fakePort}` };
+			const env = { ...process.env, HOROSA_HOME: home, HOROSA_SERVER_PORT: `${jp}`, HOROSA_CHART_PORT: `${fakePort}` };
 			delete env.HOROSA_SERVER_ROOT;
 			const c = spawn(process.execPath, [VERIFY, ...args, '--no-probe'], { env, cwd: home, stdio: ['ignore', 'pipe', 'pipe'] });
 			CHILDREN.add(c);
@@ -550,7 +551,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=
 		assert.equal(JSON.parse(r1.out).run.reused, true, 'Java 仍没开:照样自动只用 Python,复用');
 		// Java 后端开了:这次不会只用 Python,上次的起盘结果不能沿用
 		const java = http.createServer((req, res)=>{ res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"ResultCode":503}'); });
-		await new Promise((r)=>java.listen(javaPort, '127.0.0.1', r));
+		await new Promise((r)=>java.listen(jp, '127.0.0.1', r));
 		try{
 			const r2 = await auto(['c.json', '-o', 'out', '--reuse', '--json']);
 			assert.equal(JSON.parse(r2.out).run.reused, false, 'Java 开了:重跑起盘');
@@ -558,10 +559,11 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=
 	});
 	it('🔴 --reuse 反方向:上次 Java 开着跑(结果更全)、这次 Java 没开 / 写了 --python-only → 照常沿用,不删戳重跑', async ()=>{
 		const home = tmp();
+		const jp = await freePort();   // 本例自己的「Java 口」:同组用例同时跑,不能共用一个会被临时开起来的口
 		writeCases(path.join(home, 'cases.csv'), 8);
 		fs.writeFileSync(path.join(home, 'c.json'), JSON.stringify(CLAIM({ statements: [{ id: 's', kind: 'implication', if: '男', then: '乾造' }] })));
 		const auto = (args)=>new Promise((resolve)=>{
-			const env = { ...process.env, HOROSA_HOME: home, HOROSA_SERVER_PORT: `${javaPort}`, HOROSA_CHART_PORT: `${fakePort}` };
+			const env = { ...process.env, HOROSA_HOME: home, HOROSA_SERVER_PORT: `${jp}`, HOROSA_CHART_PORT: `${fakePort}` };
 			delete env.HOROSA_SERVER_ROOT;
 			const c = spawn(process.execPath, [VERIFY, ...args, '--no-probe'], { env, cwd: home, stdio: ['ignore', 'pipe', 'pipe'] });
 			CHILDREN.add(c);
@@ -571,7 +573,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=
 		});
 		const stampPath = path.join(home, 'out', 'results.stamp.json');
 		const java = http.createServer((req, res)=>{ res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"ResultCode":503}'); });
-		await new Promise((r)=>java.listen(javaPort, '127.0.0.1', r));
+		await new Promise((r)=>java.listen(jp, '127.0.0.1', r));
 		let r0;
 		try{ r0 = await auto(['c.json', '-o', 'out', '--json']); }finally{ await new Promise((r)=>java.close(r)); }
 		assert.equal(r0.code, 0, r0.err + r0.out);
@@ -666,7 +668,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', ()=
 	});
 });
 
-describe('④a 命例文件的编号列:大小写 / 空格子 / map 指定列', ()=>{
+describe('④a 命例文件的编号列:大小写 / 空格子 / map 指定列', { concurrency: 6 }, ()=>{   // 各例各用自己的临时数据目录与命例文件、互不相干:同时跑(此前逐条串行,单这一组一分半)
 	it('🔴 编号列写成「ID」且有空格子:每一例都对得回结果(没有「没有结果」的例);凭据记下起盘环境', async ()=>{
 		const home = tmp();
 		const lines = ['ID,姓名,date,time,zone,lat,lon,gender'];
@@ -708,7 +710,7 @@ describe('④a 命例文件的编号列:大小写 / 空格子 / map 指定列', 
 	});
 });
 
-describe('④b 按起课时间的命例(cases.kind = timepoint)', ()=>{
+describe('④b 按起课时间的命例(cases.kind = timepoint)', { concurrency: 6 }, ()=>{   // 各例各用自己的临时数据目录与命例文件、互不相干:同时跑(此前逐条串行,单这一组一分半)
 	it('🔴 命例是一批起课时间:起按时间起盘的技法、照常出凭据与复核;写错的 kind / 配名人库当场报', async ()=>{
 		const home = tmp();
 		const lines = ['id,time,zone,lat,lon,label'];

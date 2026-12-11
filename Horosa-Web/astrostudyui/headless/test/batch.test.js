@@ -103,10 +103,8 @@ function freePort(){
 	return new Promise((resolve)=>{ const s = net.createServer(); s.listen(0, '127.0.0.1', ()=>{ const p = s.address().port; s.close(()=>resolve(p)); }); });
 }
 let fake = null; let fakePort = 0; let javaPort = 0; let hangHits = 0;
-const seenClock = [];   // 假排盘服务收到的每个请求带没带「钉住的此刻」两个头
 before(async ()=>{
 	fake = http.createServer((req, res)=>{
-		seenClock.push({ url: req.url, now: req.headers['x-horosa-now'], offset: req.headers['x-horosa-now-offset'] });
 		if(/\/qizhengkin\//.test(req.url)){ hangHits += 1; return; }   // 一直不回:验单技法超时
 		res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"ResultCode":503}');
 	});
@@ -154,7 +152,11 @@ function writeCsv(file, n, extra){
 	fs.writeFileSync(file, `${lines.join('\n')}\n`);
 }
 
-describe('② 端到端:一行一例 · 坏行 · 续跑 · 半行 · 补技法 · 重复 id', ()=>{
+// ②–⑫ 各组用各自的临时数据目录、各自的端口(共用的只有一台回 503 的假排盘服务,读它计数的两组已改成只数自己的 / 用自己的服务):
+// 组与组同时跑,组内用例仍按书写顺序(各组显式 concurrency: 1 —— 不写会继承外层的并发;② 的几条是同一份输出上的续跑链)。
+// 此前一组接一组,整份要一分多钟。
+describe('端到端各组', { concurrency: true }, ()=>{
+describe('② 端到端:一行一例 · 坏行 · 续跑 · 半行 · 补技法 · 重复 id', { concurrency: 1 }, ()=>{
 	const home = tmp();
 	const input = path.join(home, 'cases.csv');
 	const out = path.join(home, 'out.jsonl');
@@ -246,7 +248,7 @@ describe('② 端到端:一行一例 · 坏行 · 续跑 · 半行 · 补技法 
 	});
 });
 
-describe('③ 与单例同一口径(本地就能算的技法,不要计算服务)', ()=>{
+describe('③ 与单例同一口径(本地就能算的技法,不要计算服务)', { concurrency: 1 }, ()=>{
 	it('🔴 批量每例每技法的 data == 单例 tools/call cast_technique 的 structuredContent(逐值)', async ()=>{
 		const home = tmp();
 		const input = path.join(home, 'p.csv');
@@ -277,19 +279,20 @@ describe('③ 与单例同一口径(本地就能算的技法,不要计算服务)
 	});
 });
 
-describe('④ 单技法失败 / 超时只落这一格;--python-only 下要 Java 的请求就地失败', ()=>{
+describe('④ 单技法失败 / 超时只落这一格;--python-only 下要 Java 的请求就地失败', { concurrency: 1 }, ()=>{
 	it('🔴 计算服务一直不回的技法按 --timeout 落 E_TOOL_TIMEOUT,同一例的其它技法照常、整批照常跑完', async ()=>{
 		const home = tmp();
 		const input = path.join(home, 't.csv');
 		const out = path.join(home, 't.jsonl');
 		writeCsv(input, 2);
 		const t0 = Date.now();
+		const h0 = hangHits;   // 只数本例打出的(各组同时跑)
 		const r = await runBatch([input, '-t', 'bazi,qizhengkin', '-o', out, '--timeout', '5', '-j', '1', '--no-probe', '--no-progress'], home);
 		assert.equal(r.code, 1, r.err);
 		const rows = readRows(out);
 		assert.equal(rows.length, 2);
 		rows.forEach((x)=>{ assert.equal(x.results.bazi.ok, true); assert.equal(x.results.qizhengkin.ok, false); assert.equal(x.results.qizhengkin.code, 'E_TOOL_TIMEOUT'); });
-		assert.ok(hangHits >= 2, '确实打到了那个不回的服务');
+		assert.ok(hangHits - h0 >= 2, '确实打到了那个不回的服务');
 		assert.ok(Date.now() - t0 < 60000, '超时按 --timeout 落定,不挂住整批');
 	});
 	it('🔴 --python-only:要 Java 的技法几秒内如实失败(不等连接重试);探针上明点的技法起不出来 → 退 5 并说明', async ()=>{
@@ -322,7 +325,7 @@ describe('④ 单技法失败 / 超时只落这一格;--python-only 下要 Java 
 	});
 });
 
-describe('⑤ Ctrl-C:写完在算的就停,--resume 接着跑完', ()=>{
+describe('⑤ Ctrl-C:写完在算的就停,--resume 接着跑完', { concurrency: 1 }, ()=>{
 	it('🔴 SIGINT → 退 130、汇总 interrupted;--resume 补齐,一例一行', async ()=>{
 		const home = tmp();
 		const input = path.join(home, 's.csv');
@@ -347,7 +350,7 @@ describe('⑤ Ctrl-C:写完在算的就停,--resume 接着跑完', ()=>{
 	});
 });
 
-describe('⑦ 键与 --map(纯函数):重复 id 按输入位置定键 · JSONL 某行缺 --map 的列只落这一行', ()=>{
+describe('⑦ 键与 --map(纯函数):重复 id 按输入位置定键 · JSONL 某行缺 --map 的列只落这一行', { concurrency: 1 }, ()=>{
 	const { Readable } = require('stream');
 	const csvTasks = (text, o)=>collect(B.taskStream({ offset: 0, limit: null, map: null, ...(o || {}) }, B.csvRows(fromStrings([text]))));
 	it('🔴 坏行与好行同 id:坏行占原 id,好行记「id#行号」(续跑时不会被当成同一例摘掉)', async ()=>{
@@ -375,7 +378,7 @@ describe('⑦ 键与 --map(纯函数):重复 id 按输入位置定键 · JSONL �
 	});
 });
 
-describe('⑧ 连按两次 Ctrl-C · 多套计算服务中途挂一套', ()=>{
+describe('⑧ 连按两次 Ctrl-C · 多套计算服务中途挂一套', { concurrency: 1 }, ()=>{
 	it('🔴 第二次 Ctrl-C 强杀:被杀的例不落成失败行;--resume(不加 --retry-failed)把它们算回来、全部成功', async ()=>{
 		const home = tmp();
 		const input = path.join(home, 'k.csv');
@@ -417,7 +420,7 @@ describe('⑧ 连按两次 Ctrl-C · 多套计算服务中途挂一套', ()=>{
 	});
 });
 
-describe('⑧b 往刚退出的子进程发消息(EPIPE)不崩父进程', ()=>{
+describe('⑧b 往刚退出的子进程发消息(EPIPE)不崩父进程', { concurrency: 1 }, ()=>{
 	// 第二次 Ctrl-C 强杀 / 整例超时重启的空档里,子进程对象 connected 还是 true、写管道却已断:send 的失败是异步的,
 	// 没给回调时 Node 抛 'error' 事件 → 父进程 EPIPE 崩掉。发送点带回调后各自收尾,不挂住、不崩。
 	const { EventEmitter } = require('events');
@@ -448,7 +451,7 @@ describe('⑧b 往刚退出的子进程发消息(EPIPE)不崩父进程', ()=>{
 	});
 });
 
-describe('⑥ 命令行入口退出前等输出写完(接管道时大回包不被截断)', ()=>{
+describe('⑥ 命令行入口退出前等输出写完(接管道时大回包不被截断)', { concurrency: 1 }, ()=>{
 	const big = (mode)=>new Promise((resolve)=>{
 		const code = mode === 'flush'
 			? `const s = 'x'.repeat(1 << 20); for(let i = 0; i < 3; i++){ process.stdout.write(s); } require(${JSON.stringify(path.join(__dirname, '..', 'exit.js'))}).exitAfterFlush(0);`
@@ -472,7 +475,7 @@ describe('⑥ 命令行入口退出前等输出写完(接管道时大回包不�
 
 // ── 钉住「此刻」与时区:同一批命例重跑,结果不该随跑的那一分钟、机器设的时区而变 ──
 
-describe('⑨ --now / --tz:解析(纯函数)', ()=>{
+describe('⑨ --now / --tz:解析(纯函数)', { concurrency: 1 }, ()=>{
 	it('钟面写法按 --tz 读(缺省 Asia/Shanghai);带偏移的写法是确定的一刻;夏令时照算', ()=>{
 		assert.equal(B.resolveClock(null, null), null);
 		assert.deepEqual(B.resolveClock('2030-06-01 12:00', null), { ms: 1906516800000, iso: '2030-06-01T04:00:00.000Z', tz: 'Asia/Shanghai', given: '2030-06-01 12:00' });
@@ -502,7 +505,7 @@ describe('⑨ --now / --tz:解析(纯函数)', ()=>{
 	});
 });
 
-describe('⑨b 子进程里的时钟', ()=>{
+describe('⑨b 子进程里的时钟', { concurrency: 1 }, ()=>{
 	const probe = (code, env)=>new Promise((resolve, reject)=>{
 		const c = spawn(process.execPath, ['-e', code], { env: { ...process.env, ...(env || {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
 		CHILDREN.add(c);
@@ -552,18 +555,27 @@ describe('⑨b 子进程里的时钟', ()=>{
 	});
 });
 
-describe('⑨c 端到端:钉住的时刻写进汇总、随请求带给计算服务;不给 --now 一切照旧', ()=>{
-	it('🔴 --now + --tz:汇总里记下时刻与时区;发给排盘服务的请求都带两个头;本地技法两次跑逐字相同', async ()=>{
+describe('⑨c 端到端:钉住的时刻写进汇总、随请求带给计算服务;不给 --now 一切照旧', { concurrency: 1 }, ()=>{
+	it('🔴 --now + --tz:汇总里记下时刻与时区;发给排盘服务的请求都带两个头;本地技法两次跑逐字相同', async (t)=>{
 		const home = tmp();
 		const input = path.join(home, 'n.csv');
 		writeCsv(input, 4);
+		// 本组自己的假排盘服务:别的组同时在跑,共用那台会收到它们不带时刻头的请求
+		const seen = [];
+		const own = http.createServer((req, res)=>{
+			seen.push({ url: req.url, now: req.headers['x-horosa-now'], offset: req.headers['x-horosa-now-offset'] });
+			res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"ResultCode":503}');
+		});
+		await new Promise((r)=>own.listen(0, '127.0.0.1', r));
+		const ownEnv = { HOROSA_CHART_PORT: `${own.address().port}` };
 		const run = async (name, extra)=>{
 			const out = path.join(home, name);
-			seenClock.length = 0;
-			const r = await runBatch([input, '-t', 'bazi,cetian', '-o', out, '--no-progress', '--no-probe', '--python-only', ...extra], home);
+			seen.length = 0;
+			const r = await runBatch([input, '-t', 'bazi,cetian', '-o', out, '--no-progress', '--no-probe', '--python-only', ...extra], home, { env: ownEnv });
 			assert.ok(r.code === 0 || r.code === 1, r.err);   // cetian 要打排盘服务(假服务回 503):成败不论,只看请求带没带头;bazi 本地算
-			return { rows: readRows(out), summary: JSON.parse(fs.readFileSync(`${out}.summary.json`, 'utf8')), seen: seenClock.slice() };
+			return { rows: readRows(out), summary: JSON.parse(fs.readFileSync(`${out}.summary.json`, 'utf8')), seen: seen.slice() };
 		};
+		t.after(()=>new Promise((r)=>own.close(r)));
 		const a = await run('a.jsonl', ['--now', '2030-06-01 12:00', '--tz', 'America/New_York']);
 		assert.deepEqual(a.summary.clock, { now: '2030-06-01T16:00:00.000Z', given: '2030-06-01 12:00', tz: 'America/New_York' });
 		assert.ok(a.seen.length >= 4, `假排盘服务收到的请求数 ${a.seen.length}`);
@@ -579,7 +591,7 @@ describe('⑨c 端到端:钉住的时刻写进汇总、随请求带给计算服�
 	});
 });
 
-describe('⑩ --kind timepoint:每一行是一个起课时间,起按时间起盘的技法', ()=>{
+describe('⑩ --kind timepoint:每一行是一个起课时间,起按时间起盘的技法', { concurrency: 1 }, ()=>{
 	it('一行 → timepoint 源(时间进 divTime,其余列照旧);缺时间如实报;--kind 写错 / 配名人库 = 用法错', ()=>{
 		const cols = B.resolveColumns(['id', 'date', 'time', 'tz', 'lat', 'lon', '地点'], {});
 		const t = B.rowToTask({ id: 'm1', date: '2024-03-10', time: '15:30', tz: '+8', lat: '39n54', lon: '116e24', 地点: '北京' }, cols, 1, 'timepoint');
@@ -621,7 +633,7 @@ describe('⑩ --kind timepoint:每一行是一个起课时间,起按时间起盘
 	});
 });
 
-describe('⑪ 起盘途中有计算服务请求失败而工具仍回报成功:这一格不采用', ()=>{
+describe('⑪ 起盘途中有计算服务请求失败而工具仍回报成功:这一格不采用', { concurrency: 1 }, ()=>{
 	it('🔴 台账:失败记下;同一个请求(地址 + 正文相同)后来成功 = 重试成功,抹掉;上一技法迟到的请求不算到这一技法头上', ()=>{
 		const L = B.createBackendLedger();
 		L.reset();
@@ -685,7 +697,7 @@ describe('⑪ 起盘途中有计算服务请求失败而工具仍回报成功:�
 	});
 });
 
-describe('⑫ 起停脚本认得出端口上是谁(不把别的网页服务当成计算服务)', ()=>{
+describe('⑫ 起停脚本认得出端口上是谁(不把别的网页服务当成计算服务)', { concurrency: 1 }, ()=>{
 	const SH = path.join(__dirname, '..', '..', '..', '..', 'scripts', 'linux', 'backends.sh');
 	const runSh = (args, env)=>new Promise((resolve)=>{
 		const c = spawn('bash', [SH, ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -726,4 +738,5 @@ describe('⑫ 起停脚本认得出端口上是谁(不把别的网页服务当�
 			assert.ok(body.search(re) < body.indexOf('spawn_bg'), '先认上次的进程,再决定起不起新的');
 		});
 	});
+});
 });

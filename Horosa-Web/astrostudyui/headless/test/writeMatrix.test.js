@@ -198,6 +198,15 @@ async function diskPrint(home){
 	}
 	return JSON.stringify(out);
 }
+// 等盘上数据到某个状态(写入后「该变」/ 撤销后「该回到写前」):落盘是 150 / 200 ms 去抖的定时器,
+// 机器满载(几份发版检查同时跑)时定时器会晚于固定的等待时长触发 —— 只等固定时长会把「还没落盘」判成「没写」。
+// 所以这两类判据轮询到满足或 10 s 为止;「不该变」的判据仍用 diskPrint 的固定等待(轮询只会更早放行,不适用)。
+async function diskPrintUntil(home, pred, timeoutMs = 10000){
+	let p = await diskPrint(home);
+	const end = Date.now() + timeoutMs;
+	while(!pred(p) && Date.now() < end){ p = await diskPrint(home); }   // eslint-disable-line no-await-in-loop
+	return p;
+}
 // 不同之处:逐层下钻到叶子路径(最多 6 条;数组里按 cid / id 对位),失败信息里直接看出哪个字段没还原
 function diffKeys(a, b){
 	const out = [];
@@ -375,82 +384,99 @@ describe('无头写入面三入口矩阵', ()=>{
 		let n = 0;
 		// 调试用:WRITE_MATRIX_ONLY=工具1,工具2 只跑这几行(目录覆盖那条照常查全集)
 		const only = `${process.env.WRITE_MATRIX_ONLY || ''}`.split(',').map((x)=>x.trim()).filter(Boolean);
-		for(const tool of WRITE_TOOLS.filter((t)=>!only.length || only.indexOf(t) >= 0)){
-			for(const entry of Object.keys(ENTRIES)){
-				n += 1;
-				const cell = `${tool} × ${entry}`;
-				try{
-					const E = ENTRIES[entry];
-					const f = FIXTURES[tool];
-					const ctx = await prepCtx(srv, tool, n);   // eslint-disable-line no-await-in-loop
-					deny.push({ tool, ctx });
-					const args = f.args(ctx, 0);
-					const key = `matrix-${tool}-${entry}-${n}`;
-					const f0 = await diskPrint(srv.home);   // eslint-disable-line no-await-in-loop
-					const t0 = await ledgerTotal(srv);   // eslint-disable-line no-await-in-loop
-					if(f.refusal){
-						// 这个环境里成功不了:如实拒绝(固定码)、不记账、不动盘;带幂等键再来一次同样拒
-						for(const k of [key, key]){
-							const r = await E.call(srv, tool, args, k);   // eslint-disable-line no-await-in-loop
-							assert.deepEqual([r.ok, r.code], [false, f.refusal], `应如实拒绝:${r.code} ${r.message}`);
+		const tools = WRITE_TOOLS.filter((t)=>!only.length || only.indexOf(t) >= 0);
+		// 分片同时跑:格子按工具轮流分到 SHARDS 个互相独立的无头服务(各自的数据目录 / 账本 / 设置),片内仍逐格串行,
+		// 判据逐字不变 —— 「账本恰好 +1」「撤销后 == 写入前」都只看本片自己的服务,片与片互不干扰。
+		// 第 0 片就是 srv:只读 / 每次确认两条用例要复用的目标只从这一片收(别的片的目标不在 srv 上;缺的由 denyTargets 在 srv 上现建)。
+		// 此前 50 来格全在一个服务上串行(落盘去抖等待 + 终端入口每格起一个进程),单这一条要三四分钟。
+		const SHARDS = Math.max(1, Math.min(Number(process.env.WRITE_MATRIX_SHARDS) || 6, 12, tools.length || 1));
+		const buckets = Array.from({ length: SHARDS }, ()=>[]);
+		tools.forEach((t, i)=>buckets[i % SHARDS].push(t));
+		const runShard = async (s, list, pool)=>{
+			for(const tool of list){
+				for(const entry of Object.keys(ENTRIES)){
+					const cn = (n += 1);   // 各片共用计数器:进门取号,await 之后别再读 n(别的片会先加)
+					const cell = `${tool} × ${entry}`;
+					try{
+						const E = ENTRIES[entry];
+						const f = FIXTURES[tool];
+						const ctx = await prepCtx(s, tool, cn);   // eslint-disable-line no-await-in-loop
+						if(pool){ pool.push({ tool, ctx }); }
+						const args = f.args(ctx, 0);
+						const key = `matrix-${tool}-${entry}-${cn}`;
+						const f0 = await diskPrint(s.home);   // eslint-disable-line no-await-in-loop
+						const t0 = await ledgerTotal(s);   // eslint-disable-line no-await-in-loop
+						if(f.refusal){
+							// 这个环境里成功不了:如实拒绝(固定码)、不记账、不动盘;带幂等键再来一次同样拒
+							for(const k of [key, key]){
+								const r = await E.call(s, tool, args, k);   // eslint-disable-line no-await-in-loop
+								assert.deepEqual([r.ok, r.code], [false, f.refusal], `应如实拒绝:${r.code} ${r.message}`);
+							}
+							assert.equal(await ledgerTotal(s), t0, '拒绝了却记了账');   // eslint-disable-line no-await-in-loop
+							assert.equal(await diskPrint(s.home), f0, '拒绝了却动了盘');   // eslint-disable-line no-await-in-loop
+							continue;
 						}
-						assert.equal(await ledgerTotal(srv), t0, '拒绝了却记了账');   // eslint-disable-line no-await-in-loop
-						assert.equal(await diskPrint(srv.home), f0, '拒绝了却动了盘');   // eslint-disable-line no-await-in-loop
-						continue;
+						// ① 写入
+						const r1 = await E.call(s, tool, args, key);   // eslint-disable-line no-await-in-loop
+						assert.ok(r1.ok, `写入失败 ${r1.code} ${r1.message}`);
+						assert.ok(r1.actionId, '回包没带动作 id');
+						assert.equal(await ledgerTotal(s), t0 + 1, '账本没有恰好 +1');   // eslint-disable-line no-await-in-loop
+						const item = await ledgerItem(s, r1.actionId);   // eslint-disable-line no-await-in-loop
+						assert.ok(item, '账本里找不到这条动作');
+						assert.deepEqual([item.tool, item.origin, item.clientName, item.undone], [tool, 'mcp', E.client, false], '账本条目的工具 / 来源 / 客户端名不对');
+						const f1 = await diskPrint(s.home);   // eslint-disable-line no-await-in-loop
+						if(f.proposal){
+							assert.equal(f1, f0, `提案不该改档案(变了:${diffKeys(f0, f1).join(' ; ')})`);
+							assert.ok(r1.data && r1.data.proposalId, '提案回包没带提案 id');
+							assert.equal(await proposalStatus(s, r1.data.proposalId), 'pending');   // eslint-disable-line no-await-in-loop
+						}else if(f.exempt && typeof f.landed === 'function'){
+							f.landed(s, r1);
+						}else{
+							const f1w = f1 !== f0 ? f1 : await diskPrintUntil(s.home, (x)=>x !== f0);   // eslint-disable-line no-await-in-loop
+							assert.notEqual(f1w, f0, '写入回包成功,盘上数据却没变');
+						}
+						// ② 幂等键:同键同参 = 回放
+						const r2 = await E.call(s, tool, args, key);   // eslint-disable-line no-await-in-loop
+						assert.ok(r2.ok, `同键重试失败 ${r2.code} ${r2.message}`);
+						assert.equal(r2.actionId, r1.actionId, '同键重试没回放(动作 id 变了 = 又写了一次)');
+						assert.equal(r2.replayed, true, '回放的回包没标 replayed');
+						assert.equal(r1.replayed, false, '第一次写入不该标 replayed');
+						assert.equal(await ledgerTotal(s), t0 + 1, '同键重试让账本又 +1');   // eslint-disable-line no-await-in-loop
+						//      同键换参 = 冲突,不执行
+						const r3 = await E.call(s, tool, f.args(ctx, 1), key);   // eslint-disable-line no-await-in-loop
+						assert.deepEqual([r3.ok, r3.code], [false, 'E_IDEMPOTENCY_CONFLICT'], `同键换参应被拒:${r3.code} ${r3.message}`);
+						assert.equal(await ledgerTotal(s), t0 + 1, '同键换参让账本 +1');   // eslint-disable-line no-await-in-loop
+						//      (同键换参若偷偷写了盘,下面「撤销 / 拒绝后 == 写入前」必不等,不另读一次盘)
+						// ③ 撤销
+						if(f.exempt){
+							assert.equal(r1.undoKind, 'none', '撤销豁免类的撤销类别应是 none(理由登记在 UNDO_EXEMPT)');
+						}else if(f.proposal){
+							assert.equal(r1.undoKind, 'none', '提案类的撤销应走拒绝');
+							const rj = await proposalVia(s, entry, 'reject', r1.data.proposalId);   // eslint-disable-line no-await-in-loop
+							assert.ok(rj && rj.ok, `拒绝提案失败 ${rj && rj.code}`);
+							assert.equal(await proposalStatus(s, r1.data.proposalId), 'rejected');   // eslint-disable-line no-await-in-loop
+							assert.equal(await diskPrint(s.home), f0, '拒绝提案后档案不该变');   // eslint-disable-line no-await-in-loop
+						}else{
+							assert.ok(r1.undoKind && r1.undoKind !== 'none', `写入类必须可撤销(撤销类别 ${r1.undoKind})`);
+							const u = await undoVia(s, entry, r1.actionId);   // eslint-disable-line no-await-in-loop
+							assert.ok(u && u.ok, `撤销失败 ${u && u.code} ${u && u.message}`);
+							const f2 = await diskPrintUntil(s.home, (x)=>x === f0);   // eslint-disable-line no-await-in-loop
+							assert.equal(f2, f0, `撤销后盘上数据没回到写入前(不同:${diffKeys(f0, f2).join(' ; ')})`);
+							assert.equal((await ledgerItem(s, r1.actionId)).undone, true, '账本没标已撤销');   // eslint-disable-line no-await-in-loop
+							const u2 = await undoVia(s, entry, r1.actionId);   // eslint-disable-line no-await-in-loop
+							assert.deepEqual([u2.ok, u2.code], [false, 'E_UNDO_ALREADY'], '再撤一次应回已撤销');
+						}
+					}catch(e){
+						fails.push(`${cell}:${e.message.split('\n')[0]}`);
 					}
-					// ① 写入
-					const r1 = await E.call(srv, tool, args, key);   // eslint-disable-line no-await-in-loop
-					assert.ok(r1.ok, `写入失败 ${r1.code} ${r1.message}`);
-					assert.ok(r1.actionId, '回包没带动作 id');
-					assert.equal(await ledgerTotal(srv), t0 + 1, '账本没有恰好 +1');   // eslint-disable-line no-await-in-loop
-					const item = await ledgerItem(srv, r1.actionId);   // eslint-disable-line no-await-in-loop
-					assert.ok(item, '账本里找不到这条动作');
-					assert.deepEqual([item.tool, item.origin, item.clientName, item.undone], [tool, 'mcp', E.client, false], '账本条目的工具 / 来源 / 客户端名不对');
-					const f1 = await diskPrint(srv.home);   // eslint-disable-line no-await-in-loop
-					if(f.proposal){
-						assert.equal(f1, f0, `提案不该改档案(变了:${diffKeys(f0, f1).join(' ; ')})`);
-						assert.ok(r1.data && r1.data.proposalId, '提案回包没带提案 id');
-						assert.equal(await proposalStatus(srv, r1.data.proposalId), 'pending');   // eslint-disable-line no-await-in-loop
-					}else if(f.exempt && typeof f.landed === 'function'){
-						f.landed(srv, r1);
-					}else{
-						assert.notEqual(f1, f0, '写入回包成功,盘上数据却没变');
-					}
-					// ② 幂等键:同键同参 = 回放
-					const r2 = await E.call(srv, tool, args, key);   // eslint-disable-line no-await-in-loop
-					assert.ok(r2.ok, `同键重试失败 ${r2.code} ${r2.message}`);
-					assert.equal(r2.actionId, r1.actionId, '同键重试没回放(动作 id 变了 = 又写了一次)');
-					assert.equal(r2.replayed, true, '回放的回包没标 replayed');
-					assert.equal(r1.replayed, false, '第一次写入不该标 replayed');
-					assert.equal(await ledgerTotal(srv), t0 + 1, '同键重试让账本又 +1');   // eslint-disable-line no-await-in-loop
-					//      同键换参 = 冲突,不执行
-					const r3 = await E.call(srv, tool, f.args(ctx, 1), key);   // eslint-disable-line no-await-in-loop
-					assert.deepEqual([r3.ok, r3.code], [false, 'E_IDEMPOTENCY_CONFLICT'], `同键换参应被拒:${r3.code} ${r3.message}`);
-					assert.equal(await ledgerTotal(srv), t0 + 1, '同键换参让账本 +1');   // eslint-disable-line no-await-in-loop
-					//      (同键换参若偷偷写了盘,下面「撤销 / 拒绝后 == 写入前」必不等,不另读一次盘)
-					// ③ 撤销
-					if(f.exempt){
-						assert.equal(r1.undoKind, 'none', '撤销豁免类的撤销类别应是 none(理由登记在 UNDO_EXEMPT)');
-					}else if(f.proposal){
-						assert.equal(r1.undoKind, 'none', '提案类的撤销应走拒绝');
-						const rj = await proposalVia(srv, entry, 'reject', r1.data.proposalId);   // eslint-disable-line no-await-in-loop
-						assert.ok(rj && rj.ok, `拒绝提案失败 ${rj && rj.code}`);
-						assert.equal(await proposalStatus(srv, r1.data.proposalId), 'rejected');   // eslint-disable-line no-await-in-loop
-						assert.equal(await diskPrint(srv.home), f0, '拒绝提案后档案不该变');   // eslint-disable-line no-await-in-loop
-					}else{
-						assert.ok(r1.undoKind && r1.undoKind !== 'none', `写入类必须可撤销(撤销类别 ${r1.undoKind})`);
-						const u = await undoVia(srv, entry, r1.actionId);   // eslint-disable-line no-await-in-loop
-						assert.ok(u && u.ok, `撤销失败 ${u && u.code} ${u && u.message}`);
-						const f2 = await diskPrint(srv.home);   // eslint-disable-line no-await-in-loop
-						assert.equal(f2, f0, `撤销后盘上数据没回到写入前(不同:${diffKeys(f0, f2).join(' ; ')})`);
-						assert.equal((await ledgerItem(srv, r1.actionId)).undone, true, '账本没标已撤销');   // eslint-disable-line no-await-in-loop
-						const u2 = await undoVia(srv, entry, r1.actionId);   // eslint-disable-line no-await-in-loop
-						assert.deepEqual([u2.ok, u2.code], [false, 'E_UNDO_ALREADY'], '再撤一次应回已撤销');
-					}
-				}catch(e){
-					fails.push(`${cell}:${e.message.split('\n')[0]}`);
 				}
 			}
+		};
+		const extra = await Promise.all(buckets.slice(1).map(async ()=>startServe(makeHome('auto'), await closedPort())));
+		try{
+			await Promise.all(buckets.map((list, i)=>runShard(i === 0 ? srv : extra[i - 1], list, i === 0 ? deny : null)));
+		}finally{
+			await Promise.all(extra.map((x)=>stopServe(x)));
 		}
 		if(!only.length){ assert.equal(n, WRITE_TOOLS.length * Object.keys(ENTRIES).length, '矩阵格数不对'); }
 		assert.ok(n > 0, '矩阵一格都没跑');
@@ -483,10 +509,10 @@ describe('无头写入面三入口矩阵', ()=>{
 			const f0 = await diskPrint(srv.home);   // eslint-disable-line no-await-in-loop
 			const w = await ENTRIES[entry].call(srv, 'set_settings', { facet: 'app', values: { dayBoundary: 'after24' } }, `app-direct-${entry}`);   // eslint-disable-line no-await-in-loop
 			if(!w.ok){ fails.push(`app 直写 × ${entry}:${w.code} ${w.message}`); continue; }
-			if(await diskPrint(srv.home) === f0){ fails.push(`app 直写 × ${entry}:回了成功,盘上没变`); }   // eslint-disable-line no-await-in-loop
+			if(await diskPrintUntil(srv.home, (x)=>x !== f0) === f0){ fails.push(`app 直写 × ${entry}:回了成功,盘上没变`); }   // eslint-disable-line no-await-in-loop
 			const u = await undoVia(srv, entry, w.actionId);   // eslint-disable-line no-await-in-loop
 			if(!u || !u.ok){ fails.push(`app 直写撤销 × ${entry}:${u && u.code}`); continue; }
-			if(await diskPrint(srv.home) !== f0){ fails.push(`app 直写撤销 × ${entry}:没回到写前`); }   // eslint-disable-line no-await-in-loop
+			if(await diskPrintUntil(srv.home, (x)=>x === f0) !== f0){ fails.push(`app 直写撤销 × ${entry}:没回到写前`); }   // eslint-disable-line no-await-in-loop
 		}
 		assert.deepEqual(fails, []);
 		const c = await ENTRIES.rest.call(srv, 'create_chart_record', { name: '矩阵载入', birth: '1990-01-01 08:00', place: '北京', loadIntoWorkspace: true, allowDuplicate: true });
@@ -508,7 +534,7 @@ describe('无头写入面三入口矩阵', ()=>{
 		assert.equal((charts.find((c)=>c.cid === a) || {}).memo, '采纳后的备注', '采纳后盘上档案没改');
 		const rv = await proposalVia(srv, 'cli', 'revert', pe.data.proposalId);
 		assert.equal(rv.ok, true, `撤销采纳回体:${JSON.stringify(rv)}`);
-		assert.equal(await diskPrint(srv.home), f0, '撤销采纳后档案没改回');
+		assert.equal(await diskPrintUntil(srv.home, (x)=>x === f0), f0, '撤销采纳后档案没改回');
 		const rv2 = await proposalVia(srv, 'mcp', 'revert', pe.data.proposalId);
 		assert.deepEqual([rv2.ok, rv2.code], [false, 'E_PROPOSAL_NOT_PENDING'], `再撤销采纳应如实失败:${JSON.stringify(rv2)}`);
 		// 归档提案:终端拒绝 → 档案不动 → HTTP 再采纳 = 已处理过(如实失败)→ 终端再采纳退出码 1
@@ -539,7 +565,7 @@ describe('无头写入面三入口矩阵', ()=>{
 		assert.equal(!!(charts2.find((x)=>x.cid === c) || {}).archived, true, '采纳归档后盘上档案没归档');
 		const rvc = await proposalVia(srv, 'mcp', 'revert', pc.data.proposalId);
 		assert.equal(rvc.ok, true);
-		assert.equal(await diskPrint(srv.home), h0);
+		assert.equal(await diskPrintUntil(srv.home, (x)=>x === h0), h0);
 		// 终端 undo 同样要放行变量
 		const s = await ENTRIES.mcp.call(srv, 'star_record', { recordId: c });
 		const ub = await runCli(srv, ['undo', s.actionId, '--yes'], '');

@@ -22,10 +22,15 @@ pf_parse_args "$@" || pf_exit 2
 if [ "${PF_MODE}" = "list" ]; then pf_list; pf_exit 0; fi
 [ -n "${VERSION}" ] || { echo "无法读取 package.json version,终止" >&2; pf_exit 2; }
 echo "== Release pre-flight: version ${VERSION} / runtime ${RUNTIME_VERSION} =="
+if [ "${PF_REUSE_STAMP}" = "1" ] && [ -z "${PF_ONLY}${PF_FROM}${PF_SKIP}" ]; then
+  pf_load
+  if [ "${fail}" = "0" ] && pf_stamp_reusable; then echo "== 结果 =="; echo "pre-flight 全部通过 ✅(复用整轮结果戳)"; pf_exit 0; fi
+fi
 pf_run || pf_exit 2
 
 echo "== 结果 =="
-if [ -n "${PF_ONLY}${PF_FROM}" ]; then echo "(按 --only / --from 筛选:本轮跑了 ${PF_RAN} 段)"; fi
+if [ -n "${PF_ONLY}${PF_FROM}${PF_SKIP}" ]; then echo "(按 --only / --from / --skip 筛选:本轮跑了 ${PF_RAN} 段)"; fi
 if [ "${fail}" -ne 0 ]; then echo "pre-flight 有 ❌,先修再发。" >&2; pf_exit 1; fi
 echo "pre-flight 全部通过 ✅(注意:功能层 e2e 仍需另测,如 AI 用真 key、八字切换显示)。"
+[ -z "${PF_ONLY}${PF_FROM}${PF_SKIP}" ] && pf_stamp_write
 pf_exit 0

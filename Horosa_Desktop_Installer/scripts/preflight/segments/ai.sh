@@ -962,7 +962,7 @@ Horosa-Web/vendor/kinastro/astro/qizheng/calculator.py|horosa_qizheng_polar_ascm
 Horosa-Web/astropy/tests/test_qizhengkin_polar_latitudes.py|def test_polar_births_produce_a_full_chart(label, data):
 Horosa-Web/astrostudyui/headless/batch.js|function installPinnedClock(ms){
 Horosa-Web/astrostudyui/headless/batch.js|const h = { 'X-Horosa-Now': `${Math.round(clock.ms)}` };
-Horosa-Web/astrostudyui/headless/test/batch.test.js|describe('⑨c 端到端:钉住的时刻写进汇总、随请求带给计算服务;不给 --now 一切照旧', ()=>{
+Horosa-Web/astrostudyui/headless/test/batch.test.js|describe('⑨c 端到端:钉住的时刻写进汇总、随请求带给计算服务;不给 --now 一切照旧',
 Horosa-Web/astropy/astrostudy/clock.py|def pinned_now(data=None):
 Horosa-Web/astropy/tests/test_clock.py|def test_result_code_does_not_read_the_system_clock_directly():
 Horosa-Web/astrostudysrv/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java|params = withClientNow(params);
@@ -1002,6 +1002,25 @@ Horosa-Web/astrostudyui/headless/batch.js|if(ledger){ r = guardPartial(r, ledger
 Horosa-Web/astrostudyui/headless/test/batch.test.js|⑪ 起盘途中有计算服务请求失败而工具仍回报成功:这一格不采用
 S319_EOF
 }
+# ③ 合同真跑:假运行时真 HTTP(门 / MCP / 事件流 / 取消 / REST / 管理口 / 终端命令 / Ctrl-C)。
+#   先在后台起,再做下面的静态锚与判别力自证(两边互不写同一份文件:合同在各自临时数据目录里跑,自证改的是 PF_TMP 下的副本),
+#   末尾收齐再判 —— 本段墙钟 ≈ 两者里慢的那一块(此前先扫完锚再起合同,两块首尾相接,本段是整轮预检的最长一段)
+S319_RUN=0
+if command -v node >/dev/null 2>&1 && [ -d "${REPO_ROOT}/Horosa-Web/astrostudyui/node_modules" ]; then
+  S319_RUN=1
+  # 合同(假运行时)+ 落盘层与会话生命周期(真运行时、临时数据目录、零窗口)
+  # 四组合同互相独立(各自临时数据目录 / 回环随机口)→ 同时起、收齐再判(串行时本段占整轮预检的大头)
+  S319_D="$(mktemp -d "${PF_TMP}/s319_run.XXXXXX")"; S319_P=""
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/server.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/runtime.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/version.test.js" > "${S319_D}/T.out" 2>&1; echo $? > "${S319_D}/T.rc" ) & S319_P="${S319_P} $!"
+  # 批量验证(约 30 秒;不要计算服务:假 Python 服务 + 关着的 Java 口):输入归一 / 一行一例 / 坏行 / 续跑与半行 / 补技法 / 本地技法批量 == 单例逐值 /
+  #   单技法超时只落一格 / 只用 Python 时要 Java 的就地失败 / Ctrl-C 后续跑 / 入口等输出写完再退。要真计算服务的逐值对拍(batchParity)不在这里跑
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/batch.test.js" > "${S319_D}/B.out" 2>&1; echo $? > "${S319_D}/B.rc" ) & S319_P="${S319_P} $!"
+  # 命题验证(约 25 秒;同样不要计算服务):精确检验与朴素求和逐例相同 / 判据三值逻辑 / 三种命题与校正 / 两层复核 / 端到端出凭据、复核、认出改过的凭据 / 运行包文件齐全
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/verify.test.js" > "${S319_D}/V.out" 2>&1; echo $? > "${S319_D}/V.rc" ) & S319_P="${S319_P} $!"
+  # 写入面三入口矩阵(真运行时子进程、临时数据目录、回环随机端口、后端根指向已关的随机口;约 2 分钟):写入工具 × MCP / REST / 终端命令,
+  #   审批(只读 / 每次确认)/ 账本 / 撤销还原 / 幂等键回放与冲突 / 管理口提案采纳·拒绝·撤销采纳;行由工具目录生成,新写入工具没配样例即红
+  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/writeMatrix.test.js" > "${S319_D}/W.out" 2>&1; echo $? > "${S319_D}/W.rc" ) & S319_P="${S319_P} $!"
+fi
 S319_MISS="$(s319_scan "${REPO_ROOT}")"
 [ -z "${S319_MISS}" ] || { printf '%s\n' "${S319_MISS}" | head -6 | sed 's/^/    缺 /'; bad "[${PF_NO}]① 无头模式接线被拆($(printf '%s\n' "${S319_MISS}" | wc -l | tr -d ' ') 处)"; S319_BAD=1; }
 # ①b 无头打包不许把简繁转换器换成原样返回的空壳(会让检索词的简繁写法在无头里全部空转);
@@ -1032,20 +1051,8 @@ sed -i '' "s/storage.__setOverlay('horosaBackendIdentityOff'/void('horosaBackend
 s319_scan "${s319_tmp}" | pipe_has -F "runtime.js「storage.__setOverlay('horosaBackendIdentityOff'" || s319_ok=0
 rm -rf "${s319_tmp}"
 [ "${s319_ok}" = "1" ] || { bad "[${PF_NO}]② 判别力自证失败(原样不全过,或去掉界面类过滤 / 落盘钩子先判 / 令牌门 / .mcp.json 命令 / 批量不调 cast_technique / 无头换根 被改后没报出)"; S319_BAD=1; }
-# ③ 合同真跑:假运行时真 HTTP(门 / MCP / 事件流 / 取消 / REST / 管理口 / 终端命令 / Ctrl-C)
-if command -v node >/dev/null 2>&1 && [ -d "${REPO_ROOT}/Horosa-Web/astrostudyui/node_modules" ]; then
-  # 合同(假运行时)+ 落盘层与会话生命周期(真运行时、临时数据目录、零窗口)
-  # 四组合同互相独立(各自临时数据目录 / 回环随机口)→ 同时起、收齐再判(串行时本段占整轮预检的大头)
-  S319_D="$(mktemp -d "${PF_TMP}/s319_run.XXXXXX")"; S319_P=""
-  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/server.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/runtime.test.js" "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/version.test.js" > "${S319_D}/T.out" 2>&1; echo $? > "${S319_D}/T.rc" ) & S319_P="${S319_P} $!"
-  # 批量验证(约 30 秒;不要计算服务:假 Python 服务 + 关着的 Java 口):输入归一 / 一行一例 / 坏行 / 续跑与半行 / 补技法 / 本地技法批量 == 单例逐值 /
-  #   单技法超时只落一格 / 只用 Python 时要 Java 的就地失败 / Ctrl-C 后续跑 / 入口等输出写完再退。要真计算服务的逐值对拍(batchParity)不在这里跑
-  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/batch.test.js" > "${S319_D}/B.out" 2>&1; echo $? > "${S319_D}/B.rc" ) & S319_P="${S319_P} $!"
-  # 命题验证(约 25 秒;同样不要计算服务):精确检验与朴素求和逐例相同 / 判据三值逻辑 / 三种命题与校正 / 两层复核 / 端到端出凭据、复核、认出改过的凭据 / 运行包文件齐全
-  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/verify.test.js" > "${S319_D}/V.out" 2>&1; echo $? > "${S319_D}/V.rc" ) & S319_P="${S319_P} $!"
-  # 写入面三入口矩阵(真运行时子进程、临时数据目录、回环随机端口、后端根指向已关的随机口;约 2 分钟):写入工具 × MCP / REST / 终端命令,
-  #   审批(只读 / 每次确认)/ 账本 / 撤销还原 / 幂等键回放与冲突 / 管理口提案采纳·拒绝·撤销采纳;行由工具目录生成,新写入工具没配样例即红
-  ( node --test "${REPO_ROOT}/Horosa-Web/astrostudyui/headless/test/writeMatrix.test.js" > "${S319_D}/W.out" 2>&1; echo $? > "${S319_D}/W.rc" ) & S319_P="${S319_P} $!"
+# ③ 收合同真跑的结果(开头已在后台起)
+if [ "${S319_RUN}" = "1" ]; then
   for s319_p in ${S319_P}; do wait "${s319_p}"; done
   S319_T="$(cat "${S319_D}/T.out" 2>/dev/null)"; [ "$(cat "${S319_D}/T.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_T}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 无头服务 / 终端命令 / 落盘层合同(node --test)不过"; S319_BAD=1; }
   S319_B="$(cat "${S319_D}/B.out" 2>/dev/null)"; [ "$(cat "${S319_D}/B.rc" 2>/dev/null)" = "0" ] || { printf '%s\n' "${S319_B}" | grep -aE '✖|not ok' | head -4 | sed 's/^/    /'; bad "[${PF_NO}]③ 批量验证合同(node --test headless/test/batch.test.js)不过"; S319_BAD=1; }

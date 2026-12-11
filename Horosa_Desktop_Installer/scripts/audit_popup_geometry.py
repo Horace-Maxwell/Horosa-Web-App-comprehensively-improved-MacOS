@@ -17,6 +17,7 @@
   python3 scripts/audit_popup_geometry.py --self-test  # 只验判据判别力:注入「旧档除数」必须判红、不注入必须判绿
   python3 scripts/audit_popup_geometry.py --quick      # 少量组合
 """
+import asyncio
 import json
 import sys
 import threading
@@ -66,27 +67,95 @@ def probe_body(key, rtz, scrolls="0,0.5,1", limit=4):
     return "async () => {\n" + src + "\n}"
 
 
-def run_once(browser, shim, apply_src, key, lz, rtz, stale=False):
-    ctx = browser.new_context(viewport={"width": 1728, "height": 1006})
-    ctx.add_init_script(shim)
+async def run_once(browser, shim, apply_src, key, lz, rtz, stale=False):
+    ctx = await browser.new_context(viewport={"width": 1728, "height": 1006})
+    await ctx.add_init_script(shim)
     # 壳的换档函数每个 document 必挂(与 APP 的 init script 同形)
-    ctx.add_init_script(apply_src)
-    page = ctx.new_page()
+    await ctx.add_init_script(apply_src)
+    page = await ctx.new_page()
     try:
-        page.goto(f"http://127.0.0.1:{PORT}/index.html?shellZoom={lz}", wait_until="load", timeout=60000)
-        page.wait_for_selector("#mainContent", timeout=30000)
+        await page.goto(f"http://127.0.0.1:{PORT}/index.html?shellZoom={lz}", wait_until="load", timeout=60000)
+        await page.wait_for_selector("#mainContent", timeout=30000)
         if stale:
-            page.evaluate(STALE_HOOK_JS)
-        raw = page.evaluate(probe_body(key, rtz))
+            await page.evaluate(STALE_HOOK_JS)
+        raw = await page.evaluate(probe_body(key, rtz))
         return json.loads(raw)
     finally:
-        ctx.close()
+        await ctx.close()
+
+
+def jobs():
+    # 每个组合各开一个独立的浏览器上下文(各自的页面 / 缩放 / 存储),互不相干 —— 同时跑几个,判据逐字不变。
+    # 组合内部的等待(页面落定 5.5 s、逐个控件点开等浮层)才是耗时大头,CPU 并不忙;此前 14 个组合一个接一个跑,要 4 分半。
+    import os
+    try:
+        n = int(os.environ.get("HOROSA_POPUP_GEOM_JOBS") or 6)
+    except ValueError:
+        n = 6
+    return max(1, min(n, 12))
 
 
 def verdict(d):
     s = d.get("summary") or {}
     ok = sum(v for k, v in s.items() if k.startswith("OK"))
     return ok, s.get("MISALIGNED", 0) + s.get("OVERFLOW-NOFLIP", 0), s.get("DIRTY", 0)
+
+
+async def _run_all(async_playwright, apply_src, self_test, quick):
+    failures = []
+    sem = asyncio.Semaphore(jobs())
+
+    async def one(*a, **kw):
+        async with sem:
+            try:
+                return await run_once(*a, **kw), None
+            except Exception as e:   # noqa: BLE001
+                return None, e
+
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch()   # headless:屏幕零输出
+        try:
+            if self_test:
+                # 判别力:E3 语义、出事路径(0.8 → 1)。不注入必须全对齐;注入旧档除数必须判错位 —— 两臂都过才算这把尺有牙。
+                (good, ge), (sick, se) = await asyncio.gather(
+                    one(browser, E3_SHIM_JS, apply_src, "sanshiunited", 0.8, 1.0, stale=False),
+                    one(browser, E3_SHIM_JS, apply_src, "sanshiunited", 0.8, 1.0, stale=True))
+                if ge is not None or se is not None:
+                    failures.append(f"自证执行异常:{str(ge or se)[:160]}")
+                    return failures
+                ok, bad, dirty = verdict(good)
+                print(f"  自证·健康臂  OK={ok} MISALIGNED={bad} DIRTY={dirty}")
+                if not (ok >= 3 and bad == 0):
+                    failures.append(f"健康臂应全对齐,实得 OK={ok} MISALIGNED={bad}")
+                ok2, bad2, dirty2 = verdict(sick)
+                print(f"  自证·病灶臂  OK={ok2} MISALIGNED={bad2} DIRTY={dirty2}(注入旧档除数 0.8,真实缩放 1)")
+                if bad2 < 3:
+                    failures.append(f"病灶臂必须判出错位(≥3),实得 MISALIGNED={bad2} —— 判据无判别力")
+            else:
+                pages = PAGES[:2] if quick else PAGES
+                seqs = SEQS[:3] if quick else SEQS
+                combos = [(code, shim, key, lz, rtz)
+                          for code, shim in (("E3", E3_SHIM_JS), ("E2", E2_SHIM_JS))
+                          for key in pages for lz, rtz in seqs]
+                results = await asyncio.gather(*[one(browser, shim, apply_src, key, lz, rtz)
+                                                 for code, shim, key, lz, rtz in combos])
+                # 按组合原顺序出结论(并发只改墙钟,不改输出与判据)
+                for (code, _shim, key, lz, rtz), (d, err) in zip(combos, results):
+                    if err is not None:
+                        failures.append(f"{code} {key} {lz}→{rtz}: 判据执行异常 {str(err)[:120]}")
+                        continue
+                    ok, bad, dirty = verdict(d)
+                    tag = "✅" if (bad == 0 and ok > 0) else "❌"
+                    print(f"  {tag} {code} {key:<13} {lz}→{rtz if rtz is not None else '-':<4} OK={ok:<3} MISALIGNED={bad} DIRTY={dirty} eff={(d.get('diag') or {}).get('effectiveScale')}")
+                    if bad:
+                        rows = [r for r in d.get("rows", []) if r.get("verdict") in ("MISALIGNED", "OVERFLOW-NOFLIP")][:3]
+                        failures.append(f"{code} {key} {lz}→{rtz}: {bad} 处浮层错位,例 " + "; ".join(
+                            f"{r.get('label', '')[:10]} dx={r.get('dx')} dyB={r.get('dyBelow')}" for r in rows))
+                    elif ok == 0:
+                        failures.append(f"{code} {key} {lz}→{rtz}: 零成功样本 —— 先怀疑仪器(页面没渲染 / 没有可点中的控件)")
+        finally:
+            await browser.close()
+    return failures
 
 
 def main():
@@ -99,7 +168,7 @@ def main():
         print(f"❌ 判据体缺失 {TPL}")
         return 2
     try:
-        from playwright.sync_api import sync_playwright
+        from playwright.async_api import async_playwright
     except ImportError:
         print("❌ 需要 playwright:python3 -m pip install playwright && python3 -m playwright install chromium")
         return 2
@@ -110,41 +179,7 @@ def main():
     httpd = serve()
     failures = []
     try:
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()   # headless:屏幕零输出
-            if self_test:
-                # 判别力:E3 语义、出事路径(0.8 → 1)。不注入必须全对齐;注入旧档除数必须判错位 —— 两臂都过才算这把尺有牙。
-                good = run_once(browser, E3_SHIM_JS, apply_src, "sanshiunited", 0.8, 1.0, stale=False)
-                ok, bad, dirty = verdict(good)
-                print(f"  自证·健康臂  OK={ok} MISALIGNED={bad} DIRTY={dirty}")
-                if not (ok >= 3 and bad == 0):
-                    failures.append(f"健康臂应全对齐,实得 OK={ok} MISALIGNED={bad}")
-                sick = run_once(browser, E3_SHIM_JS, apply_src, "sanshiunited", 0.8, 1.0, stale=True)
-                ok2, bad2, dirty2 = verdict(sick)
-                print(f"  自证·病灶臂  OK={ok2} MISALIGNED={bad2} DIRTY={dirty2}(注入旧档除数 0.8,真实缩放 1)")
-                if bad2 < 3:
-                    failures.append(f"病灶臂必须判出错位(≥3),实得 MISALIGNED={bad2} —— 判据无判别力")
-            else:
-                pages = PAGES[:2] if quick else PAGES
-                seqs = SEQS[:3] if quick else SEQS
-                for code, shim in (("E3", E3_SHIM_JS), ("E2", E2_SHIM_JS)):
-                    for key in pages:
-                        for lz, rtz in seqs:
-                            try:
-                                d = run_once(browser, shim, apply_src, key, lz, rtz)
-                            except Exception as e:   # noqa: BLE001
-                                failures.append(f"{code} {key} {lz}→{rtz}: 判据执行异常 {str(e)[:120]}")
-                                continue
-                            ok, bad, dirty = verdict(d)
-                            tag = "✅" if (bad == 0 and ok > 0) else "❌"
-                            print(f"  {tag} {code} {key:<13} {lz}→{rtz if rtz is not None else '-':<4} OK={ok:<3} MISALIGNED={bad} DIRTY={dirty} eff={(d.get('diag') or {}).get('effectiveScale')}")
-                            if bad:
-                                rows = [r for r in d.get("rows", []) if r.get("verdict") in ("MISALIGNED", "OVERFLOW-NOFLIP")][:3]
-                                failures.append(f"{code} {key} {lz}→{rtz}: {bad} 处浮层错位,例 " + "; ".join(
-                                    f"{r.get('label', '')[:10]} dx={r.get('dx')} dyB={r.get('dyBelow')}" for r in rows))
-                            elif ok == 0:
-                                failures.append(f"{code} {key} {lz}→{rtz}: 零成功样本 —— 先怀疑仪器(页面没渲染 / 没有可点中的控件)")
-            browser.close()
+        failures = asyncio.run(_run_all(async_playwright, apply_src, self_test, quick))
     finally:
         httpd.shutdown()
 

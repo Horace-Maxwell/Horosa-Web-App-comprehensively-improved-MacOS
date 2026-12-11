@@ -25,11 +25,16 @@ pf_cleanup(){ [ -n "${PF_TMP:-}" ] && [ -d "${PF_TMP}" ] && rm -rf "${PF_TMP}"; 
 pf_exit(){ PF_EXITED=1; exit "$1"; }
 pf_on_exit(){ local _pf_rc=$?; pf_cleanup; if [ "${PF_EXITED}" != "1" ] && [ "${_pf_rc}" = "0" ]; then _pf_rc=1; fi; exit "${_pf_rc}"; }
 trap pf_on_exit EXIT
-trap 'pf_cleanup; trap - EXIT; exit 130' INT
-trap 'pf_cleanup; trap - EXIT; exit 143' TERM
+# 并行时各段子进程(连同它们起的浏览器 / 测试进程)记在 PF_CHILD_PIDS;Ctrl-C / 被杀时先整棵收掉再删目录
+#   (非交互 bash 的后台子进程不吃 SIGINT,不收就会在临时目录删掉以后接着跑)
+PF_CHILD_PIDS=""
+pf_kill_tree(){ local _pf_c; for _pf_c in $(pgrep -P "$1" 2>/dev/null); do pf_kill_tree "${_pf_c}"; done; kill "$1" 2>/dev/null; return 0; }
+pf_kill_children(){ local _pf_p; for _pf_p in ${PF_CHILD_PIDS}; do pf_kill_tree "${_pf_p}"; done; return 0; }
+trap 'pf_kill_children; pf_cleanup; trap - EXIT; exit 130' INT
+trap 'pf_kill_children; pf_cleanup; trap - EXIT; exit 143' TERM
 ok()   { printf '  \033[32m✅\033[0m %s\n' "$1"; }
 bad()  { printf '  \033[31m❌\033[0m %s\n' "$1" >&2; fail=1; }
-warn() { printf '  \033[33m⚠️\033[0m  %s\n' "$1"; }
+warn() { printf '  \033[33m⚠️\033[0m  %s\n' "$1"; [ -n "${PF_TMP:-}" ] && printf '%s\n' "$1" >> "${PF_TMP}/warns" 2>/dev/null; return 0; }
 # pipe_has <grep 参数…> —— 「管道接 grep -q」的等价替身:从标准输入读,命中返回 0;参数与 grep 同形(去掉 q)。
 #   本脚本开着 pipefail。`… | grep -q` 命中即退,上游若还有超过管道缓冲(64KB)的内容没写完就吃 SIGPIPE,整条管道按失败计:
 #   「命中 → 报红」的缺席型检查因此**假绿**(旧坏形态回潮却判通过),「未命中 → 报红」的存在型检查因此假红。
@@ -136,11 +141,15 @@ PF_RS_SPLIT_FAIL="${PF_TMP}/rs_split.failed"
 _pf_rs_split_to(){
   local _pf_dst="$1" _pf_m="$2"
   shift 2
-  if python3 "${PF_RS_SPLIT}" "${_pf_m}" "$@" > "${_pf_dst}.part" 2>"${_pf_dst}.err"; then
-    mv -f "${_pf_dst}.part" "${_pf_dst}"; rm -f "${_pf_dst}.err"; return 0
+  # 中间件用独占名(并行时几段可能同时首次拼同一份缓存:固定名 .part 会被后来者截断、先到者读到半截)
+  local _pf_part _pf_err
+  _pf_part="$(mktemp "${_pf_dst}.part.XXXXXX")" || return 1
+  _pf_err="$(mktemp "${_pf_dst}.err.XXXXXX")" || { rm -f "${_pf_part}"; return 1; }
+  if python3 "${PF_RS_SPLIT}" "${_pf_m}" "$@" > "${_pf_part}" 2>"${_pf_err}"; then
+    mv -f "${_pf_part}" "${_pf_dst}"; rm -f "${_pf_err}"; return 0
   fi
-  printf 'rs_split %s 失败(退出码非 0,读 %d 个文件;%s)\n' "${_pf_m}" "$#" "$(head -1 "${_pf_dst}.err" 2>/dev/null | cut -c1-200)" >> "${PF_RS_SPLIT_FAIL}"
-  rm -f "${_pf_dst}.part" "${_pf_dst}.err" "${_pf_dst}"
+  printf 'rs_split %s 失败(退出码非 0,读 %d 个文件;%s)\n' "${_pf_m}" "$#" "$(head -1 "${_pf_err}" 2>/dev/null | cut -c1-200)" >> "${PF_RS_SPLIT_FAIL}"
+  rm -f "${_pf_part}" "${_pf_err}" "${_pf_dst}"
   return 1
 }
 # pf_rs_split_check:pf_run 每跑完一段调一次;本段里有过拆分失败 → 判红(并清掉记录,下一段重新记)
@@ -286,6 +295,9 @@ pf_src_set(){
   _pf_list="$(pf_src_set_files "$1")"
   if [ "${_pf_list}" = "$1" ]; then printf '%s' "$1"; return 0; fi
   _pf_out="${PF_TMP}/srcset.$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
+  # 先写到独占的临时名再改名(并行跑段时两段同拼一个门面,直接写同名文件会让另一段读到半截)
+  local _pf_dst="${_pf_out}"
+  _pf_out="$(mktemp "${_pf_dst}.XXXXXX")" || _pf_out="${_pf_dst}"
   case "$1" in
     *.less)
       # 样式门面:门面里指向登记区段的 `@import './…';` 行原位换成区段全文(= 拆分前的整份样式,规则次序与 :global 嵌套都原样)
@@ -306,7 +318,8 @@ ${_pf_list}
 PF_SRC_SET_EOF
       ;;
   esac
-  printf '%s' "${_pf_out}"
+  [ "${_pf_out}" = "${_pf_dst}" ] || mv -f "${_pf_out}" "${_pf_dst}"
+  printf '%s' "${_pf_dst}"
 }
 # pf_src_set_owner <门面路径> <字面>:全集里第一个含该字面(grep -F)的文件(判别力自证改临时副本时定位要改的那份);没有则打印门面路径。
 pf_src_set_owner(){
@@ -348,14 +361,24 @@ PF_DIR="${INSTALLER_ROOT}/scripts/preflight"
 PF_REGISTRY="${PF_DIR}/registry.tsv"
 [ -f "${PF_DIR}/extra/registry.tsv" ] && PF_REGISTRY="${PF_DIR}/extra/registry.tsv"
 PF_IDS=(); PF_NOS=(); PF_FILES=(); PF_ALIASES=(); PF_LOADED=(); PF_SELF_FILES=()
-PF_MODE=run; PF_ONLY=""; PF_FROM=""; PF_RAN=0
+PF_MODE=run; PF_ONLY=""; PF_FROM=""; PF_SKIP=""; PF_RAN=0; PF_REUSE_STAMP="${HOROSA_PF_REUSE_STAMP:-0}"
+# 并行路数:--jobs / HOROSA_PF_JOBS;都没给按核数取 min(核数/2, 8)(本机常有别的负载,留一半核)。1 = 原来的逐段串行。
+PF_JOBS="${HOROSA_PF_JOBS:-}"
+if [ -z "${PF_JOBS}" ]; then
+  PF_JOBS="$(( $(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2) / 2 ))"
+  [ "${PF_JOBS}" -gt 8 ] && PF_JOBS=8
+  [ "${PF_JOBS}" -lt 1 ] && PF_JOBS=1
+fi
 PF_NO=""; PF_ID=""
 
 pf_usage(){
-  echo "用法: release_preflight.sh [--list] [--only 段号[,段号…]] [--from 段号]"
+  echo "用法: release_preflight.sh [--list] [--only 段号[,段号…]] [--from 段号] [--skip 段号[,段号…]] [--jobs N] [--reuse-stamp]"
   echo "  --list        列出本仓登记表(段号 / id / 段文件),不执行"
   echo "  --only 段号…  只跑这些段(逗号分隔,段号按输出里的号;每个号都必须在登记表里 —— 合并段的子段号见 --list 第四列,写子段号 = 跑它所在的整段)"
   echo "  --from 段号   从这一段起跑到最后(号必须在登记表里;子段号 = 从它所在的整段起)"
+  echo "  --skip 段号…  除这些段外都跑(号同样必须在登记表里;一键发版里基线与预检同时跑时先 --skip 6、基线落戳后再 --only 6)"
+  echo "  --reuse-stamp 上一轮整轮全绿的结果戳与此刻完全对得上(同一提交、工作区干净、同一份预检、同一组 HOROSA_* 环境、同一批产物)就直接认它、不再重跑"
+  echo "  --jobs N      同时跑 N 段(缺省 HOROSA_PF_JOBS,未设时按核数取 min(核数/2, 8);1 = 逐段串行)。输出仍按登记表顺序整段回放"
   echo "  段号写错 / 缺值 / 一段都没选中 = 退出码 2(不会「一段没跑却报全绿」)"
 }
 
@@ -375,6 +398,11 @@ pf_parse_args(){
       --only=*) PF_ONLY="${1#--only=}"; pf_arg_val --only "${PF_ONLY}" || return 1 ;;
       --from) pf_arg_val --from "${2:-}" || return 1; PF_FROM="$2"; shift ;;
       --from=*) PF_FROM="${1#--from=}"; pf_arg_val --from "${PF_FROM}" || return 1 ;;
+      --skip) pf_arg_val --skip "${2:-}" || return 1; PF_SKIP="$2"; shift ;;
+      --skip=*) PF_SKIP="${1#--skip=}"; pf_arg_val --skip "${PF_SKIP}" || return 1 ;;
+      --reuse-stamp) PF_REUSE_STAMP=1 ;;
+      --jobs) pf_arg_val --jobs "${2:-}" || return 1; PF_JOBS="$2"; shift ;;
+      --jobs=*) PF_JOBS="${1#--jobs=}"; pf_arg_val --jobs "${PF_JOBS}" || return 1 ;;
       -h|--help) pf_usage; pf_exit 0 ;;
       *) echo "未知参数: $1" >&2; pf_usage >&2; return 1 ;;
     esac
@@ -412,6 +440,13 @@ pf_check_selection(){
     done
     [ -n "$(printf '%s' "${PF_ONLY}" | tr -d ', ')" ] || _pf_bad="${_pf_bad} (空)"
   fi
+  if [ -n "${PF_SKIP}" ]; then
+    local _pf_skip=""
+    for _pf_x in $(printf '%s' "${PF_SKIP}" | tr ',' ' '); do
+      if _pf_p="$(pf_parent_no "${_pf_x}")"; then _pf_skip="${_pf_skip}${_pf_skip:+,}${_pf_p}"; else _pf_bad="${_pf_bad} ${_pf_x}"; fi
+    done
+    PF_SKIP="${_pf_skip}"
+  fi
   if [ -n "${PF_FROM}" ]; then
     if _pf_p="$(pf_parent_no "${PF_FROM}")"; then
       [ "${_pf_p}" = "${PF_FROM}" ] || echo "(子段号 ${PF_FROM} 属于段 [${_pf_p}]:从整段起)" >&2
@@ -431,6 +466,9 @@ pf_check_selection(){
 # 读登记表 → 装载段文件(每个文件只 source 一次;source 会把整份读进内存再执行,本轮跑的就是装载那一刻的快照)
 pf_load(){
   local _pf_id _pf_no _pf_rel _pf_al _pf_seen=" "
+  # 一轮只装载一次(--reuse-stamp 先装载算指纹,没认戳再进 pf_run 时不能重复登记)
+  [ "${PF_LOAD_DONE:-0}" = "1" ] && return 0
+  PF_LOAD_DONE=1
   while IFS="$(printf '\t')" read -r _pf_id _pf_no _pf_rel _pf_al; do
     case "${_pf_id}" in ''|'#'*) continue ;; esac
     PF_IDS+=("${_pf_id}"); PF_NOS+=("${_pf_no}"); PF_FILES+=("${_pf_rel}"); PF_ALIASES+=("${_pf_al}")
@@ -531,9 +569,13 @@ pf_run(){
   # 逐段墙钟(秒):每轮重写 build/preflight-timing.tsv(段号 · id · 秒),供找慢段 / 看整轮花在哪;HOROSA_PF_TIMING 可改落点
   #   只跑部分段(--only / --from)落 preflight-timing.partial.tsv,不覆盖整轮那份
   local _pf_tf_def="${INSTALLER_ROOT}/build/preflight-timing.tsv"
-  { [ -n "${PF_ONLY}" ] || [ -n "${PF_FROM}" ]; } && _pf_tf_def="${INSTALLER_ROOT}/build/preflight-timing.partial.tsv"
+  [ -n "${PF_ONLY}${PF_FROM}${PF_SKIP}" ] && _pf_tf_def="${INSTALLER_ROOT}/build/preflight-timing.partial.tsv"
   local _pf_tf="${HOROSA_PF_TIMING:-${_pf_tf_def}}"
+  # 上一轮整轮计时先留一份(并行排队要读它;整轮时本轮写的就是同一个文件,截断前不留 = 排队按 0 秒、重段判据失效)
+  cp "${INSTALLER_ROOT}/build/preflight-timing.tsv" "${PF_TMP}/prev-timing.tsv" 2>/dev/null || : > "${PF_TMP}/prev-timing.tsv"
   mkdir -p "$(dirname "${_pf_tf}")" 2>/dev/null; : > "${_pf_tf}" 2>/dev/null || _pf_tf=/dev/null
+  case "${PF_JOBS}" in ''|*[!0-9]*) echo "--jobs / HOROSA_PF_JOBS 要正整数(给的是 ${PF_JOBS})" >&2; return 2 ;; esac
+  if [ "${PF_JOBS}" -gt 1 ]; then pf_run_parallel "${_pf_tf}"; return $?; fi
   while [ "${_pf_i}" -lt "${_pf_n}" ]; do
     PF_ID="${PF_IDS[${_pf_i}]}"; PF_NO="${PF_NOS[${_pf_i}]}"
     _pf_i=$((_pf_i + 1))
@@ -542,6 +584,7 @@ pf_run(){
     if [ -n "${PF_ONLY}" ]; then
       case ",${PF_ONLY}," in *",${PF_NO},"*) ;; *) continue ;; esac
     fi
+    case ",${PF_SKIP}," in *",${PF_NO},"*) continue ;; esac
     PF_RAN=$((PF_RAN + 1))
     _pf_t0="$(date +%s)"
     "seg_${PF_ID}"
@@ -550,6 +593,171 @@ pf_run(){
   done
   PF_ID=""; PF_NO=""
   [ "${PF_RAN}" -gt 0 ] || { echo "一段都没选中(--only / --from 与登记表对不上)" >&2; return 2; }
+  return 0
+}
+
+# pf_run_parallel <计时文件>:选中的段分进程同时跑(至多 PF_JOBS 路;「重段」= 段体里起浏览器 / 跑测试套件(含 node --test)的,
+#   至多 PF_HEAVY_JOBS 路,缺省 3,免得几个真浏览器审计抢核把量墙钟的判据挤红)。先排上一轮最慢的,墙钟 ≈ 最慢的那一段。
+#   重段只按段体内容判,不看上一轮耗时:并行时轻段被挤慢、超过某个秒数,下一轮就被当成重段去排重段的队,一轮比一轮慢
+#   (实测:拿一轮 176 s 的计时按「≥ 20 s 也算重」排下一轮,模拟到约 290 s)。
+#   每段在子进程里跑:输出(stdout + stderr 按段内原序)进本段文件,本段 fail / 壳源码拆分失败各记各的;全部结束后按登记表顺序
+#   整段回放输出、汇总 fail、按登记表顺序写计时 —— 与串行跑的输出逐段同序,只是一段之内 stdout / stderr 不再分流。
+#   段之间不靠变量传值([预检自身结构] 机检);共享缓存(壳源码 / 本预检全文)开跑前在父进程拼好,子进程只读。
+#   子进程先摘掉 EXIT / INT / TERM 处理(否则子进程退出时会删掉整轮临时目录)。
+pf_run_parallel(){
+  local _pf_tf="$1" _pf_heavy_max="${HOROSA_PF_HEAVY_JOBS:-3}" _pf_dir="${PF_TMP}/par" _pf_i _pf_n=${#PF_IDS[@]} _pf_on=1
+  local _pf_sel=() _pf_q=() _pf_pids=() _pf_kinds=() _pf_idx=() _pf_k _pf_x _pf_t _pf_prev="${PF_TMP}/prev-timing.tsv"
+  local _pf_running=0 _pf_hrun=0 _pf_t0
+  case "${_pf_heavy_max}" in ''|*[!0-9]*|0) echo "HOROSA_PF_HEAVY_JOBS 要正整数(给的是 ${_pf_heavy_max})" >&2; return 2 ;; esac
+  mkdir -p "${_pf_dir}"
+  [ -n "${PF_FROM}" ] && _pf_on=0
+  _pf_i=0
+  while [ "${_pf_i}" -lt "${_pf_n}" ]; do
+    [ "${PF_NOS[${_pf_i}]}" = "${PF_FROM}" ] && _pf_on=1
+    if [ "${_pf_on}" = "1" ]; then
+      case ",${PF_SKIP}," in *",${PF_NOS[${_pf_i}]},"*) ;; *)
+        if [ -z "${PF_ONLY}" ]; then _pf_sel+=("${_pf_i}"); else
+          case ",${PF_ONLY}," in *",${PF_NOS[${_pf_i}]},"*) _pf_sel+=("${_pf_i}") ;; esac
+        fi ;;
+      esac
+    fi
+    _pf_i=$((_pf_i + 1))
+  done
+  PF_RAN=${#_pf_sel[@]}
+  [ "${PF_RAN}" -gt 0 ] || { echo "一段都没选中(--only / --from 与登记表对不上)" >&2; return 2; }
+  # 共享缓存先拼好(子进程只读;拼的时候出的拆分失败记在父进程,回放前判红)
+  pf_self >/dev/null; pf_shell_rs >/dev/null; pf_shell_rs_prod >/dev/null; pf_shell_rs_prod_all >/dev/null; pf_shell_rs_tests >/dev/null
+  # 排队:上一轮耗时降序(没记的按 0,保持登记表相对顺序);重段判据 = 段体起浏览器 / 测试套件(只看内容,见函数头)
+  for _pf_i in "${_pf_sel[@]}"; do
+    _pf_t="$(awk -F'\t' -v id="${PF_IDS[${_pf_i}]}" '$2==id{print $3; exit}' "${_pf_prev}" 2>/dev/null)"
+    _pf_k=light
+    if grep -aqE 'playwright|wkprobe|audit_[a-z_]+\.py|umi-test|jest |pytest|mvn |cargo test|node --test|chromium|webkit' <<< "$(declare -f "seg_${PF_IDS[${_pf_i}]}")"; then _pf_k=heavy; fi
+    printf '%08d\t%06d\t%s\t%s\n' "$((99999999 - ${_pf_t:-0}))" "${_pf_i}" "${_pf_i}" "${_pf_k}"
+  done | LC_ALL=C sort > "${_pf_dir}/queue"
+  while IFS="$(printf '\t')" read -r _pf_x _pf_x _pf_i _pf_k; do _pf_q+=("${_pf_i}:${_pf_k}"); done < "${_pf_dir}/queue"
+  echo "(并行 ${PF_JOBS} 路跑 ${PF_RAN} 段,重段至多 ${_pf_heavy_max} 路;各段输出按登记表顺序回放)"
+  local _pf_qi=0 _pf_qn=${#_pf_q[@]} _pf_slot _pf_started _pf_pid _pf_kind _pf_seg
+  while [ "${_pf_qi}" -lt "${_pf_qn}" ] || [ "${_pf_running}" -gt 0 ]; do
+    # 收已结束的
+    _pf_slot=0
+    while [ "${_pf_slot}" -lt "${#_pf_pids[@]}" ]; do
+      _pf_pid="${_pf_pids[${_pf_slot}]}"
+      if [ -n "${_pf_pid}" ] && ! kill -0 "${_pf_pid}" 2>/dev/null; then
+        wait "${_pf_pid}" 2>/dev/null
+        _pf_running=$((_pf_running - 1))
+        [ "${_pf_kinds[${_pf_slot}]}" = "heavy" ] && _pf_hrun=$((_pf_hrun - 1))
+        _pf_pids[${_pf_slot}]=""
+      fi
+      _pf_slot=$((_pf_slot + 1))
+    done
+    # 起新的:队首若是重段而重段已满,往后找轻段
+    _pf_started=0
+    if [ "${_pf_running}" -lt "${PF_JOBS}" ] && [ "${_pf_qi}" -lt "${_pf_qn}" ]; then
+      _pf_x="${_pf_qi}"
+      while [ "${_pf_x}" -lt "${_pf_qn}" ]; do
+        _pf_seg="${_pf_q[${_pf_x}]}"
+        if [ -n "${_pf_seg}" ]; then
+          _pf_kind="${_pf_seg#*:}"; _pf_i="${_pf_seg%%:*}"
+          if [ "${_pf_kind}" = "light" ] || [ "${_pf_hrun}" -lt "${_pf_heavy_max}" ]; then
+            (
+              trap - EXIT INT TERM
+              fail=0
+              PF_ID="${PF_IDS[${_pf_i}]}"; PF_NO="${PF_NOS[${_pf_i}]}"
+              PF_RS_SPLIT_FAIL="${_pf_dir}/${_pf_i}.rssplit"
+              _pf_t0="$(date +%s)"
+              "seg_${PF_ID}"
+              pf_rs_split_check
+              printf '%s' "${fail}" > "${_pf_dir}/${_pf_i}.rc"
+              printf '%s' "$(( $(date +%s) - _pf_t0 ))" > "${_pf_dir}/${_pf_i}.sec"
+            ) > "${_pf_dir}/${_pf_i}.out" 2>&1 < /dev/null &
+            _pf_pids+=("$!"); _pf_kinds+=("${_pf_kind}"); PF_CHILD_PIDS="${PF_CHILD_PIDS} $!"
+            _pf_running=$((_pf_running + 1)); [ "${_pf_kind}" = "heavy" ] && _pf_hrun=$((_pf_hrun + 1))
+            _pf_q[${_pf_x}]=""; _pf_started=1
+            break
+          fi
+        fi
+        _pf_x=$((_pf_x + 1))
+      done
+      while [ "${_pf_qi}" -lt "${_pf_qn}" ] && [ -z "${_pf_q[${_pf_qi}]}" ]; do _pf_qi=$((_pf_qi + 1)); done
+    fi
+    [ "${_pf_started}" = "1" ] || sleep 0.2
+  done
+  # 回放 + 汇总(拼共享缓存时的拆分失败算进第一段)
+  pf_rs_split_check
+  for _pf_i in "${_pf_sel[@]}"; do
+    PF_ID="${PF_IDS[${_pf_i}]}"; PF_NO="${PF_NOS[${_pf_i}]}"
+    cat "${_pf_dir}/${_pf_i}.out" 2>/dev/null
+    if [ ! -s "${_pf_dir}/${_pf_i}.rc" ]; then
+      bad "[${PF_NO}] 本段子进程没走完(中途退出 / 被杀),本段结果不作数"
+    elif [ "$(cat "${_pf_dir}/${_pf_i}.rc")" != "0" ]; then
+      fail=1
+    fi
+    printf '%s\t%s\t%s\n' "${PF_NO}" "${PF_ID}" "$(cat "${_pf_dir}/${_pf_i}.sec" 2>/dev/null || echo 0)" >> "${_pf_tf}" 2>/dev/null
+  done
+  PF_ID=""; PF_NO=""
+  return 0
+}
+
+# ── 整轮结果戳(build/preflight-stamp.json)──
+#   整轮(没有 --only / --from / --skip)全绿、带 HOROSA_PF_WRITE_STAMP=1、且本轮没有「跳过」类警告时写;--reuse-stamp 时与此刻逐项比对,全对得上才认(打印戳里的时刻与提交,不重跑)。
+#   指纹 = 提交号 + 工作区干净(除 SELFCHECK_LOG.md)+ 预检自身全部文件内容 + 影响判定的 HOROSA_* 环境(并行路数 / 复用开关 / 计时落点除外)
+#        + 各段读的产物(dist 顶层与部件清单、build 下各类戳、dist-file 指纹、后端 jar、壳页面)的 名字 · 大小 · 修改时刻。
+#   任何一项变了都不复用;工作区不干净时不写也不认。用途:打包后在最终状态上跑过一轮整预检,发布脚本里那一轮就不必再串行重跑一遍。
+PF_STAMP="${INSTALLER_ROOT}/build/preflight-stamp.json"
+# 指纹另加的外部仓(HEAD + 是否干净)与文件(名字 · 大小 · 修改时刻):空格分隔
+PF_STAMP_EXTRA_REPOS=""; PF_STAMP_EXTRA_FILES=""
+pf_stamp_fp(){
+  local _pf_dirty _pf_env _pf_art _pf_self
+  # git 读不出(仓根不对 / 不是检出)= 状态未知:记成「不干净」,不写也不认(不许把读失败当成干净)
+  if ! git -C "${REPO_ROOT}" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    _pf_dirty="unknown"
+  else
+    _pf_dirty="$(git -C "${REPO_ROOT}" status --porcelain 2>/dev/null | grep -vc 'SELFCHECK_LOG.md' || true)"
+  fi
+  # 只是授权 / 编排用、预检段不读的开关不进指纹(否则带授权令牌的发布那一轮永远认不上打包后那一轮的戳)
+  _pf_env="$(env | grep -E '^HOROSA_' | grep -vE '^HOROSA_(PF_(JOBS|HEAVY_JOBS|REUSE_STAMP|WRITE_STAMP|TIMING)|RELEASE_AUTHORIZED|PUSH_AUTHORIZED)=' | LC_ALL=C sort | cksum | tr ' ' '.')"
+  _pf_self="$(cat "${PF_SELF_FILES[@]}" 2>/dev/null | cksum | tr ' ' '.')"
+  _pf_art="$( { find "${INSTALLER_ROOT}/dist" -maxdepth 1 -type f 2>/dev/null
+                find "${INSTALLER_ROOT}/dist/components" -maxdepth 1 -type f 2>/dev/null
+                find "${INSTALLER_ROOT}/build" -maxdepth 2 -type f \( -name '*.stamp' -o -name '*.json' \) ! -name 'preflight-stamp.json' 2>/dev/null
+                ls -d "${REPO_ROOT}/Horosa-Web/astrostudyui/dist-file/build-info.json" "${REPO_ROOT}/Horosa-Web/astrostudyui/dist/build-info.json" \
+                      "${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar" 2>/dev/null
+                find "${INSTALLER_ROOT}/web" -maxdepth 1 -type f 2>/dev/null
+                # 不进 git 的输入:自检留档(有段读它)、内嵌运行时解释器、前端依赖锁
+                ls -d "${INSTALLER_ROOT}/SELFCHECK_LOG.md" "${REPO_ROOT}/runtime/mac/python/bin/python3" \
+                      "${REPO_ROOT}/Horosa-Web/astrostudyui/node_modules/.package-lock.json" 2>/dev/null
+                for _f in ${PF_STAMP_EXTRA_FILES:-}; do ls -d "${_f}" 2>/dev/null; done; } | LC_ALL=C sort | while IFS= read -r _f; do stat -f '%N %z %m' "${_f}" 2>/dev/null; done | cksum | tr ' ' '.')"
+  local _pf_ext="" _pf_r
+  for _pf_r in ${PF_STAMP_EXTRA_REPOS:-}; do
+    [ -d "${_pf_r}/.git" ] || [ -f "${_pf_r}/.git" ] || continue
+    _pf_ext="${_pf_ext}$(git -C "${_pf_r}" rev-parse HEAD 2>/dev/null):$(git -C "${_pf_r}" status --porcelain 2>/dev/null | cksum | cut -d' ' -f1);"
+  done
+  printf 'head=%s dirty=%s self=%s env=%s art=%s ext=%s' "$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null)" "${_pf_dirty}" "${_pf_self}" "${_pf_env}" "${_pf_art}" "${_pf_ext}"
+}
+pf_stamp_write(){
+  local _pf_fp
+  # 只有显式要求时写(一键发版编排的「包后」那一轮带 HOROSA_PF_WRITE_STAMP=1);日常 / pre-push 那几轮不写,免得盖掉要复用的那份
+  [ "${HOROSA_PF_WRITE_STAMP:-0}" = "1" ] || return 0
+  [ "${fail:-0}" = "0" ] || return 0
+  # 本轮有「环境不具备而跳过」的警告(后端不在线 / 没装浏览器驱动 / 没有产物……)= 有检查没真跑:不写戳,复用那一轮就得真跑
+  if [ -s "${PF_TMP}/warns" ] && grep -qE '跳过|skip|未就绪|未在线|不在线' "${PF_TMP}/warns"; then
+    echo "(本轮有 $(grep -cE '跳过|skip|未就绪|未在线|不在线' "${PF_TMP}/warns") 条「跳过」类警告:有检查没真跑,不写整轮结果戳)"
+    return 0
+  fi
+  _pf_fp="$(pf_stamp_fp)"
+  case "${_pf_fp}" in *" dirty=0 "*) ;; *) echo "(工作区有未提交改动:不写整轮结果戳)"; return 0 ;; esac
+  mkdir -p "$(dirname "${PF_STAMP}")" 2>/dev/null
+  printf '{"fp": "%s", "at": "%s", "segments": %s}\n' "${_pf_fp}" "$(date '+%Y-%m-%d %H:%M:%S')" "${PF_RAN}" > "${PF_STAMP}.part" && mv -f "${PF_STAMP}.part" "${PF_STAMP}"
+}
+# pf_stamp_reusable:戳在、整轮全绿写的、指纹与此刻逐字相同 → 0(并打印戳的时刻);否则 1(打印没认的原因)
+pf_stamp_reusable(){
+  local _pf_fp _pf_old
+  [ -s "${PF_STAMP}" ] || { echo "(没有整轮结果戳,照常整轮跑)"; return 1; }
+  _pf_fp="$(pf_stamp_fp)"
+  case "${_pf_fp}" in *" dirty=0 "*) ;; *) echo "(工作区有未提交改动,不认结果戳,照常整轮跑)"; return 1 ;; esac
+  _pf_old="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("fp",""))' "${PF_STAMP}" 2>/dev/null)"
+  if [ "${_pf_old}" != "${_pf_fp}" ]; then echo "(整轮结果戳与此刻对不上:提交 / 预检 / 环境 / 产物有变化,照常整轮跑)"; return 1; fi
+  echo "复用整轮结果戳:$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("at"), "跑过", d.get("segments"), "段全绿")' "${PF_STAMP}" 2>/dev/null) —— 同一提交、同一份预检、同一组环境、同一批产物"
   return 0
 }
 
