@@ -160,26 +160,59 @@ public class BaZi {
 	}
 
 	/**
-	 * 节气按纬度调整时,农历里的「所在节气 / 节后天数 / 人元司令 / 节气年 / 月柱」也按挪过的节气取(与年柱、月柱同一套节气;
-	 * 此前只挪了排柱用的节气表,这一行仍按原节气写,远古盘会出现月柱己丑、农历却写「立春后第 12 天」)。
-	 * 节气整体推后 shift 天 = 拿「交节比较时刻 − shift」去比原节气:取那一刻的节气字段,交节时刻再加回 shift。不调整时不动。
+	 * 节气按纬度调整时,农历里的节气字段也按挪过的节气取(与年柱、月柱同一套节气;此前只挪了排柱用的节气表,
+	 * 这几栏仍按原节气写,远古盘会出现月柱己丑、农历却写「立春后第 12 天」)。节气整体推后 shift 天 = 拿「时刻 − shift」去比原节气:
+	 * - 节气年 / 月柱 / 节后天数 / 人元司令:取「交节比较时刻 − shift」那一刻的值;
+	 * - 当日交气(jieqi / jieqiTime / jieqiJdn,按日期,与 NongliHelper 同义):本日 0–24 点之内交的挪后节气 =
+	 *   落在 [本日 0 点 − shift, 次日 0 点 − shift) 的原节气,没有就清空(平移常带小数,窗口会跨两个历日);
+	 * - 当日 0 点当令(jieqiAtDayStart / jieqiAtDayStartTime):「本日 0 点 − shift」那一刻当令的原节气。
+	 * 交气时刻一律加回 shift。不调整时不动。
 	 */
 	private void alignNongliJieqiWithShift() {
 		double shift = this.jieqiShiftDays();
 		if(shift == 0) {
 			return;
 		}
-		String ref = JdnHelper.getDateFromJdn(this.jieRefJdn() - shift, this.zone);
-		NongLi s = NongliHelper.getNongLi(ref.startsWith("-") ? -1 : 1, ref, this.zone, this.lon, this.after23NewDay, true, this.lateZiHourUseNextDay);
-		Map<String, Object> m = s.toMap();
-		for(String k : new String[] {"yearJieqi", "monthGanZi", "jieqiYearNaying", "jieqiYearNayingElement", "jieqi", "chef", "jiedelta", "jieord"}) {
+		double refJdn = this.jieRefJdn();
+		Map<String, Object> m = this.nongliMapAt(refJdn - shift);
+		for(String k : new String[] {"yearJieqi", "monthGanZi", "jieqiYearNaying", "jieqiYearNayingElement", "chef", "jiedelta", "jieord"}) {
 			this.nongli.put(k, m.get(k));
 		}
-		double jdn = ConvertUtility.getValueAsDouble(m.get("jieqiJdn"), 0);
-		if(jdn != 0) {
-			this.nongli.put("jieqiJdn", jdn + shift);
-			this.nongli.put("jieqiTime", JdnHelper.getDateFromJdn(jdn + shift, this.zone));
+		String refDate = JdnHelper.getDateFromJdn(refJdn, this.zone);
+		double dayStart = DateTimeUtility.getDateNum(refDate.substring(0, refDate.indexOf(' ')) + " 00:00:00", this.zone);
+		double winStart = dayStart - shift;
+		double winEnd = winStart + 1;
+		Map<String, Object> first = this.nongliMapAt(winStart);
+		// 当日交气:窗口至多跨两个历日,两天各查一次「当日交气」,取落在窗口里的那个
+		this.nongli.put("jieqi", null);
+		this.nongli.put("jieqiTime", null);
+		this.nongli.put("jieqiJdn", null);
+		for(Map<String, Object> day : new Map[] {first, this.nongliMapAt(winStart + 1)}) {
+			double jdn = ConvertUtility.getValueAsDouble(day.get("jieqiJdn"), 0);
+			if(day.get("jieqi") != null && jdn != 0 && jdn >= winStart && jdn < winEnd) {
+				this.nongli.put("jieqi", day.get("jieqi"));
+				this.nongli.put("jieqiJdn", jdn + shift);
+				this.nongli.put("jieqiTime", JdnHelper.getDateFromJdn(jdn + shift, this.zone));
+				break;
+			}
 		}
+		// 当日 0 点当令:窗口起点那一历日若在起点之前已交气,就是它;否则是那一历日 0 点当令的那个
+		double firstJdn = ConvertUtility.getValueAsDouble(first.get("jieqiJdn"), 0);
+		if(first.get("jieqi") != null && firstJdn != 0 && firstJdn <= winStart) {
+			this.nongli.put("jieqiAtDayStart", first.get("jieqi"));
+			this.nongli.put("jieqiAtDayStartTime", JdnHelper.getDateFromJdn(firstJdn + shift, this.zone));
+		}else {
+			Object t = first.get("jieqiAtDayStartTime");
+			this.nongli.put("jieqiAtDayStart", first.get("jieqiAtDayStart"));
+			this.nongli.put("jieqiAtDayStartTime", t == null ? null
+				: JdnHelper.getDateFromJdn(DateTimeUtility.getDateNum(t.toString(), this.zone) + shift, this.zone));
+		}
+	}
+
+	// 某一时刻的农历(只取其节气字段;时刻按所给的用,不再做时间换算)
+	private Map<String, Object> nongliMapAt(double jdn) {
+		String d = JdnHelper.getDateFromJdn(jdn, this.zone);
+		return NongliHelper.getNongLi(d.startsWith("-") ? -1 : 1, d, this.zone, this.lon, this.after23NewDay, true, this.lateZiHourUseNextDay).toMap();
 	}
 
 	// 按纬度调整节气的天数(北半球 (纬度 - 35) × 2,南半球 (纬度 + 35) × 2;回归线以内、极圈以外不调)

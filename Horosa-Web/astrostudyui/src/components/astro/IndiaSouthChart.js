@@ -428,9 +428,9 @@ export function getAspectedSignNumbers(chartObj, aspectSourceId, aspectParadigm)
 		const row = sig && sig[aspectSourceId];
 		const houses = (row && Array.isArray(row.ranked)) ? row.ranked : [];
 		const hs = Array.isArray(chartObj.chart && chartObj.chart.houses) ? chartObj.chart.houses : [];
-		// KP 宫号:D1 视图下按该宫 Placidus 宫头所在座高亮;分盘视图回落按显示盘宫号(右栏取盘跟显示盘时 KP 宫头就是该分盘的宫)。
-		const engineNum = chartObj.jyotish.engine && chartObj.jyotish.engine.chartnum;
-		const csl = (Number(engineNum || 1) === 1 && kpBlock && Array.isArray(kpBlock.cuspalSubLords)) ? kpBlock.cuspalSubLords : null;
+		// KP 宫号按算意义星时用的那组宫头(cuspalSubLords)取座:D1 视图与「全取本命 D1」= 出生真 Placidus 宫头,
+		// 分盘视图跟显示盘 = 该分盘自己的宫头。此前分盘视图一律按显示盘宫号取座,「全取本命 D1」时把 D1 宫号套到分盘的宫上。
+		const csl = (kpBlock && Array.isArray(kpBlock.cuspalSubLords)) ? kpBlock.cuspalSubLords : null;
 		houses.forEach((hnum)=>{
 			const cusp = csl ? csl.find((c)=>c && c.house === hnum) : null;
 			if(cusp && typeof cusp.cuspLon === 'number'){

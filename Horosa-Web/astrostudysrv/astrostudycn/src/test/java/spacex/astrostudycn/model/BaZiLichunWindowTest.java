@@ -1,5 +1,7 @@
 package spacex.astrostudycn.model;
 
+import java.util.Map;
+
 import org.junit.Assert;
 import org.junit.Test;
 import spacex.astrostudy.helper.NongliHelper;
@@ -154,6 +156,30 @@ public class BaZiLichunWindowTest {
 		plain.calculate(PhaseType.HuoTu);
 		BaZiDirect shifted = adjusted("-500-02-20 12:00:00", ZONE, "126e38", "45n45");
 		Assert.assertNotEquals(plain.getFourColums().month.ganzi, shifted.getFourColums().month.ganzi);
+	}
+
+	@Test
+	public void adjustJieqiDayFieldsFollowShiftedTerms() {
+		// 45n45 平移 21.5 天:2026 立春原在 02-04 04:02 → 挪到 02-25 16:02。「当日交气」按日期:那天任何钟点出生都是立春、时刻在当天
+		for (String t : new String[] {"2026-02-25 06:00:00", "2026-02-25 18:00:00"}) {
+			Map<String, Object> nl = adjusted(t, ZONE, "126e38", "45n45").getNongli();
+			Assert.assertEquals(t, "立春", nl.get("jieqi"));
+			Assert.assertTrue(t + " " + nl.get("jieqiTime"), String.valueOf(nl.get("jieqiTime")).startsWith("2026-02-25 16:0"));
+		}
+		// 次日、以及原惊蛰那天:当天没有挪后的节气 → 当日交气三栏都空(不留原节气的名字或时刻)
+		for (String t : new String[] {"2026-02-26 03:00:00", "2026-03-05 12:00:00"}) {
+			Map<String, Object> nl = adjusted(t, ZONE, "126e38", "45n45").getNongli();
+			Assert.assertNull(t, nl.get("jieqi"));
+			Assert.assertNull(t, nl.get("jieqiTime"));
+			Assert.assertNull(t, nl.get("jieqiJdn"));
+		}
+		// 当日 0 点当令跟月柱同一套节气:挪后的立春之前仍是大寒当令,之后是立春
+		Assert.assertEquals("大寒", adjusted("2026-02-20 12:00:00", ZONE, "126e38", "45n45").getNongli().get("jieqiAtDayStart"));
+		Assert.assertEquals("立春", adjusted("2026-02-26 12:00:00", ZONE, "126e38", "45n45").getNongli().get("jieqiAtDayStart"));
+		BaZiDirect bc = new BaZiDirect(-1, "-500-02-20 12:00:00", ZONE, "126e38", "45n45", TimeZiAlg.RealSun, false, "年日", true, true, true, true);
+		bc.calculate(PhaseType.HuoTu);
+		Assert.assertEquals("己丑", bc.getFourColums().month.ganzi);
+		Assert.assertEquals("大寒", bc.getNongli().get("jieqiAtDayStart"));
 	}
 
 	private static BaZiDirect adjusted(String birth, String zone, String lon, String lat) {

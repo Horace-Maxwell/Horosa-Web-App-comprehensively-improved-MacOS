@@ -277,4 +277,24 @@ describe('印占 选项穷举压测（normalize/默认包/AI 快照 万无一失
 		expect(getAspectedSignNumbers(chartObj, null, 'rasi').size).toBe(0);
 		expect(getAspectedSignNumbers(null, AstroConst.MARS, 'graha').size).toBe(0);
 	});
+
+	test('KP 高亮按算意义星的那组宫头取座:分盘视图 +「全取本命 D1」不把 D1 宫号套到分盘的宫上', ()=>{
+		// 分盘(D9)显示盘:上升天蝎 → House1=天蝎(8)、House7=金牛(2)。
+		const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+		const houses = Array.from({ length: 12 }, (_, i)=>({ id: `House${i + 1}`, sign: SIGNS[(7 + i) % 12], lon: ((7 + i) % 12) * 30 }));
+		const sig = { [AstroConst.MARS]: { ranked: [1, 7] } };
+		// 「全取本命 D1」:意义星按出生真 Placidus 宫头算,宫头 1 在白羊 10°、宫头 7 在天秤 10°。
+		const d1Cusps = Array.from({ length: 12 }, (_, i)=>({ house: i + 1, cuspLon: (10 + i * 30) % 360 }));
+		const d1Basis = { chart: { objects: [], houses }, jyotish: { engine: { chartnum: 9 },
+			kp: { basis: 'd1', cuspMode: 'placidus_sidereal', significators: sig, cuspalSubLords: d1Cusps } } };
+		expect(Array.from(getAspectedSignNumbers(d1Basis, AstroConst.MARS, 'kp')).sort((a, b)=>a - b)).toEqual([1, 7]);
+		// 「跟显示盘」:宫头就是分盘自己的宫,高亮与按显示盘宫号取座同一结果(默认档不变)。
+		const dispCusps = houses.map((h, i)=>({ house: i + 1, cuspLon: h.lon }));
+		const dispBasis = { chart: { objects: [], houses }, jyotish: { engine: { chartnum: 9 },
+			kp: { basis: 'display', cuspMode: 'display_chart', significators: sig, cuspalSubLords: dispCusps } } };
+		expect(Array.from(getAspectedSignNumbers(dispBasis, AstroConst.MARS, 'kp')).sort((a, b)=>a - b)).toEqual([2, 8]);
+		// 缺宫头表(旧回包)仍回落按显示盘宫号取座。
+		const noCsl = { chart: { objects: [], houses }, jyotish: { engine: { chartnum: 9 }, kp: { significators: sig } } };
+		expect(Array.from(getAspectedSignNumbers(noCsl, AstroConst.MARS, 'kp')).sort((a, b)=>a - b)).toEqual([2, 8]);
+	});
 });
